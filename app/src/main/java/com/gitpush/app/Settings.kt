@@ -1,6 +1,10 @@
 package com.gitpush.app
 
+import android.Manifest
 import android.content.Context
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.content.SharedPreferences
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -47,7 +51,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-const val APP_VER = "5.7"
+const val APP_VER = "5.8"
 const val DEV_NAME = "zychocuwek"
 const val DEV_TIKTOK = "kizyei"
 
@@ -77,6 +81,8 @@ object Cfg {
     var anim by mutableStateOf(true)
     var autoUpdate by mutableStateOf(true)
     var updateRepo by mutableStateOf("")
+    var notifyUpd by mutableStateOf(true)
+    var openUpdate by mutableStateOf(false)   // diset saat notifikasi diketuk (tidak disimpan)
     private var sp: SharedPreferences? = null
 
     fun load(ctx: Context) {
@@ -90,18 +96,19 @@ object Cfg {
         anim = p.getBoolean("anim", true)
         autoUpdate = p.getBoolean("aupd", true)
         updateRepo = p.getString("urepo", "") ?: ""
+        notifyUpd = p.getBoolean("nupd", true)
     }
 
     fun save() {
         sp?.edit()
             ?.putInt("mode", mode)?.putInt("acc", accent)
             ?.putBoolean("hap", haptic)?.putBoolean("sync", autoSync)?.putBoolean("anim", anim)
-            ?.putBoolean("aupd", autoUpdate)?.putString("urepo", updateRepo)
+            ?.putBoolean("aupd", autoUpdate)?.putString("urepo", updateRepo)?.putBoolean("nupd", notifyUpd)
             ?.apply()
     }
 
     fun reset() {
-        mode = 0; accent = 0; haptic = true; autoSync = true; anim = true; autoUpdate = true; updateRepo = ""
+        mode = 0; accent = 0; haptic = true; autoSync = true; anim = true; autoUpdate = true; updateRepo = ""; notifyUpd = true
         save()
     }
 }
@@ -181,6 +188,7 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit) {
     val ctx = LocalContext.current
     val code = remember { runCatching { Updater.currentCode(ctx) }.getOrDefault(0L) }
     var showUpd by remember { mutableStateOf(false) }
+    val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val scroll = rememberScrollState()
     val thr = with(LocalDensity.current) { 36.dp.toPx() }
     val collapsed by remember { derivedStateOf { scroll.value > thr } }
@@ -231,6 +239,16 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit) {
                 FieldRow("Sumber", Cfg.updateRepo, { Cfg.updateRepo = it.trim(); Cfg.save() }, "$login/NEWLAGI", mono = true)
                 Sep()
                 ToggleRow("Cek otomatis", "Periksa rilis baru saat aplikasi dibuka", Cfg.autoUpdate) { Cfg.autoUpdate = it; Cfg.save() }
+                Sep()
+                ToggleRow("Notifikasi pembaruan", "Beri tahu saat ada versi baru, juga saat aplikasi tertutup", Cfg.notifyUpd) {
+                    Cfg.notifyUpd = it; Cfg.save()
+                    if (it && Build.VERSION.SDK_INT >= 33) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                Sep(58.dp)
+                ListRow(
+                    "Kirim notifikasi uji", leading = { IconTile(G.Bolt, P.orange) },
+                    onClick = { UpdateNotifier.notify(ctx, UpdateInfo(0L, "Contoh pembaruan", "Ini notifikasi uji.", "", 0L)) }
+                )
             }
 
             Group(header = "Tentang", modifier = Modifier.reveal(4)) {

@@ -2,7 +2,9 @@
 
 package com.gitpush.app
 
+import android.Manifest
 import android.app.Activity
+import android.os.Build
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -199,7 +201,14 @@ class MainActivity : ComponentActivity() {
             val best = windowManager.defaultDisplay.supportedModes.maxByOrNull { it.refreshRate }
             if (best != null) window.attributes = window.attributes.also { it.preferredDisplayModeId = best.modeId }
         }
+        if (intent?.getBooleanExtra("update", false) == true) Cfg.openUpdate = true
         setContent { App() }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.getBooleanExtra("update", false)) Cfg.openUpdate = true
     }
 }
 
@@ -870,6 +879,7 @@ fun effPath(e: Src, strip: Boolean, folder: String): String {
 fun App() {
     val ctx = LocalContext.current
     remember { Cfg.load(ctx) }
+    LaunchedEffect(Cfg.notifyUpd) { runCatching { UpdateNotifier.schedule(ctx, Cfg.notifyUpd) } }
     val sys = isSystemInDarkTheme()
     val dark = when (Cfg.mode) { 0 -> sys; 1 -> false; else -> true }
     val pal = buildPal(dark, Cfg.mode == 3, Cfg.accent)
@@ -924,6 +934,7 @@ fun Splash(onDone: () -> Unit) {
         delay(650); onDone()
     }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Aurora(Modifier.fillMaxSize())
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Box(contentAlignment = Alignment.Center) {
                 Box(
@@ -943,59 +954,6 @@ fun Splash(onDone: () -> Unit) {
                 T("Push ke GitHub, mulus.", 16, color = P.mute)
             }
         }
-    }
-}
-
-/** Selamat datang: 3 halaman geser dengan parallax, ikon melayang, dan indikator yang memanjang. */
-@Composable
-fun Welcome(onDone: () -> Unit) {
-    val pages = listOf(
-        listOf("Selamat datang", "Unggah file, folder, atau ZIP ke GitHub langsung dari ponselmu — tanpa terminal."),
-        listOf("ZIP otomatis", "ZIP dibuka dan dikirim sesuai struktur foldernya. Tinggal pilih, lalu push."),
-        listOf("Satu push, satu build", "Semua file dikirim dalam satu commit, jadi GitHub Actions hanya berjalan sekali.")
-    )
-    val glyphs = listOf(G.Up, G.Folder, G.Bolt)
-    val tints = listOf(P.accent, P.orange, P.indigo)
-    val st = rememberPagerState { pages.size }
-    val scope = rememberCoroutineScope()
-    val last by remember { derivedStateOf { st.currentPage == pages.lastIndex } }
-    val bob = rememberInfiniteTransition(label = "bob").animateFloat(-1f, 1f, infiniteRepeatable(tween(2600, easing = Ease), RepeatMode.Reverse), label = "bobv")
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp)) {
-        Row(Modifier.fillMaxWidth().height(40.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            AnimatedVisibility(!last, enter = fadeIn(tween(250)), exit = fadeOut(tween(200))) { ELink("Lewati", size = 16) { onDone() } }
-        }
-        HorizontalPager(st, Modifier.weight(1f).fillMaxWidth(), key = { it }) { i ->
-            Column(
-                Modifier.fillMaxSize().graphicsLayer {
-                    val o = (st.currentPage - i) + st.currentPageOffsetFraction
-                    val k = abs(o).coerceAtMost(1f)
-                    alpha = 1f - k * .85f; scaleX = 1f - k * .10f; scaleY = 1f - k * .10f
-                    translationX = o * size.width * .22f
-                },
-                verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
-                    Modifier.size(216.dp).graphicsLayer { translationY = bob.value * 9.dp.toPx() }.glass(CircleShape, 22.dp, strong = true),
-                    contentAlignment = Alignment.Center
-                ) { IconTile(glyphs[i], tints[i], 116.dp) }
-                Spacer(Modifier.height(44.dp))
-                T(pages[i][0], 30, FontWeight.Bold, ls = -0.4f, align = TextAlign.Center)
-                Spacer(Modifier.height(10.dp))
-                T(pages[i][1], 17, color = P.mute, lh = 24f, align = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp))
-            }
-        }
-        Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.Center) {
-            pages.indices.forEach { i ->
-                val on = st.currentPage == i
-                val w by animateDpAsState(if (on) 26.dp else 8.dp, spring(dampingRatio = .7f, stiffness = 420f), label = "dw")
-                val c by animateColorAsState(if (on) P.accent else P.mute.copy(.35f), tween(220), label = "dc")
-                Box(Modifier.padding(horizontal = 4.dp).width(w).height(8.dp).clip(CircleShape).background(c))
-            }
-        }
-        EButton(if (last) "Mulai" else "Lanjut") {
-            if (last) onDone() else scope.launch { st.animateScrollToPage(st.currentPage + 1, animationSpec = spring(dampingRatio = .85f, stiffness = 300f)) }
-        }
-        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -1074,7 +1032,9 @@ fun Main(u: JSONObject, logout: () -> Unit) {
     var screen by remember { mutableIntStateOf(0) }      // 0 tidak ada, 1 pengaturan, 2 info developer
     var aboutBack by remember { mutableIntStateOf(0) }
     var showUpd by remember { mutableStateOf(false) }
+    var newVer by remember { mutableStateOf<UpdateInfo?>(null) }
     val ctx = LocalContext.current
+    val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val vm = remember { PushVM() }
     val clock = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
     fun reload() {
@@ -1091,7 +1051,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
         if (Cfg.autoUpdate) {
             delay(2500)
             runCatching { withContext(Dispatchers.IO) { Updater.check(ctx, Cfg.updateRepo.ifBlank { "${u.s("login")}/NEWLAGI" }) } }
-                .onSuccess { if (it != null) showUpd = true }
+                .onSuccess { newVer = it; if (it != null) showUpd = true }
         }
     }
     // Sinkron live: profil (termasuk foto) tiap 20 dtk, daftar repo tiap 40 dtk
@@ -1105,6 +1065,19 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                 .onSuccess { repos = it; synced = clock.format(Date()) }
         }
     }
+
+    LaunchedEffect(Unit) {
+        val sp = ctx.getSharedPreferences("gp", 0)
+        sp.edit().putString("login", u.s("login")).apply()
+        // Minta izin notifikasi sekali saja (Android 13+)
+        if (Build.VERSION.SDK_INT >= 33 && Cfg.notifyUpd && !sp.getBoolean("askn", false) &&
+            ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            sp.edit().putBoolean("askn", true).apply()
+            notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+    // Notifikasi diketuk -> langsung buka lembar pembaruan
+    LaunchedEffect(Cfg.openUpdate) { if (Cfg.openUpdate) { showUpd = true; Cfg.openUpdate = false } }
 
     delRepo?.let { r ->
         DeleteRepoDialog(r, onDismiss = { delRepo = null }) {
@@ -1146,7 +1119,8 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                         onPush = { sel = it; tab = 1 }, onDelete = { delRepo = it })
                     1 -> PushTab(repos, sel, { sel = it }, vm, scope)
                     else -> ProfileTab(me, rev, repos.size, synced, logout,
-                        onSettings = { screen = 1 }, onAbout = { aboutBack = 0; screen = 2 })
+                        onSettings = { screen = 1 }, onAbout = { aboutBack = 0; screen = 2 },
+                        upd = newVer, onUpdate = { showUpd = true })
                 }
             }
             TabBar(tab, { tab = it }, Modifier.align(Alignment.BottomCenter))
@@ -1808,7 +1782,7 @@ fun Stat(n: Int, label: String, modifier: Modifier = Modifier) =
     }
 
 @Composable
-fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -> Unit, onSettings: () -> Unit, onAbout: () -> Unit) {
+fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -> Unit, onSettings: () -> Unit, onAbout: () -> Unit, upd: UpdateInfo?, onUpdate: () -> Unit) {
     val ctx = LocalContext.current
     val shown = u.s("name").ifEmpty { u.s("login") }
     val scroll = rememberScrollState()
@@ -1822,6 +1796,23 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
         ) {
             Spacer(Modifier.height(top - 20.dp))
             LargeTitle("Profil")
+            if (upd != null) {
+                Row(
+                    Modifier.fillMaxWidth().reveal(1).pressable(onClick = onUpdate).clip(RoundedCornerShape(22.dp))
+                        .background(Brush.horizontalGradient(listOf(P.green, P.accent))).padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(.22f)), contentAlignment = Alignment.Center) {
+                        Glyph(G.Up, Color.White, 22.dp)
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        T("Pembaruan tersedia", 16, FontWeight.Bold, Color.White, max = 1)
+                        T("Build ${upd.code} · ketuk untuk memasang", 13, color = Color.White.copy(.85f), max = 1)
+                    }
+                    Glyph(G.Next, Color.White, 16.dp)
+                }
+            }
             Column(
                 Modifier.fillMaxWidth().reveal(1).glass(RoundedCornerShape(26.dp)).padding(vertical = 24.dp, horizontal = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally

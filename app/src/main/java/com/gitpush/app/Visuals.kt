@@ -95,7 +95,7 @@ fun DrawScope.drawIsoStack(
 
 /** Ikon 3D yang melayang & bisa digeser ke samping (parallax antar lapisan). */
 @Composable
-fun IsoStack(modifier: Modifier = Modifier) {
+fun IsoStack(modifier: Modifier = Modifier, interactive: Boolean = true) {
     val ph by rememberInfiniteTransition(label = "iso").animateFloat(
         0f, (2 * PI).toFloat(), infiniteRepeatable(tween(4200, easing = LinearEasing)), label = "ph"
     )
@@ -103,11 +103,11 @@ fun IsoStack(modifier: Modifier = Modifier) {
     val drag by animateFloatAsState(target, spring(dampingRatio = .55f, stiffness = 180f), label = "drag")
     val accent = P.accent
     Canvas(
-        modifier.pointerInput(Unit) {
+        modifier.then(if (!interactive) Modifier else Modifier.pointerInput(Unit) {
             detectHorizontalDragGestures(onDragEnd = { target = 0f }, onDragCancel = { target = 0f }) { change, amount ->
                 change.consume(); target = (target + amount / 160f).coerceIn(-1f, 1f)
             }
-        }
+        })
     ) {
         val k = size.width / 72f
         drawCircle(
