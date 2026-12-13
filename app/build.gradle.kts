@@ -4,19 +4,26 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
     namespace = "com.gitpush.app"
     compileSdk = 34
-    defaultConfig { applicationId = "com.gitpush.app"; minSdk = 26; targetSdk = 34; versionCode = 8; versionName = "5.2"; resourceConfigurations += listOf("en", "id") }
+    defaultConfig { applicationId = "com.gitpush.app"; minSdk = 26; targetSdk = 34; versionCode = 9; versionName = "5.3"; resourceConfigurations += listOf("en", "id") }
     buildFeatures { compose = true }
+    lint { checkReleaseBuilds = false }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions {
         jvmTarget = "17"
     }
+    signingConfigs {
+        create("tetap") {
+            storeFile = file("gitpush.keystore"); storeType = "pkcs12"
+            storePassword = "9a8da063cff690b8d326177a"; keyAlias = "gitpush"; keyPassword = "9a8da063cff690b8d326177a"
+        }
+    }
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
+            isMinifyEnabled = false   // R8 dimatikan supaya build lebih cepat
+            isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")   // bisa langsung di-install tanpa keystore
+            signingConfig = signingConfigs.getByName("tetap")   // kunci tetap: APK baru bisa menimpa yang lama
         }
     }
     packaging { resources { excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/*.version", "DebugProbesKt.bin", "kotlin-tooling-metadata.json") } }

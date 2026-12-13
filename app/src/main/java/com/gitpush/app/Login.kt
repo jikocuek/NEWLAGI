@@ -1,6 +1,9 @@
 package com.gitpush.app
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.Canvas
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -62,58 +65,24 @@ fun Login(loading: Boolean, err: String, onLogin: (String) -> Unit) {
     var show by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     val clip = LocalClipboardManager.current
-    val dark = P.dark
-    val float = rememberInfiniteTransition(label = "login").animateFloat(
-        -1f, 1f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "float"
-    )
-
     Box(Modifier.fillMaxSize()) {
-        // Gelembung kaca melayang sebagai hiasan
-        Orb(150, Color(0xFF0A84FF), Modifier.align(Alignment.TopEnd).graphicsLayer {
-            translationX = size.width * .35f; translationY = size.height * .35f + float.value * 14.dp.toPx()
-        })
-        Orb(110, Color(0xFFBF5AF2), Modifier.align(Alignment.CenterStart).graphicsLayer {
-            translationX = -size.width * .45f; translationY = -float.value * 18.dp.toPx()
-        })
-        Orb(130, Color(0xFF30D5C8), Modifier.align(Alignment.BottomEnd).graphicsLayer {
-            translationX = size.width * .30f; translationY = float.value * 12.dp.toPx()
-        })
-
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
-                .verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp)
         ) {
-            Spacer(Modifier.height(20.dp))
-            Box(
-                Modifier.graphicsLayer { translationY = float.value * 6.dp.toPx() }
-                    .glass(RoundedCornerShape(34.dp), 18.dp).padding(16.dp)
-            ) { AppIcon(84.dp) }
-
-            Column(Modifier.reveal(0), horizontalAlignment = Alignment.CenterHorizontally) {
-                T("GitPush", 36, FontWeight.ExtraBold, ls = -0.8f)
-                T("Kirim proyekmu ke GitHub dari ponsel", 15, color = P.mute, align = TextAlign.Center)
-            }
-
-            Row(Modifier.reveal(1), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("ZIP otomatis", "1 commit", "Unduh APK").forEach {
-                    Box(Modifier.glass(CircleShape).padding(horizontal = 12.dp, vertical = 7.dp)) {
-                        T(it, 12, FontWeight.SemiBold, max = 1)
-                    }
-                }
-            }
-
-            Column(
-                Modifier.fillMaxWidth().reveal(2).glass(RoundedCornerShape(30.dp), 14.dp).padding(20.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                T("Masuk dengan token", 19, FontWeight.Bold)
-                val field = RoundedCornerShape(18.dp)
+            AppIcon(48.dp)
+            Spacer(Modifier.height(36.dp))
+            T("Kirim kode\ndari ponsel.", 40, FontWeight.ExtraBold, ls = -1.2f, lh = 44f)
+            Spacer(Modifier.height(28.dp))
+            CommitRail(listOf("Pilih file atau ZIP", "Jadi satu commit", "APK siap dipasang"))
+            Spacer(Modifier.height(36.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                T("Token GitHub", 14, FontWeight.SemiBold)
+                val field = RoundedCornerShape(14.dp)
                 Box(
                     Modifier.fillMaxWidth().clip(field)
-                        .background(Color.White.copy(if (dark) .08f else .40f))
-                        .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(.8f), Color.White.copy(.12f))), field)
+                        .background(P.card)
+                        .border(1.dp, P.rule, field)
                         .padding(horizontal = 16.dp, vertical = 16.dp)
                 ) {
                     if (t.isEmpty()) T("ghp_xxxxxxxxxxxx", 16, color = P.mute, family = Mono, max = 1)
@@ -137,16 +106,29 @@ fun Login(loading: Boolean, err: String, onLogin: (String) -> Unit) {
                 T("Token disimpan hanya di perangkat ini.", 12, color = P.mute, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             }
 
-            ELink("Buat token baru ↗") { openUrl(ctx, TOKEN_URL) }
+            ELink("Buat token baru") { openUrl(ctx, TOKEN_URL) }
         }
     }
 }
 
+/** Garis commit: tiga langkah nyata dari file sampai APK. */
 @Composable
-private fun Orb(sizeDp: Int, color: Color, modifier: Modifier) {
-    Box(
-        modifier.size(sizeDp.dp).clip(CircleShape)
-            .background(Brush.linearGradient(listOf(Color.White.copy(.45f), color.copy(.35f), color.copy(.08f))))
-            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(.9f), Color.White.copy(.08f))), CircleShape)
-    )
+private fun CommitRail(steps: List<String>) {
+    val accent = P.accent
+    val hole = P.bg
+    Column {
+        steps.forEachIndexed { i, label ->
+            Row(Modifier.fillMaxWidth().height(40.dp), verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.width(16.dp).fillMaxHeight()) {
+                    val x = size.width / 2; val y = size.height / 2; val w = 2.dp.toPx()
+                    if (i > 0) drawLine(accent, Offset(x, 0f), Offset(x, y), w)
+                    if (i < steps.lastIndex) drawLine(accent, Offset(x, y), Offset(x, size.height), w)
+                    drawCircle(accent, 6.dp.toPx(), Offset(x, y))
+                    if (i < steps.lastIndex) drawCircle(hole, 3.dp.toPx(), Offset(x, y))
+                }
+                Spacer(Modifier.width(14.dp))
+                T(label, 16, color = P.mute, max = 1)
+            }
+        }
+    }
 }

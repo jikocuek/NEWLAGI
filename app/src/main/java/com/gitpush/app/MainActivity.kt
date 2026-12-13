@@ -211,14 +211,14 @@ class Pal(
 
 // Liquid Glass: permukaan translusen di atas latar berwarna, tepi spekular, kontras tinggi untuk teks.
 val LightPal = Pal(
-    bg = Color(0xFFEAF0FA), card = Color(0x66FFFFFF), ink = Color(0xFF0B0B12), mute = Color(0xFF6B6F7B),
-    rule = Color(0x1F3C3C43), accent = Color(0xFF007AFF), danger = Color(0xFFFF3B30), green = Color(0xFF34C759),
-    orange = Color(0xFFFF9500), indigo = Color(0xFF5856D6), fill = Color(0x1F767680), bar = Color(0x80F4F7FD), dark = false
+    bg = Color(0xFFF1F2F4), card = Color(0xFFFFFFFF), ink = Color(0xFF0B0B12), mute = Color(0xFF6B6F7B),
+    rule = Color(0x1F3C3C43), accent = Color(0xFF3558D4), danger = Color(0xFFFF3B30), green = Color(0xFF34C759),
+    orange = Color(0xFFFF9500), indigo = Color(0xFF5856D6), fill = Color(0x1F767680), bar = Color(0xEBF1F2F4), dark = false
 )
 val DarkPal = Pal(
-    bg = Color(0xFF05060C), card = Color(0x17FFFFFF), ink = Color(0xFFFFFFFF), mute = Color(0xFF9EA0AD),
-    rule = Color(0x29FFFFFF), accent = Color(0xFF0A84FF), danger = Color(0xFFFF453A), green = Color(0xFF30D158),
-    orange = Color(0xFFFF9F0A), indigo = Color(0xFF5E5CE6), fill = Color(0x33767680), bar = Color(0x8014161F), dark = true
+    bg = Color(0xFF15181E), card = Color(0xFF1E222B), ink = Color(0xFFFFFFFF), mute = Color(0xFF9EA0AD),
+    rule = Color(0x29FFFFFF), accent = Color(0xFF6C8CFF), danger = Color(0xFFFF453A), green = Color(0xFF30D158),
+    orange = Color(0xFFFF9F0A), indigo = Color(0xFF5E5CE6), fill = Color(0x33767680), bar = Color(0xEB1E222B), dark = true
 )
 val LocalPal = staticCompositionLocalOf { LightPal }
 val P: Pal @Composable @ReadOnlyComposable get() = LocalPal.current
@@ -229,65 +229,14 @@ val P: Pal @Composable @ReadOnlyComposable get() = LocalPal.current
  */
 @Composable
 fun Modifier.glass(shape: Shape, elevation: Dp = 0.dp, strong: Boolean = false): Modifier {
-    val d = P.dark
-    val base = if (strong) P.bar else P.card
-    val under = P.bg.copy(.58f)
-    var m = this
-    if (elevation > 0.dp) m = m.shadow(elevation, shape,
-        ambientColor = Color.Black.copy(if (d) .55f else .06f), spotColor = Color.Black.copy(if (d) .65f else .16f))
-    return m.clip(shape).drawWithCache {
-        val outline = shape.createOutline(size, layoutDirection, this)
-        val hi = if (d) .16f else .55f
-        val e1 = if (d) .45f else 1f
-        val e2 = if (d) .04f else .10f
-        val sheen = Brush.verticalGradient(
-            listOf(Color.White.copy(hi), Color.White.copy(0f), Color.White.copy(if (d) .03f else .14f)), 0f, size.height)
-        val edge = Brush.linearGradient(
-            listOf(Color.White.copy(e1), Color.White.copy(e2), Color.White.copy(e1 * .55f)), Offset.Zero, Offset(size.width, size.height))
-        val stroke = Stroke(1.2.dp.toPx())
-        onDrawWithContent {
-            if (strong) drawOutline(outline, under)
-            drawOutline(outline, base)
-            drawOutline(outline, sheen)
-            drawContent()
-            drawOutline(outline, edge, style = stroke)
-        }
-    }
+    val fill = if (strong) P.bar else P.card
+    return this.clip(shape).background(fill).border(1.dp, P.rule, shape)
 }
 
-/**
- * Latar berwarna bergerak. Blob digambar SEKALI ke layer GPU; animasinya hanya menggeser/memutar
- * layer itu (tanpa menggambar ulang) — hampir gratis di CPU.
- */
+/** Latar polos: konten yang jadi pusat perhatian. */
 @Composable
 fun Backdrop(modifier: Modifier = Modifier) {
-    val d = P.dark
-    val t = rememberInfiniteTransition(label = "bd")
-    val p = t.animateFloat(0f, 1f, infiniteRepeatable(tween(28000, easing = LinearEasing), RepeatMode.Reverse), label = "bdp")
-    Box(modifier.fillMaxSize().background(P.bg).clipToBounds()) {
-        Box(
-            Modifier.fillMaxSize()
-                .graphicsLayer {
-                    val v = p.value
-                    scaleX = 1.3f; scaleY = 1.3f
-                    translationX = (v - .5f) * size.width * .14f
-                    translationY = (.5f - v) * size.height * .06f
-                    rotationZ = (v - .5f) * 8f
-                }
-                .drawWithCache {
-                    val w = size.width; val h = size.height; val a = if (d) .55f else .70f
-                    fun b(c: Color, cx: Float, cy: Float, r: Float) =
-                        Triple(Brush.radialGradient(listOf(c, Color.Transparent), Offset(cx, cy), r), Offset(cx, cy), r)
-                    val blobs = listOf(
-                        b(Color(0xFF0A84FF).copy(a), w * .22f, h * .10f, w * .80f),
-                        b(Color(0xFFBF5AF2).copy(a * .75f), w * .90f, h * .36f, w * .72f),
-                        b(Color(0xFF30D5C8).copy(a * .65f), w * .24f, h * .72f, w * .82f),
-                        b(Color(0xFFFF6BA6).copy(a * .45f), w * .90f, h * .94f, w * .60f)
-                    )
-                    onDrawBehind { blobs.forEach { (br, c, r) -> drawCircle(br, r, c) } }
-                }
-        )
-    }
+    Box(modifier.fillMaxSize().background(P.bg))
 }
 
 val Jk = FontFamily(
@@ -571,16 +520,12 @@ fun EButton(text: String, modifier: Modifier = Modifier.fillMaxWidth(), kind: BK
     val bg = when (kind) { BK.Primary -> P.accent; BK.Danger -> P.danger; BK.Tinted -> P.accent.copy(.14f) }
     val fg = when (kind) { BK.Primary, BK.Danger -> Color.White; BK.Tinted -> P.accent }
     val a by animateFloatAsState(if (enabled) 1f else .4f, tween(200), label = "ba")
-    val solid = kind != BK.Tinted
     Box(
         modifier.graphicsLayer { alpha = a }.pressable(enabled, onClick = onClick)
-            .then(if (solid) Modifier.shadow(14.dp, sh, ambientColor = bg, spotColor = bg) else Modifier)
-            .clip(sh).background(bg)
-            .background(Brush.verticalGradient(listOf(Color.White.copy(if (solid) .32f else .45f), Color.White.copy(0f))))
-            .border(0.9.dp, Brush.verticalGradient(listOf(Color.White.copy(.65f), Color.White.copy(.05f))), sh)
-            .padding(vertical = 16.dp, horizontal = 20.dp),
+            .clip(RoundedCornerShape(14.dp)).background(bg)
+            .padding(vertical = 15.dp, horizontal = 20.dp),
         contentAlignment = Alignment.Center
-    ) { T(text, 17, FontWeight.SemiBold, fg, ls = -0.2f, max = 1) }
+    ) { T(text, 16, FontWeight.SemiBold, fg, max = 1) }
 }
 
 enum class BK { Primary, Tinted, Danger }
@@ -1170,13 +1115,7 @@ fun HeroCard(u: JSONObject, rev: Int, total: Int, pub: Int, priv: Int, synced: S
     val shown = u.s("name").ifEmpty { u.s("login") }
     Column(
         modifier.fillMaxWidth().clip(shape)
-            .background(Brush.linearGradient(listOf(a, b)))
-            .background(Brush.verticalGradient(listOf(Color.White.copy(.30f), Color.Transparent, Color.White.copy(.06f))))
-            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(.75f), Color.White.copy(.05f), Color.White.copy(.35f))), shape)
-            .drawBehind {
-                drawCircle(Color.White.copy(.10f), size.width * .38f, Offset(size.width * .98f, -size.height * .05f))
-                drawCircle(Color.White.copy(.07f), size.width * .26f, Offset(size.width * .08f, size.height * 1.05f))
-            }
+            .background(a)
             .padding(20.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
