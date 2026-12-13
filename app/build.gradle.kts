@@ -1,0 +1,55 @@
+import java.net.URL
+
+plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
+android {
+    namespace = "com.gitpush.app"
+    compileSdk = 34
+    defaultConfig { applicationId = "com.gitpush.app"; minSdk = 26; targetSdk = 34; versionCode = 6; versionName = "5.0"; resourceConfigurations += listOf("en", "id") }
+    buildFeatures { compose = true }
+    composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = signingConfigs.getByName("debug")   // bisa langsung di-install tanpa keystore
+        }
+    }
+    packaging { resources { excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/*.version", "DebugProbesKt.bin", "kotlin-tooling-metadata.json") } }
+}
+dependencies {
+    implementation(platform("androidx.compose:compose-bom:2024.09.00"))
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.activity:activity-compose:1.9.2")
+    implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+}
+
+// Plus Jakarta Sans (variable) — diunduh otomatis saat build bila belum ada
+val fontFile = file("src/main/res/font/plus_jakarta_sans.ttf")
+val downloadFont = tasks.register("downloadFont") {
+    outputs.file(fontFile)
+    onlyIf { !fontFile.exists() }
+    doLast {
+        fontFile.parentFile.mkdirs()
+        val urls = listOf(
+            "https://github.com/google/fonts/raw/main/ofl/plusjakartasans/PlusJakartaSans%5Bwght%5D.ttf",
+            "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/plusjakartasans/PlusJakartaSans%5Bwght%5D.ttf"
+        )
+        var ok = false
+        for (u in urls) {
+            try {
+                val bytes = URL(u).openStream().use { it.readBytes() }
+                if (bytes.size > 50_000 && bytes[0].toInt() == 0 && bytes[1].toInt() == 1) { fontFile.writeBytes(bytes); ok = true; break }
+            } catch (e: Exception) { println("Font download gagal dari $u: ${e.message}") }
+        }
+        if (!ok) throw GradleException("Tidak bisa mengunduh Plus Jakarta Sans. Taruh file TTF-nya manual di app/src/main/res/font/plus_jakarta_sans.ttf")
+    }
+}
+tasks.named("preBuild") { dependsOn(downloadFont) }
