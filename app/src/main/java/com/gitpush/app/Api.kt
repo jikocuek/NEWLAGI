@@ -17,7 +17,25 @@ object Api {
     private val http = OkHttpClient.Builder().readTimeout(120, TimeUnit.SECONDS).writeTimeout(120, TimeUnit.SECONDS).build()
     private const val B = "https://api.github.com"
 
+    class ApiErr(val code: Int, msg: String, val wait: Long?, val limited: Boolean) : Exception("$code $msg")
+
+    /** Dengan retry otomatis: 5xx, batas laju GitHub (tunggu <= 60 dtk), dan gangguan jaringan. */
     private fun call(method: String, url: String, body: JSONObject? = null): String {
+        var attempt = 0
+        while (true) {
+            try { return once(method, url, body) }
+            catch (e: ApiErr) {
+                val retry = (e.code in 500..599 || e.limited) && attempt < 3 && (e.wait ?: 0L) <= 60_000L
+                if (!retry) throw if (e.limited && (e.wait ?: 0L) > 60_000L) Exception("Batas API GitHub tercapai, coba lagi beberapa menit lagi.") else e
+                Thread.sleep(e.wait ?: (1500L shl attempt)); attempt++
+            } catch (e: java.io.IOException) {
+                if (attempt >= 2) throw e
+                Thread.sleep(1500L shl attempt); attempt++
+            }
+        }
+    }
+
+    private fun once(method: String, url: String, body: JSONObject? = null): String {
         val rb = body?.toString()?.toRequestBody("application/json".toMediaType())
             ?: if (method == "GET") null else "".toRequestBody()
         val req = Request.Builder().url(url)
@@ -28,7 +46,12 @@ object Api {
             val s = it.body?.string() ?: ""
             if (!it.isSuccessful) {
                 val m = runCatching { JSONObject(s).optString("message") }.getOrDefault("")
-                throw Exception("${it.code} $m")
+                val ra = it.header("Retry-After")?.toLongOrNull()?.let { x -> x * 1000 }
+                val rem = it.header("x-ratelimit-remaining")
+                val reset = it.header("x-ratelimit-reset")?.toLongOrNull()
+                val wait = ra ?: if (rem == "0" && reset != null) (reset * 1000 - System.currentTimeMillis() + 500).coerceAtLeast(500L) else null
+                val limited = it.code == 429 || (it.code == 403 && (wait != null || m.contains("rate limit", true)))
+                throw ApiErr(it.code, m, wait, limited)
             }
             return s
         }
@@ -102,6 +125,32 @@ object Api {
             } catch (e: Exception) { last = e; Thread.sleep(800) }
         }
         throw last ?: Exception("commit gagal")
+    }
+
+    /** path -> sha blob untuk seluruh isi branch; null bila tidak bisa dibaca / terpotong (repo terlalu besar). */
+    fun treeShas(full: String, branch: String): Map<String, String>? {
+        val j = JSONObject(call("GET", "$B/repos/$full/git/trees/${enc(branch)}?recursive=1"))
+        if (j.optBoolean("truncated")) return null
+        val a = j.getJSONArray("tree")
+        val m = HashMap<String, String>()
+        for (i in 0 until a.length()) {
+            val o = a.getJSONObject(i)
+            if (o.s("type") == "blob") m[o.s("path")] = o.s("sha")
+        }
+        return m
+    }
+
+    /** SHA-1 blob gaya git, supaya file yang tidak berubah bisa dilewati tanpa diunggah. */
+    fun gitSha(bytes: ByteArray): String {
+        val md = java.security.MessageDigest.getInstance("SHA-1")
+        md.update("blob ${bytes.size}\u0000".toByteArray()); md.update(bytes)
+        return md.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /** Run GitHub Actions untuk satu commit. */
+    fun runs(full: String, sha: String): List<JSONObject> {
+        val a = JSONObject(call("GET", "$B/repos/$full/actions/runs?head_sha=$sha&per_page=10")).optJSONArray("workflow_runs") ?: return emptyList()
+        return (0 until a.length()).map { a.getJSONObject(it) }
     }
 
     fun delete(full: String, path: String, sha: String, msg: String, branch: String) {

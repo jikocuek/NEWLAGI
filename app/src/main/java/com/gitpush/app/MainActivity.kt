@@ -166,7 +166,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -202,6 +208,7 @@ class MainActivity : ComponentActivity() {
             if (best != null) window.attributes = window.attributes.also { it.preferredDisplayModeId = best.modeId }
         }
         if (intent?.getBooleanExtra("update", false) == true) Cfg.openUpdate = true
+        if (savedInstanceState == null) Incoming.from(intent)
         setContent { App() }
     }
 
@@ -209,6 +216,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.getBooleanExtra("update", false)) Cfg.openUpdate = true
+        Incoming.from(intent)
     }
 }
 
@@ -818,7 +826,13 @@ class PushVM {
     var note by mutableStateOf("")
     var resultUrl by mutableStateOf("")
     val log = mutableStateListOf<LogLine>()
+    var runState by mutableIntStateOf(0)      // 0 tidak ada, 1 berjalan, 2 sukses, 3 gagal
+    var runText by mutableStateOf("")
+    var runUrl by mutableStateOf("")
+    var watch: Job? = null
 }
+
+fun isJunk(n: String) = n == ".DS_Store" || n == "Thumbs.db" || n == "desktop.ini"
 
 fun fileInfo(ctx: Context, uri: Uri): Pair<String, Long> {
     var name = "file"; var size = 0L
@@ -831,11 +845,15 @@ fun fileInfo(ctx: Context, uri: Uri): Pair<String, Long> {
     return name to size
 }
 
-fun walk(d: DocumentFile, prefix: String, out: MutableList<Src>) {
+/** Mengembalikan jumlah file yang dilewati (terlalu besar). Folder .git dan file sampah sistem diabaikan. */
+fun walk(d: DocumentFile, prefix: String, out: MutableList<Src>): Int {
+    var skipped = 0
     d.listFiles().forEach {
         val n = it.name ?: return@forEach
-        if (it.isDirectory) walk(it, "$prefix/$n", out) else out.add(Src("$prefix/$n", it.uri, size = it.length()))
+        if (it.isDirectory) { if (n != ".git") skipped += walk(it, "$prefix/$n", out) }
+        else if (!isJunk(n)) { if (it.length() > MAX_FILE) skipped++ else out.add(Src("$prefix/$n", it.uri, size = it.length())) }
     }
+    return skipped
 }
 
 /** Extracts a ZIP in memory, keeping its directory structure. Returns entries + count of skipped (unsafe/too big). */
@@ -962,7 +980,7 @@ fun Root() {
     val ctx = LocalContext.current
     val prefs = remember { ctx.getSharedPreferences("gp", 0) }
     var user by remember { mutableStateOf<JSONObject?>(null) }
-    var loading by remember { mutableStateOf(prefs.contains("t")) }
+    var loading by remember { mutableStateOf(Vault.has(prefs)) }
     var err by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     fun login(t: String) {
@@ -970,12 +988,15 @@ fun Root() {
             loading = true; err = ""; Api.token = t.trim()
             try {
                 user = withContext(Dispatchers.IO) { Api.me() }
-                prefs.edit().putString("t", t.trim()).apply()
+                Vault.save(prefs, t.trim())
             } catch (e: Exception) { err = e.message ?: "Gagal masuk"; Api.token = "" }
             loading = false
         }
     }
-    LaunchedEffect(Unit) { prefs.getString("t", null)?.let { login(it) } }
+    LaunchedEffect(Unit) {
+        val t = Vault.load(prefs)
+        if (t != null) login(t) else { if (Vault.has(prefs)) Vault.clear(prefs); loading = false }
+    }
     val welcomed = remember { prefs.getBoolean("w", false) }
     var stage by remember { mutableIntStateOf(0) }   // 0 splash, 1 welcome, 2 app
     AnimatedContent(
@@ -987,11 +1008,11 @@ fun Root() {
         label = "stage"
     ) { st ->
         when (st) {
-            0 -> Splash { stage = if (welcomed || prefs.contains("t")) 2 else 1 }
+            0 -> Splash { stage = if (welcomed || Vault.has(prefs)) 2 else 1 }
             1 -> Welcome { prefs.edit().putBoolean("w", true).apply(); stage = 2 }
             else -> AnimatedContent(user, transitionSpec = { fadeIn(tween(420, easing = Ease)) togetherWith fadeOut(tween(240)) }, label = "root") { u ->
                 if (u == null) Login(loading, err) { login(it) }
-                else Main(u) { prefs.edit().remove("t").apply(); Api.token = ""; user = null; err = "" }
+                else Main(u) { Vault.clear(prefs); Api.token = ""; user = null; err = "" }
             }
         }
     }
@@ -1077,6 +1098,8 @@ fun Main(u: JSONObject, logout: () -> Unit) {
         }
     }
     // Notifikasi diketuk -> langsung buka lembar pembaruan
+    // File dari menu Bagikan -> buka tab Push
+    LaunchedEffect(Incoming.uris) { if (Incoming.uris.isNotEmpty()) { tab = 1; screen = 0; browse = null } }
     LaunchedEffect(Cfg.openUpdate) { if (Cfg.openUpdate) { showUpd = true; Cfg.openUpdate = false } }
 
     delRepo?.let { r ->
@@ -1468,16 +1491,25 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
         }.trim()
     }
 
-    val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { us ->
-        if (us.isNotEmpty()) scope.launch {
+    /** readNow = true untuk file dari menu Bagikan: isi dibaca sekarang karena izin baca uri-nya sementara. */
+    fun ingest(us: List<Uri>, readNow: Boolean) {
+        if (us.isEmpty()) return
+        scope.launch {
             vm.picking = true
             val auto = vm.autoZip
             val res = withContext(Dispatchers.IO) {
                 val out = mutableListOf<Src>(); var sk = 0; var zips = 0
                 us.forEach { u ->
                     val (n, sz) = fileInfo(ctx, u)
+                    if (isJunk(n)) return@forEach
                     if (auto && n.endsWith(".zip", true)) {
                         try { val r = extractZip(ctx, u); out += r.first; sk += r.second; zips++ } catch (e: Exception) { sk++ }
+                    } else if (sz > MAX_FILE) { sk++ }
+                    else if (readNow) {
+                        try {
+                            val b = ctx.contentResolver.openInputStream(u)!!.use { it.readBytes() }
+                            if (b.size > MAX_FILE) sk++ else out += Src(n, bytes = b, size = b.size.toLong())
+                        } catch (e: Exception) { sk++ }
                     } else { out += Src(n, u, size = sz) }
                 }
                 Triple(out, sk, zips)
@@ -1486,17 +1518,50 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
             vm.picking = false
         }
     }
+    val pickFiles = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { us -> ingest(us, false) }
+    LaunchedEffect(Incoming.uris) {
+        val us = Incoming.uris
+        if (us.isNotEmpty()) { Incoming.uris = emptyList(); ingest(us, true) }
+    }
     val pickDir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u ->
         if (u != null) scope.launch {
             vm.picking = true
+            var sk = 0
             val out = withContext(Dispatchers.IO) {
                 val l = mutableListOf<Src>()
-                DocumentFile.fromTreeUri(ctx, u)?.let { r -> walk(r, r.name ?: "folder", l) }
+                DocumentFile.fromTreeUri(ctx, u)?.let { r -> sk = walk(r, r.name ?: "folder", l) }
                 l
             }
-            addAll(out, 0, 0)
+            addAll(out, sk, 0)
             vm.picking = false
         }
+    }
+
+    /** Pantau run GitHub Actions untuk commit yang baru dikirim (maks ± 5 menit). */
+    suspend fun watchRun(repo: String, sha: String) {
+        vm.runState = 1; vm.runText = "Menunggu GitHub Actions…"; vm.runUrl = ""
+        var seen = false; var miss = 0
+        for (i in 0 until 75) {
+            delay(4000)
+            val runs = runCatching { withContext(Dispatchers.IO) { Api.runs(repo, sha) } }.getOrNull()
+            if (runs.isNullOrEmpty()) {
+                miss++
+                if (!seen && miss >= 6) { vm.runState = 0; return }   // repo tanpa workflow / tanpa akses
+                continue
+            }
+            seen = true; miss = 0
+            val active = runs.firstOrNull { it.s("status") != "completed" }
+            if (active != null) {
+                vm.runText = active.s("name").ifEmpty { "Workflow" } + " — " + (if (active.s("status") == "queued") "mengantre" else "berjalan")
+                vm.runUrl = active.s("html_url"); continue
+            }
+            val bad = runs.firstOrNull { it.s("conclusion") !in listOf("success", "skipped", "neutral") }
+            if (bad == null) { vm.runState = 2; vm.runText = "Build berhasil"; vm.runUrl = runs[0].s("html_url") }
+            else { vm.runState = 3; vm.runText = "Build gagal (${bad.s("conclusion")})"; vm.runUrl = bad.s("html_url") }
+            if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            return
+        }
+        vm.runText = "Belum selesai — cek langsung di GitHub"; vm.runState = 1
     }
 
     fun start() {
@@ -1508,43 +1573,57 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
             val br = vm.branch.ifEmpty { defBranch }
             val failed = mutableListOf<Src>()
             val entries = LinkedHashMap<String, String>()   // path -> blob sha
-            // 1) unggah isi tiap file sebagai blob (belum ada commit, jadi belum memicu Actions)
-            for ((i, e) in snap.withIndex()) {
-                val path = effPath(e, strip, folder)
-                var error: String? = null
-                for (attempt in 0..1) {
-                    error = try {
-                        val sha = withContext(Dispatchers.IO) {
-                            val bytes = e.bytes ?: ctx.contentResolver.openInputStream(e.uri!!)!!.use { it.readBytes() }
-                            Api.blob(full, bytes)
-                        }
-                        entries[path] = sha
-                        null
-                    } catch (x: Exception) { x.message ?: "gagal" }
-                    if (error == null) break
-                    delay(900)
-                }
-                if (error == null) vm.log.add(LogLine(true, path))
-                else { failed.add(e); vm.log.add(LogLine(false, "$path — $error")) }
-                vm.done = i + 1; vm.prog = (i + 1f) / snap.size * .9f
+            var unchanged = 0
+            vm.watch?.cancel(); vm.runState = 0
+            // 0) baca isi branch supaya file yang identik tidak perlu diunggah lagi
+            val existing = withContext(Dispatchers.IO) { runCatching { Api.treeShas(full, br) }.getOrNull() }
+            // 1) unggah blob paralel (maks 4; file besar satu-satu agar memori aman). Belum ada commit → belum memicu Actions
+            val sem = Semaphore(4); val big = Semaphore(1)
+            class PRes(val e: Src, val path: String, val sha: String?, val same: Boolean, val err: String?)
+            suspend fun work(e: Src, path: String): PRes = withContext(Dispatchers.IO) {
+                try {
+                    val bytes = e.bytes ?: ctx.contentResolver.openInputStream(e.uri!!)!!.use { it.readBytes() }
+                    if (bytes.size > MAX_FILE) PRes(e, path, null, false, "lebih dari ${fmt(MAX_FILE)}")
+                    else if (existing != null && existing[path] == Api.gitSha(bytes)) PRes(e, path, null, true, null)
+                    else PRes(e, path, Api.blob(full, bytes), false, null)
+                } catch (x: Exception) { PRes(e, path, null, false, x.message ?: "gagal") }
             }
+            coroutineScope {
+                snap.map { e ->
+                    async {
+                        val path = effPath(e, strip, folder)
+                        val r = sem.withPermit { if (e.size > 8L * 1024 * 1024) big.withPermit { work(e, path) } else work(e, path) }
+                        // kembali di thread utama: aman memperbarui state
+                        when {
+                            r.err != null -> { failed.add(e); vm.log.add(LogLine(false, "$path — ${r.err}")) }
+                            r.same -> unchanged++
+                            else -> { entries[path] = r.sha!!; vm.log.add(LogLine(true, path)) }
+                        }
+                        vm.done++; vm.prog = vm.done.toFloat() / snap.size * .9f
+                    }
+                }.awaitAll()
+            }
+            if (unchanged > 0) vm.log.add(LogLine(true, "$unchanged file sama dengan isi repo — dilewati"))
             // 2) satukan semuanya jadi SATU commit → hanya satu run GitHub Actions
-            var committed = false
+            var commitOk = true
+            var newSha: String? = null
             if (entries.isNotEmpty()) {
                 try {
-                    val sha = withContext(Dispatchers.IO) { Api.commitTree(full, br, msg, entries.toList()) }
-                    committed = true
-                    vm.log.add(LogLine(true, if (sha == null) "Tidak ada perubahan — commit dilewati" else "1 commit untuk ${entries.size} file (${sha.take(7)})"))
+                    newSha = withContext(Dispatchers.IO) { Api.commitTree(full, br, msg, entries.toList()) }
+                    vm.log.add(LogLine(true, if (newSha == null) "Tidak ada perubahan — commit dilewati" else "1 commit untuk ${entries.size} file (${newSha.take(7)})"))
                 } catch (x: Exception) {
+                    commitOk = false
                     failed.clear(); failed.addAll(snap)
                     vm.log.add(LogLine(false, "Commit gagal — ${x.message ?: "gagal"}"))
                 }
-            }
+            } else if (failed.isEmpty()) vm.log.add(LogLine(true, "Tidak ada yang perlu dikirim — repo sudah sama"))
             vm.prog = 1f
-            val ok = if (committed) entries.size else 0
+            val ok = if (commitOk) snap.size - failed.size else 0
             vm.log.add(LogLine(ok == snap.size, "Selesai — $ok dari ${snap.size} berhasil"))
             vm.items = failed
             if (ok > 0) { vm.resultUrl = "https://github.com/$full/tree/$br"; if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+            val watchSha = newSha
+            if (watchSha != null) vm.watch = scope.launch { watchRun(full, watchSha) }
             vm.busy = false
         }
     }
@@ -1653,6 +1732,16 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
                                     T(l.text, 12, color = if (l.ok) P.ink else P.danger, family = Mono, lh = 17f, modifier = Modifier.weight(1f))
                                 }
                             }
+                        }
+                    }
+                }
+                AnimatedVisibility(vm.runState != 0, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                    Group(header = "GitHub Actions") {
+                        Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            T(when (vm.runState) { 2 -> "✓"; 3 -> "✕"; else -> "●" }, 15, FontWeight.Bold,
+                                when (vm.runState) { 2 -> P.green; 3 -> P.danger; else -> P.orange }, modifier = Modifier.width(22.dp))
+                            T(vm.runText, 14, FontWeight.Medium, modifier = Modifier.weight(1f))
+                            if (vm.runUrl.isNotEmpty()) ELink("Buka ↗") { openUrl(ctx, vm.runUrl) }
                         }
                     }
                 }
@@ -1855,7 +1944,7 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
                     trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) }, onClick = onAbout
                 )
             }
-            Group(footer = "GitPush $APP_VER · Token tersimpan hanya di perangkat ini.", modifier = Modifier.reveal(5)) {
+            Group(footer = "GitPush $APP_VER · Token tersimpan terenkripsi di perangkat ini.", modifier = Modifier.reveal(5)) {
                 Box(Modifier.fillMaxWidth().pressable(hl = true) { logout() }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
                     T("Keluar", 17, FontWeight.Medium, P.danger)
                 }

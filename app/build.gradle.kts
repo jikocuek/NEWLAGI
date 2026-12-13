@@ -4,7 +4,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
     namespace = "com.gitpush.app"
     compileSdk = 34
-    defaultConfig { applicationId = "com.gitpush.app"; minSdk = 26; targetSdk = 34; versionCode = (project.findProperty("verCode") as String?)?.toIntOrNull() ?: 14; versionName = "5.8"; resourceConfigurations += listOf("en", "id") }
+    defaultConfig { applicationId = "com.gitpush.app"; minSdk = 26; targetSdk = 34; versionCode = (project.findProperty("verCode") as String?)?.toIntOrNull() ?: 15; versionName = "5.9"; resourceConfigurations += listOf("en", "id") }
     buildFeatures { compose = true }
     lint { checkReleaseBuilds = false }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
@@ -15,7 +15,9 @@ android {
     signingConfigs {
         create("tetap") {
             storeFile = file("gitpush.keystore"); storeType = "pkcs12"
-            storePassword = "9a8da063cff690b8d326177a"; keyAlias = "gitpush"; keyPassword = "9a8da063cff690b8d326177a"
+            // Password TIDAK lagi ditulis di sini. Isi lewat GitHub Secret KS_PASS (env) atau -PksPass=... saat build lokal.
+            val ksPass = System.getenv("KS_PASS") ?: (project.findProperty("ksPass") as String?)
+            storePassword = ksPass; keyAlias = "gitpush"; keyPassword = ksPass
         }
     }
     buildTypes {
@@ -62,3 +64,11 @@ val downloadFont = tasks.register("downloadFont") {
     }
 }
 tasks.named("preBuild") { dependsOn(downloadFont) }
+
+// Gagalkan build rilis dengan pesan jelas bila password keystore belum diset
+tasks.matching { it.name == "validateSigningRelease" }.configureEach {
+    doFirst {
+        if (System.getenv("KS_PASS").isNullOrEmpty() && (project.findProperty("ksPass") as String?).isNullOrEmpty())
+            throw GradleException("KS_PASS belum diset. Tambahkan secret KS_PASS di GitHub (Settings > Secrets and variables > Actions).")
+    }
+}

@@ -23,11 +23,19 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.7" }
+      - name: Pulihkan keystore dari secret (opsional)
+        env:
+          KS_B64: ${{ secrets.KS_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > app/gitpush.keystore; echo "Keystore dari secret KS_B64"; fi
       - name: Hitung versi
         run: |
           echo "VER_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
           echo "VER_NAME=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_ENV"
-      - run: gradle assembleRelease --no-daemon -PverCode=$VER_CODE
+      - name: Build
+        env:
+          KS_PASS: ${{ secrets.KS_PASS }}
+        run: gradle assembleRelease --no-daemon -PverCode=$VER_CODE
       - name: Ganti nama APK
         run: cp app/build/outputs/apk/release/*.apk "GitPush-v${VER_NAME}-b${VER_CODE}.apk"
       - uses: actions/upload-artifact@v4

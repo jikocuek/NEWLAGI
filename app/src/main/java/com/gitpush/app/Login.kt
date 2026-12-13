@@ -119,7 +119,7 @@ fun Login(loading: Boolean, err: String, onLogin: (String) -> Unit) {
             }
 
             Spacer(Modifier.height(8.dp))
-            T("Token disimpan hanya di perangkat ini.", 12, color = P.mute, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            T("Token disimpan terenkripsi di perangkat ini.", 12, color = P.mute, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             ELink("Buat token baru") { openUrl(ctx, TOKEN_URL) }
             T("oleh $DEV_NAME", 12, color = P.mute.copy(.8f), modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
         }

@@ -66,7 +66,7 @@ class UpdateWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params)
     override fun doWork(): Result {
         val sp = applicationContext.getSharedPreferences("gp", 0)
         if (!sp.getBoolean("nupd", true)) return Result.success()
-        val token = sp.getString("t", null) ?: return Result.success()
+        val token = Vault.load(sp) ?: return Result.success()
         val repo = (sp.getString("urepo", "") ?: "").ifBlank {
             val login = sp.getString("login", "") ?: ""
             if (login.isBlank()) return Result.success()
