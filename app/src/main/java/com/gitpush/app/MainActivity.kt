@@ -135,7 +135,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.drawOutline
+import androidx.compose.ui.graphics.drawOutline
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.scaleOut
@@ -1689,6 +1689,7 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
                 if (vm.resultUrl.isNotEmpty() && !vm.busy) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     ELink("Lihat di GitHub ↗") { openUrl(ctx, vm.resultUrl) }
                 }
+                if (full != null && vm.resultUrl.isNotEmpty() && !vm.busy) BuildCard(full, vm.branch.ifEmpty { defBranch })
             }
             Spacer(Modifier.height(110.dp))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime))
@@ -1760,6 +1761,10 @@ fun Browse(repo: JSONObject, close: () -> Unit) {
                     }
                     AnimatedVisibility(err.isNotEmpty()) { T(err, 13, color = P.danger, modifier = Modifier.padding(vertical = 8.dp)) }
                     Spacer(Modifier.height(10.dp))
+                    if (path.isEmpty()) {
+                        BuildCard(full, br)
+                        Spacer(Modifier.height(14.dp))
+                    }
                 }
             }
             if (list.isEmpty() && !fetching && err.isEmpty()) item {
