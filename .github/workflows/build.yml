@@ -10,8 +10,9 @@ concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
 
+# contents: write dibutuhkan untuk membuat Release (dipakai fitur Pembaruan di aplikasi)
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -22,9 +23,23 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.7" }
-      - run: gradle assembleRelease --no-daemon
+      - name: Hitung versi
+        run: |
+          echo "VER_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+          echo "VER_NAME=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)" >> "$GITHUB_ENV"
+      - run: gradle assembleRelease --no-daemon -PverCode=$VER_CODE
+      - name: Ganti nama APK
+        run: cp app/build/outputs/apk/release/*.apk "GitPush-v${VER_NAME}-b${VER_CODE}.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: GitPush-APK
-          path: app/build/outputs/apk/release/*.apk
+          path: GitPush-*.apk
           if-no-files-found: error
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ env.VER_CODE }}
+          target_commitish: ${{ github.sha }}
+          name: GitPush v${{ env.VER_NAME }} (build ${{ env.VER_CODE }})
+          body: ${{ github.event.head_commit.message }}
+          files: GitPush-*.apk
+          make_latest: true

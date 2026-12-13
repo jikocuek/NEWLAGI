@@ -47,7 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-const val APP_VER = "5.6"
+const val APP_VER = "5.7"
 const val DEV_NAME = "zychocuwek"
 const val DEV_TIKTOK = "kizyei"
 
@@ -75,6 +75,8 @@ object Cfg {
     var haptic by mutableStateOf(true)
     var autoSync by mutableStateOf(true)
     var anim by mutableStateOf(true)
+    var autoUpdate by mutableStateOf(true)
+    var updateRepo by mutableStateOf("")
     private var sp: SharedPreferences? = null
 
     fun load(ctx: Context) {
@@ -86,17 +88,20 @@ object Cfg {
         haptic = p.getBoolean("hap", true)
         autoSync = p.getBoolean("sync", true)
         anim = p.getBoolean("anim", true)
+        autoUpdate = p.getBoolean("aupd", true)
+        updateRepo = p.getString("urepo", "") ?: ""
     }
 
     fun save() {
         sp?.edit()
             ?.putInt("mode", mode)?.putInt("acc", accent)
             ?.putBoolean("hap", haptic)?.putBoolean("sync", autoSync)?.putBoolean("anim", anim)
+            ?.putBoolean("aupd", autoUpdate)?.putString("urepo", updateRepo)
             ?.apply()
     }
 
     fun reset() {
-        mode = 0; accent = 0; haptic = true; autoSync = true; anim = true
+        mode = 0; accent = 0; haptic = true; autoSync = true; anim = true; autoUpdate = true; updateRepo = ""
         save()
     }
 }
@@ -171,8 +176,11 @@ fun AccentPicker() {
 // =====================================================================
 
 @Composable
-fun SettingsScreen(close: () -> Unit, onAbout: () -> Unit) {
+fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit) {
     BackHandler { close() }
+    val ctx = LocalContext.current
+    val code = remember { runCatching { Updater.currentCode(ctx) }.getOrDefault(0L) }
+    var showUpd by remember { mutableStateOf(false) }
     val scroll = rememberScrollState()
     val thr = with(LocalDensity.current) { 36.dp.toPx() }
     val collapsed by remember { derivedStateOf { scroll.value > thr } }
@@ -209,7 +217,23 @@ fun SettingsScreen(close: () -> Unit, onAbout: () -> Unit) {
                 ToggleRow("Sinkron otomatis", "Perbarui profil dan repo di latar belakang", Cfg.autoSync) { Cfg.autoSync = it; Cfg.save() }
             }
 
-            Group(header = "Tentang", modifier = Modifier.reveal(3)) {
+            Group(
+                header = "Pembaruan",
+                footer = "Mengambil rilis terbaru dari GitHub. APK baru menimpa yang lama di tempat (paket dan tanda tangan sama), jadi data dan login tidak hilang.",
+                modifier = Modifier.reveal(3)
+            ) {
+                ListRow(
+                    "Periksa pembaruan", sub = "Versi $APP_VER · build $code",
+                    leading = { IconTile(G.Up, P.green) },
+                    trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) }, onClick = { showUpd = true }
+                )
+                Sep(58.dp)
+                FieldRow("Sumber", Cfg.updateRepo, { Cfg.updateRepo = it.trim(); Cfg.save() }, "$login/NEWLAGI", mono = true)
+                Sep()
+                ToggleRow("Cek otomatis", "Periksa rilis baru saat aplikasi dibuka", Cfg.autoUpdate) { Cfg.autoUpdate = it; Cfg.save() }
+            }
+
+            Group(header = "Tentang", modifier = Modifier.reveal(4)) {
                 ListRow(
                     "Info Developer", sub = "$DEV_NAME · TikTok @$DEV_TIKTOK",
                     leading = { IconTile(G.Info, P.orange) },
@@ -219,12 +243,13 @@ fun SettingsScreen(close: () -> Unit, onAbout: () -> Unit) {
                 ListRow("Versi", leading = { IconTile(G.Bolt, P.indigo) }, trailing = { T(APP_VER, 17, color = P.mute) })
             }
 
-            Box(Modifier.reveal(4)) {
+            Box(Modifier.reveal(5)) {
                 EButton("Setel ulang pengaturan", kind = BK.Tinted) { Cfg.reset() }
             }
             Spacer(Modifier.navigationBarsPadding().height(28.dp))
         }
         TopBar("Pengaturan", collapsed, Modifier.align(Alignment.TopCenter), leading = { BackButton("Profil", close) })
+        if (showUpd) UpdateSheet(login) { showUpd = false }
     }
 }
 
@@ -293,39 +318,7 @@ fun AboutScreen(close: () -> Unit) {
             }
 
             Spacer(Modifier.height(20.dp))
-            Group(header = "Hubungi", modifier = Modifier.reveal(4)) {
-                ListRow(
-                    "TikTok", sub = "@$DEV_TIKTOK",
-                    leading = { IconTile(G.Star, Color(0xFF111111)) },
-                    trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) },
-                    onClick = { openUrl(ctx, "https://www.tiktok.com/@$DEV_TIKTOK") }
-                )
-                Sep(58.dp)
-                ListRow(
-                    "Salin nama developer", sub = DEV_NAME,
-                    leading = { IconTile(G.Person, P.indigo) },
-                    onClick = {
-                        clip.setText(AnnotatedString(DEV_NAME))
-                        Toast.makeText(ctx, "Disalin", Toast.LENGTH_SHORT).show()
-                    }
-                )
-                Sep(58.dp)
-                ListRow(
-                    "Salin username TikTok", sub = "@$DEV_TIKTOK",
-                    leading = { IconTile(G.Doc, P.orange) },
-                    onClick = {
-                        clip.setText(AnnotatedString("@$DEV_TIKTOK"))
-                        Toast.makeText(ctx, "Disalin", Toast.LENGTH_SHORT).show()
-                    }
-                )
-            }
-
-            Spacer(Modifier.height(20.dp))
-            Group(header = "Dibangun dengan", modifier = Modifier.reveal(5)) {
-                ListRow("Kotlin + Jetpack Compose", sub = "UI native bergaya iOS", leading = { IconTile(G.Bolt, P.accent) })
-                Sep(58.dp)
-                ListRow("GitHub REST API", sub = "Token tersimpan hanya di perangkat ini", leading = { IconTile(G.Lock, P.green) })
-            }
+            Box(Modifier.reveal(4)) { TikTokButton(DEV_TIKTOK) { openUrl(ctx, "https://www.tiktok.com/@$DEV_TIKTOK") } }
 
             Spacer(Modifier.height(26.dp))
             T(

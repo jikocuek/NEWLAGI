@@ -399,18 +399,15 @@ fun IconTile(g: G, bg: Color, sz: Dp = 30.dp, filled: Boolean = true) {
 
 @Composable
 fun AppIcon(sz: Dp, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(sz).clip(RoundedCornerShape(sz * .26f)).background(Color(0xFF141A2E))) {
+    Canvas(modifier.size(sz).clip(RoundedCornerShape(sz * .26f))) {
+        drawRect(Brush.linearGradient(listOf(Color(0xFF263057), Color(0xFF0A0E1C)), Offset.Zero, Offset(size.width, size.height)))
+        drawCircle(
+            Brush.radialGradient(listOf(Color(0x666C8CFF), Color.Transparent), center, size.width * .58f),
+            size.width * .58f, center
+        )
         // Koordinat sama dengan ic_fg.xml; yang tampil bagian tengah 72 dari 108
         val k = size.width / 72f
-        fun at(x: Float, y: Float) = Offset((x - 18f) * k, (y - 18f) * k)
-        fun path(p: List<Offset>) = Path().apply {
-            moveTo(p[0].x, p[0].y); p.drop(1).forEach { lineTo(it.x, it.y) }
-        }
-        val st = Stroke(6f * k, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val top = path(listOf(at(54f, 29f), at(78f, 41f), at(54f, 53f), at(30f, 41f))).apply { close() }
-        drawPath(top, Color(0xFFFFC857))
-        drawPath(path(listOf(at(30f, 53f), at(54f, 65f), at(78f, 53f))), Color(0xFF6C8CFF), style = st)
-        drawPath(path(listOf(at(30f, 65f), at(54f, 77f), at(78f, 65f))), Color(0xFF3558D4), style = st)
+        drawIsoStack(k, -18f * k, -18f * k)
     }
 }
 
@@ -753,7 +750,7 @@ fun EDialog(onDismiss: () -> Unit, sheet: Boolean = false, content: @Composable 
                 if (sheet) Column(
                     Modifier.fillMaxWidth().clickable(interactionSource = inner, indication = null) {}
                         .glass(RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp), 16.dp, strong = true)
-                        .navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp),
+                        .navigationBarsPadding().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Box(Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(5.dp).clip(CircleShape).background(P.mute.copy(.4f)))
@@ -1076,6 +1073,8 @@ fun Main(u: JSONObject, logout: () -> Unit) {
     var err by remember { mutableStateOf("") }
     var screen by remember { mutableIntStateOf(0) }      // 0 tidak ada, 1 pengaturan, 2 info developer
     var aboutBack by remember { mutableIntStateOf(0) }
+    var showUpd by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
     val vm = remember { PushVM() }
     val clock = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
     fun reload() {
@@ -1087,6 +1086,14 @@ fun Main(u: JSONObject, logout: () -> Unit) {
         }
     }
     LaunchedEffect(Unit) { reload() }
+    // Cek pembaruan diam-diam; bila ada rilis baru, tampilkan lembar pembaruan
+    LaunchedEffect(Unit) {
+        if (Cfg.autoUpdate) {
+            delay(2500)
+            runCatching { withContext(Dispatchers.IO) { Updater.check(ctx, Cfg.updateRepo.ifBlank { "${u.s("login")}/NEWLAGI" }) } }
+                .onSuccess { if (it != null) showUpd = true }
+        }
+    }
     // Sinkron live: profil (termasuk foto) tiap 20 dtk, daftar repo tiap 40 dtk
     LaunchedEffect(Unit) {
         var n = 0
@@ -1107,6 +1114,8 @@ fun Main(u: JSONObject, logout: () -> Unit) {
             delRepo = null
         }
     }
+
+    if (showUpd) UpdateSheet(me.s("login")) { showUpd = false }
 
     Box(Modifier.fillMaxSize()) {
     AnimatedContent(
@@ -1156,7 +1165,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
         label = "overlay"
     ) { sc ->
         when (sc) {
-            1 -> SettingsScreen(close = { screen = 0 }, onAbout = { aboutBack = 1; screen = 2 })
+            1 -> SettingsScreen(login = me.s("login"), close = { screen = 0 }, onAbout = { aboutBack = 1; screen = 2 })
             2 -> AboutScreen(close = { screen = aboutBack })
             else -> Box(Modifier.size(0.dp))
         }
@@ -1359,34 +1368,67 @@ fun ReposTab(
 }
 
 @Composable
+fun VisCard(g: G, title: String, sub: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val bg by animateColorAsState(if (on) P.accent.copy(.14f) else P.fill, tween(220), label = "vb")
+    val bd by animateColorAsState(if (on) P.accent else Color.Transparent, tween(220), label = "vd")
+    val sh = RoundedCornerShape(18.dp)
+    Column(modifier.pressable(scale = .97f, onClick = onClick).clip(sh).background(bg).border(1.5.dp, bd, sh).padding(14.dp)) {
+        Glyph(g, if (on) P.accent else P.mute, 24.dp, filled = on)
+        Spacer(Modifier.height(8.dp))
+        T(title, 16, FontWeight.Bold, max = 1)
+        T(sub, 12, color = P.mute, lh = 16f)
+    }
+}
+
+@Composable
 fun CreateRepoDialog(close: () -> Unit, done: () -> Unit) {
     var n by remember { mutableStateOf("") }; var d by remember { mutableStateOf("") }
     var p by remember { mutableStateOf(false) }; var err by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    val nm = n.trim()
+    val valid = nm.isNotEmpty() && Regex("^[A-Za-z0-9._-]+$").matches(nm)
     val scope = rememberCoroutineScope()
     fun go() {
-        if (n.isBlank() || busy) return
+        if (!valid || busy) return
         scope.launch {
             busy = true; err = ""
-            try { withContext(Dispatchers.IO) { Api.createRepo(n.trim(), d.trim(), p) }; done(); close() }
+            try { withContext(Dispatchers.IO) { Api.createRepo(nm, d.trim(), p) }; done(); close() }
             catch (e: Exception) { err = e.message ?: "Gagal"; busy = false }
         }
     }
     EDialog(close, sheet = true) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            ELink("Batal", size = 17) { close() }
-            T("Repository Baru", 17, FontWeight.SemiBold, align = TextAlign.Center, modifier = Modifier.weight(1f))
-            ELink("Buat", if (n.isNotBlank() && !busy) P.accent else P.mute, size = 17) { go() }
+            Box(
+                Modifier.size(52.dp).clip(RoundedCornerShape(16.dp))
+                    .background(Brush.linearGradient(listOf(P.accent, P.indigo))),
+                contentAlignment = Alignment.Center
+            ) { Glyph(G.Folder, Color.White, 28.dp, filled = true) }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                T("Repository Baru", 22, FontWeight.Bold, ls = -0.3f, max = 1)
+                T("Tempat baru untuk kodemu", 14, color = P.mute, max = 1)
+            }
+            Box(
+                Modifier.size(34.dp).clip(CircleShape).background(P.fill).pressable(scale = .9f) { close() },
+                contentAlignment = Alignment.Center
+            ) { Glyph(G.Plus, P.mute, 16.dp, modifier = Modifier.graphicsLayer { rotationZ = 45f }) }
         }
-        Group(footer = "Nama hanya boleh berisi huruf, angka, titik, minus, dan garis bawah.") {
-            FieldRow("Nama", n, { n = it }, "nama-repo", mono = true)
-            Sep()
-            FieldRow("Deskripsi", d, { d = it }, "opsional")
-            Sep()
-            ToggleRow("Privat", "Hanya kamu yang bisa melihat", p) { p = it }
+        Column {
+            EField(n, { n = it }, "Nama repository", "nama-repo", mono = true)
+            AnimatedVisibility(nm.isNotEmpty()) {
+                T(
+                    if (valid) "Format nama valid" else "Hanya huruf, angka, titik, minus, dan garis bawah",
+                    12, color = if (valid) P.green else P.danger, modifier = Modifier.padding(start = 4.dp, top = 6.dp)
+                )
+            }
         }
-        AnimatedVisibility(err.isNotEmpty()) { T(err, 13, color = P.danger, modifier = Modifier.padding(horizontal = 16.dp)) }
-        EButton(if (busy) "Membuat…" else "Buat Repository", enabled = n.isNotBlank() && !busy) { go() }
+        EField(d, { d = it }, "Deskripsi (opsional)", "Apa isi repo ini?")
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            VisCard(G.Globe, "Publik", "Semua orang bisa melihat", !p, Modifier.weight(1f)) { p = false }
+            VisCard(G.Lock, "Privat", "Hanya kamu yang bisa melihat", p, Modifier.weight(1f)) { p = true }
+        }
+        AnimatedVisibility(err.isNotEmpty()) { T(err, 13, color = P.danger, modifier = Modifier.padding(horizontal = 4.dp)) }
+        GradientButton(if (busy) "Membuat…" else "Buat Repository", enabled = valid && !busy, glyph = G.Plus) { go() }
     }
 }
 
