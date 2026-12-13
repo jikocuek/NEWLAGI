@@ -1,0 +1,131 @@
+package com.gitpush.app
+
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+
+/**
+ * Mesin push. Hidup di scope tingkat proses (bukan di Activity) dan ditemani PushService (foreground),
+ * jadi push dan pemantauan Actions tetap jalan walau aplikasi ditutup dari recent apps.
+ * State (vm) juga tunggal, sehingga saat aplikasi dibuka lagi tampilannya langsung menyambung.
+ */
+object Push {
+    val vm = PushVM()
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    fun start(ctx: Context, full: String, br: String, buzz: () -> Unit) {
+        if (vm.busy || vm.items.isEmpty()) return
+        val app = ctx.applicationContext
+        vm.busy = true; vm.log.clear(); vm.prog = 0f; vm.done = 0; vm.resultUrl = ""; vm.summary = ""
+        vm.total = vm.items.size
+        vm.watch?.cancel(); vm.runState = 0
+        runCatching { ContextCompat.startForegroundService(app, Intent(app, PushService::class.java)) }
+        scope.launch {
+            try { execute(app, full, br, buzz) }
+            catch (x: Exception) {
+                vm.log.add(LogLine(false, "Push berhenti — ${x.message ?: "gagal"}"))
+                vm.summary = "Push gagal: ${x.message ?: "kesalahan tak dikenal"}"
+            } finally { vm.busy = false }
+        }
+    }
+
+    private suspend fun execute(ctx: Context, full: String, br: String, buzz: () -> Unit) {
+        val snap = vm.items; val strip = vm.strip; val folder = vm.folder
+        val msg = vm.msg.ifBlank { "Update via GitPush" }
+        val failed = mutableListOf<Src>()
+        val entries = LinkedHashMap<String, String>()   // path -> blob sha
+        var unchanged = 0
+        // 0) baca isi branch supaya file yang identik tidak perlu diunggah lagi
+        val existing = withContext(Dispatchers.IO) { runCatching { Api.treeShas(full, br) }.getOrNull() }
+        // 1) unggah blob paralel (maks 4; file besar satu-satu agar memori aman). Belum ada commit → belum memicu Actions
+        val sem = Semaphore(4); val big = Semaphore(1)
+        class PRes(val e: Src, val path: String, val sha: String?, val same: Boolean, val err: String?)
+        suspend fun work(e: Src, path: String): PRes = withContext(Dispatchers.IO) {
+            try {
+                val bytes = e.bytes ?: ctx.contentResolver.openInputStream(e.uri!!)!!.use { it.readBytes() }
+                if (bytes.size > MAX_FILE) PRes(e, path, null, false, "lebih dari ${fmt(MAX_FILE)}")
+                else if (existing != null && existing[path] == Api.gitSha(bytes)) PRes(e, path, null, true, null)
+                else PRes(e, path, Api.blob(full, bytes), false, null)
+            } catch (x: Exception) { PRes(e, path, null, false, x.message ?: "gagal") }
+        }
+        coroutineScope {
+            snap.map { e ->
+                async {
+                    val path = effPath(e, strip, folder)
+                    val r = sem.withPermit { if (e.size > 8L * 1024 * 1024) big.withPermit { work(e, path) } else work(e, path) }
+                    // kembali di thread utama: aman memperbarui state
+                    when {
+                        r.err != null -> { failed.add(e); vm.log.add(LogLine(false, "$path — ${r.err}")) }
+                        r.same -> unchanged++
+                        else -> { entries[path] = r.sha!!; vm.log.add(LogLine(true, path)) }
+                    }
+                    vm.done++; vm.prog = vm.done.toFloat() / snap.size * .9f
+                }
+            }.awaitAll()
+        }
+        if (unchanged > 0) vm.log.add(LogLine(true, "$unchanged file sama dengan isi repo — dilewati"))
+        // 2) satukan semuanya jadi SATU commit → hanya satu run GitHub Actions
+        var commitOk = true
+        var newSha: String? = null
+        if (entries.isNotEmpty()) {
+            try {
+                newSha = withContext(Dispatchers.IO) { Api.commitTree(full, br, msg, entries.toList()) }
+                val c = newSha
+                vm.log.add(LogLine(true, if (c == null) "Tidak ada perubahan — commit dilewati" else "1 commit untuk ${entries.size} file (${c.take(7)})"))
+            } catch (x: Exception) {
+                commitOk = false
+                failed.clear(); failed.addAll(snap)
+                vm.log.add(LogLine(false, "Commit gagal — ${x.message ?: "gagal"}"))
+            }
+        } else if (failed.isEmpty()) vm.log.add(LogLine(true, "Tidak ada yang perlu dikirim — repo sudah sama"))
+        vm.prog = 1f
+        val ok = if (commitOk) snap.size - failed.size else 0
+        vm.summary = "Selesai — $ok dari ${snap.size} file berhasil"
+        vm.log.add(LogLine(ok == snap.size, vm.summary))
+        vm.items = failed
+        if (ok > 0) { vm.resultUrl = "https://github.com/$full/tree/$br"; if (Cfg.haptic) runCatching { buzz() } }
+        val watchSha = newSha
+        if (watchSha != null) {
+            vm.watching = true
+            vm.watch = scope.launch { try { watchRun(full, watchSha, buzz) } finally { vm.watching = false } }
+        }
+    }
+
+    /** Pantau run GitHub Actions untuk commit yang baru dikirim (maks ± 5 menit). */
+    private suspend fun watchRun(repo: String, sha: String, buzz: () -> Unit) {
+        vm.runState = 1; vm.runText = "Menunggu GitHub Actions…"; vm.runUrl = ""
+        var seen = false; var miss = 0
+        for (i in 0 until 75) {
+            delay(4000)
+            val runs = runCatching { withContext(Dispatchers.IO) { Api.runs(repo, sha) } }.getOrNull()
+            if (runs.isNullOrEmpty()) {
+                miss++
+                if (!seen && miss >= 6) { vm.runState = 0; return }   // repo tanpa workflow / tanpa akses
+                continue
+            }
+            seen = true; miss = 0
+            val active = runs.firstOrNull { it.s("status") != "completed" }
+            if (active != null) {
+                vm.runText = active.s("name").ifEmpty { "Workflow" } + " — " + (if (active.s("status") == "queued") "mengantre" else "berjalan")
+                vm.runUrl = active.s("html_url"); continue
+            }
+            val bad = runs.firstOrNull { it.s("conclusion") !in listOf("success", "skipped", "neutral") }
+            if (bad == null) { vm.runState = 2; vm.runText = "Build berhasil"; vm.runUrl = runs[0].s("html_url") }
+            else { vm.runState = 3; vm.runText = "Build gagal (${bad.s("conclusion")})"; vm.runUrl = bad.s("html_url") }
+            if (Cfg.haptic) runCatching { buzz() }
+            return
+        }
+        vm.runText = "Belum selesai — cek langsung di GitHub"; vm.runState = 1
+    }
+}

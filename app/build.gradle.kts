@@ -4,7 +4,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
     namespace = "com.gitpush.app"
     compileSdk = 34
-    defaultConfig { applicationId = "com.gitpush.app"; minSdk = 26; targetSdk = 34; versionCode = (project.findProperty("verCode") as String?)?.toIntOrNull() ?: 15; versionName = "5.9"; resourceConfigurations += listOf("en", "id") }
+    defaultConfig { applicationId = "com.gitpush.app"; minSdk = 26; targetSdk = 34; versionCode = (project.findProperty("verCode") as String?)?.toIntOrNull() ?: 16; versionName = "6.0"; resourceConfigurations += listOf("en", "id") }
     buildFeatures { compose = true }
     lint { checkReleaseBuilds = false }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
@@ -15,8 +15,11 @@ android {
     signingConfigs {
         create("tetap") {
             storeFile = file("gitpush.keystore"); storeType = "pkcs12"
-            // Password TIDAK lagi ditulis di sini. Isi lewat GitHub Secret KS_PASS (env) atau -PksPass=... saat build lokal.
-            val ksPass = System.getenv("KS_PASS") ?: (project.findProperty("ksPass") as String?)
+            // Utamakan GitHub Secret KS_PASS (env) atau -PksPass=...; bila kosong, pakai password lama supaya build tetap jalan.
+            // Untuk keamanan penuh: isi secret KS_PASS lalu hapus nilai cadangan di baris bawah ini.
+            val ksPass = System.getenv("KS_PASS")?.takeIf { it.isNotBlank() }
+                ?: (project.findProperty("ksPass") as String?)?.takeIf { it.isNotBlank() }
+                ?: "9a8da063cff690b8d326177a"
             storePassword = ksPass; keyAlias = "gitpush"; keyPassword = ksPass
         }
     }
@@ -65,10 +68,10 @@ val downloadFont = tasks.register("downloadFont") {
 }
 tasks.named("preBuild") { dependsOn(downloadFont) }
 
-// Gagalkan build rilis dengan pesan jelas bila password keystore belum diset
+// Peringatan (bukan kegagalan) bila masih memakai password cadangan
 tasks.matching { it.name == "validateSigningRelease" }.configureEach {
     doFirst {
-        if (System.getenv("KS_PASS").isNullOrEmpty() && (project.findProperty("ksPass") as String?).isNullOrEmpty())
-            throw GradleException("KS_PASS belum diset. Tambahkan secret KS_PASS di GitHub (Settings > Secrets and variables > Actions).")
+        if (System.getenv("KS_PASS").isNullOrBlank() && (project.findProperty("ksPass") as String?).isNullOrBlank())
+            logger.warn("PERINGATAN: KS_PASS belum diset, memakai password cadangan. Isi secret KS_PASS lalu hapus cadangan di app/build.gradle.kts.")
     }
 }

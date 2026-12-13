@@ -268,7 +268,7 @@ val Jk = FontFamily(
 )
 val Mono = FontFamily.Monospace
 
-private const val MAX_FILE = 40L * 1024 * 1024
+const val MAX_FILE = 40L * 1024 * 1024
 private val Ease = FastOutSlowInEasing
 
 val Palette = listOf(
@@ -830,6 +830,9 @@ class PushVM {
     var runText by mutableStateOf("")
     var runUrl by mutableStateOf("")
     var watch: Job? = null
+    var total by mutableIntStateOf(0)
+    var summary by mutableStateOf("")
+    var watching by mutableStateOf(false)
 }
 
 fun isJunk(n: String) = n == ".DS_Store" || n == "Thumbs.db" || n == "desktop.ini"
@@ -1056,7 +1059,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
     var newVer by remember { mutableStateOf<UpdateInfo?>(null) }
     val ctx = LocalContext.current
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    val vm = remember { PushVM() }
+    val vm = Push.vm
     val clock = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
     fun reload() {
         scope.launch {
@@ -1500,6 +1503,7 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
             val res = withContext(Dispatchers.IO) {
                 val out = mutableListOf<Src>(); var sk = 0; var zips = 0
                 us.forEach { u ->
+                    if (!readNow) runCatching { ctx.contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                     val (n, sz) = fileInfo(ctx, u)
                     if (isJunk(n)) return@forEach
                     if (auto && n.endsWith(".zip", true)) {
@@ -1526,6 +1530,7 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
     val pickDir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { u ->
         if (u != null) scope.launch {
             vm.picking = true
+            runCatching { ctx.contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             var sk = 0
             val out = withContext(Dispatchers.IO) {
                 val l = mutableListOf<Src>()
@@ -1537,95 +1542,10 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
         }
     }
 
-    /** Pantau run GitHub Actions untuk commit yang baru dikirim (maks ± 5 menit). */
-    suspend fun watchRun(repo: String, sha: String) {
-        vm.runState = 1; vm.runText = "Menunggu GitHub Actions…"; vm.runUrl = ""
-        var seen = false; var miss = 0
-        for (i in 0 until 75) {
-            delay(4000)
-            val runs = runCatching { withContext(Dispatchers.IO) { Api.runs(repo, sha) } }.getOrNull()
-            if (runs.isNullOrEmpty()) {
-                miss++
-                if (!seen && miss >= 6) { vm.runState = 0; return }   // repo tanpa workflow / tanpa akses
-                continue
-            }
-            seen = true; miss = 0
-            val active = runs.firstOrNull { it.s("status") != "completed" }
-            if (active != null) {
-                vm.runText = active.s("name").ifEmpty { "Workflow" } + " — " + (if (active.s("status") == "queued") "mengantre" else "berjalan")
-                vm.runUrl = active.s("html_url"); continue
-            }
-            val bad = runs.firstOrNull { it.s("conclusion") !in listOf("success", "skipped", "neutral") }
-            if (bad == null) { vm.runState = 2; vm.runText = "Build berhasil"; vm.runUrl = runs[0].s("html_url") }
-            else { vm.runState = 3; vm.runText = "Build gagal (${bad.s("conclusion")})"; vm.runUrl = bad.s("html_url") }
-            if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-            return
-        }
-        vm.runText = "Belum selesai — cek langsung di GitHub"; vm.runState = 1
-    }
-
     fun start() {
         if (vm.busy || full == null || vm.items.isEmpty() || sel == null) return
-        scope.launch {
-            vm.busy = true; vm.log.clear(); vm.prog = 0f; vm.done = 0; vm.resultUrl = ""
-            val snap = vm.items; val strip = vm.strip; val folder = vm.folder
-            val msg = vm.msg.ifBlank { "Update via GitPush" }
-            val br = vm.branch.ifEmpty { defBranch }
-            val failed = mutableListOf<Src>()
-            val entries = LinkedHashMap<String, String>()   // path -> blob sha
-            var unchanged = 0
-            vm.watch?.cancel(); vm.runState = 0
-            // 0) baca isi branch supaya file yang identik tidak perlu diunggah lagi
-            val existing = withContext(Dispatchers.IO) { runCatching { Api.treeShas(full, br) }.getOrNull() }
-            // 1) unggah blob paralel (maks 4; file besar satu-satu agar memori aman). Belum ada commit → belum memicu Actions
-            val sem = Semaphore(4); val big = Semaphore(1)
-            class PRes(val e: Src, val path: String, val sha: String?, val same: Boolean, val err: String?)
-            suspend fun work(e: Src, path: String): PRes = withContext(Dispatchers.IO) {
-                try {
-                    val bytes = e.bytes ?: ctx.contentResolver.openInputStream(e.uri!!)!!.use { it.readBytes() }
-                    if (bytes.size > MAX_FILE) PRes(e, path, null, false, "lebih dari ${fmt(MAX_FILE)}")
-                    else if (existing != null && existing[path] == Api.gitSha(bytes)) PRes(e, path, null, true, null)
-                    else PRes(e, path, Api.blob(full, bytes), false, null)
-                } catch (x: Exception) { PRes(e, path, null, false, x.message ?: "gagal") }
-            }
-            coroutineScope {
-                snap.map { e ->
-                    async {
-                        val path = effPath(e, strip, folder)
-                        val r = sem.withPermit { if (e.size > 8L * 1024 * 1024) big.withPermit { work(e, path) } else work(e, path) }
-                        // kembali di thread utama: aman memperbarui state
-                        when {
-                            r.err != null -> { failed.add(e); vm.log.add(LogLine(false, "$path — ${r.err}")) }
-                            r.same -> unchanged++
-                            else -> { entries[path] = r.sha!!; vm.log.add(LogLine(true, path)) }
-                        }
-                        vm.done++; vm.prog = vm.done.toFloat() / snap.size * .9f
-                    }
-                }.awaitAll()
-            }
-            if (unchanged > 0) vm.log.add(LogLine(true, "$unchanged file sama dengan isi repo — dilewati"))
-            // 2) satukan semuanya jadi SATU commit → hanya satu run GitHub Actions
-            var commitOk = true
-            var newSha: String? = null
-            if (entries.isNotEmpty()) {
-                try {
-                    newSha = withContext(Dispatchers.IO) { Api.commitTree(full, br, msg, entries.toList()) }
-                    vm.log.add(LogLine(true, if (newSha == null) "Tidak ada perubahan — commit dilewati" else "1 commit untuk ${entries.size} file (${newSha.take(7)})"))
-                } catch (x: Exception) {
-                    commitOk = false
-                    failed.clear(); failed.addAll(snap)
-                    vm.log.add(LogLine(false, "Commit gagal — ${x.message ?: "gagal"}"))
-                }
-            } else if (failed.isEmpty()) vm.log.add(LogLine(true, "Tidak ada yang perlu dikirim — repo sudah sama"))
-            vm.prog = 1f
-            val ok = if (commitOk) snap.size - failed.size else 0
-            vm.log.add(LogLine(ok == snap.size, "Selesai — $ok dari ${snap.size} berhasil"))
-            vm.items = failed
-            if (ok > 0) { vm.resultUrl = "https://github.com/$full/tree/$br"; if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
-            val watchSha = newSha
-            if (watchSha != null) vm.watch = scope.launch { watchRun(full, watchSha) }
-            vm.busy = false
-        }
+        // Push berjalan di Push (proses-wide) + foreground service, jadi tetap lanjut walau aplikasi ditutup
+        Push.start(ctx, full, vm.branch.ifEmpty { defBranch }) { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
     }
 
     val total = vm.items.sumOf { it.size }
