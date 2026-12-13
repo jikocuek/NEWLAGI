@@ -74,7 +74,7 @@ fun Login(loading: Boolean, err: String, onLogin: (String) -> Unit) {
             Spacer(Modifier.height(36.dp))
             T("Kirim kode\ndari ponsel.", 40, FontWeight.ExtraBold, ls = -1.2f, lh = 44f)
             Spacer(Modifier.height(28.dp))
-            CommitRail(listOf("Pilih file atau ZIP", "Jadi satu commit", "APK siap dipasang"))
+            CommitRail(listOf("Pilih file atau ZIP", "Jadi satu commit", "Push ke GitHub"))
             Spacer(Modifier.height(36.dp))
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 T("Token GitHub", 14, FontWeight.SemiBold)

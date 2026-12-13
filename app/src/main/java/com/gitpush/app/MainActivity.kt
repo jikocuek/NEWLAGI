@@ -374,14 +374,20 @@ fun IconTile(g: G, bg: Color, sz: Dp = 30.dp, filled: Boolean = true) {
 
 @Composable
 fun AppIcon(sz: Dp, modifier: Modifier = Modifier) {
-    val sh = RoundedCornerShape(sz * .224f)
-    Box(
-        modifier.size(sz).shadow(18.dp, sh, ambientColor = P.accent, spotColor = P.accent).clip(sh)
-            .background(Brush.linearGradient(listOf(Color(0xFF5AB0FF), Color(0xFF0A5BFF))))
-            .background(Brush.verticalGradient(listOf(Color.White.copy(.35f), Color.Transparent)))
-            .border(1.dp, Color.White.copy(.5f), sh),
-        contentAlignment = Alignment.Center
-    ) { Glyph(G.Up, Color.White, sz * .54f) }
+    Canvas(modifier.size(sz).clip(RoundedCornerShape(sz * .26f)).background(Color(0xFF3558D4))) {
+        // Koordinat sama dengan ic_fg.xml; yang tampil bagian tengah 72 dari 108
+        val k = size.width / 72f
+        fun x(v: Float) = (v - 18f) * k
+        val st = Stroke(7f * k, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val line = Path().apply {
+            moveTo(x(42f), x(74f)); lineTo(x(42f), x(34f))
+            moveTo(x(32f), x(43f)); lineTo(x(42f), x(33f)); lineTo(x(52f), x(43f))
+            moveTo(x(42f), x(68f)); cubicTo(x(42f), x(56f), x(67f), x(62f), x(67f), x(46f))
+        }
+        drawPath(line, Color.White, style = st)
+        drawCircle(Color.White, 7f * k, Offset(x(42f), x(74f)))
+        drawCircle(Color(0xFFFFC857), 8f * k, Offset(x(67f), x(43f)))
+    }
 }
 
 // ---------- Navigation chrome ----------
@@ -1583,7 +1589,6 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
                 if (vm.resultUrl.isNotEmpty() && !vm.busy) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     ELink("Lihat di GitHub ↗") { openUrl(ctx, vm.resultUrl) }
                 }
-                if (full != null && vm.resultUrl.isNotEmpty() && !vm.busy) BuildCard(full, vm.branch.ifEmpty { defBranch })
             }
             Spacer(Modifier.height(110.dp))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime))
@@ -1655,10 +1660,6 @@ fun Browse(repo: JSONObject, close: () -> Unit) {
                     }
                     AnimatedVisibility(err.isNotEmpty()) { T(err, 13, color = P.danger, modifier = Modifier.padding(vertical = 8.dp)) }
                     Spacer(Modifier.height(10.dp))
-                    if (path.isEmpty()) {
-                        BuildCard(full, br)
-                        Spacer(Modifier.height(14.dp))
-                    }
                 }
             }
             if (list.isEmpty() && !fetching && err.isEmpty()) item {

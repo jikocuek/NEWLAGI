@@ -36,23 +36,6 @@ object Api {
 
     private fun enc(p: String) = p.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
 
-    fun latestRun(full: String, branch: String): JSONObject? =
-        JSONObject(call("GET", "$B/repos/$full/actions/runs?per_page=1&branch=${URLEncoder.encode(branch, "UTF-8")}"))
-            .getJSONArray("workflow_runs").optJSONObject(0)
-    fun artifacts(full: String, runId: Long): List<JSONObject> {
-        val a = JSONObject(call("GET", "$B/repos/$full/actions/runs/$runId/artifacts")).getJSONArray("artifacts")
-        return (0 until a.length()).map { a.getJSONObject(it) }.filter { !it.optBoolean("expired") }
-    }
-    fun download(full: String, artifactId: Long, dest: java.io.File) {
-        val req = Request.Builder().url("$B/repos/$full/actions/artifacts/$artifactId/zip")
-            .header("Authorization", "Bearer $token").build()
-        http.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) throw Exception("Unduh gagal (${r.code})")
-            val body = r.body ?: throw Exception("Unduh gagal: kosong")
-            dest.outputStream().use { body.byteStream().copyTo(it) }
-        }
-    }
-
     fun me() = JSONObject(call("GET", "$B/user"))
     fun repos(): List<JSONObject> {
         val all = mutableListOf<JSONObject>()
