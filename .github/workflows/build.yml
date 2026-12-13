@@ -1,8 +1,11 @@
 name: Build APK
 on:
+  push:
+    branches: [main, master]
+    paths-ignore: ['**.md']
   workflow_dispatch:
 
-# Build hanya jalan manual: Actions > Build APK > Run workflow.
+# Satu run saja per branch: push baru otomatis membatalkan run lama yang masih jalan.
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
