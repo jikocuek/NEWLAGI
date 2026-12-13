@@ -211,14 +211,14 @@ class Pal(
 
 // Liquid Glass: permukaan translusen di atas latar berwarna, tepi spekular, kontras tinggi untuk teks.
 val LightPal = Pal(
-    bg = Color(0xFFEAF0FA), card = Color(0xA8FFFFFF), ink = Color(0xFF0B0B12), mute = Color(0xFF6B6F7B),
+    bg = Color(0xFFEAF0FA), card = Color(0x66FFFFFF), ink = Color(0xFF0B0B12), mute = Color(0xFF6B6F7B),
     rule = Color(0x1F3C3C43), accent = Color(0xFF007AFF), danger = Color(0xFFFF3B30), green = Color(0xFF34C759),
-    orange = Color(0xFFFF9500), indigo = Color(0xFF5856D6), fill = Color(0x1F767680), bar = Color(0xDBF4F7FD), dark = false
+    orange = Color(0xFFFF9500), indigo = Color(0xFF5856D6), fill = Color(0x1F767680), bar = Color(0x80F4F7FD), dark = false
 )
 val DarkPal = Pal(
-    bg = Color(0xFF05060C), card = Color(0x1FFFFFFF), ink = Color(0xFFFFFFFF), mute = Color(0xFF9EA0AD),
+    bg = Color(0xFF05060C), card = Color(0x17FFFFFF), ink = Color(0xFFFFFFFF), mute = Color(0xFF9EA0AD),
     rule = Color(0x29FFFFFF), accent = Color(0xFF0A84FF), danger = Color(0xFFFF453A), green = Color(0xFF30D158),
-    orange = Color(0xFFFF9F0A), indigo = Color(0xFF5E5CE6), fill = Color(0x33767680), bar = Color(0xDB14161F), dark = true
+    orange = Color(0xFFFF9F0A), indigo = Color(0xFF5E5CE6), fill = Color(0x33767680), bar = Color(0x8014161F), dark = true
 )
 val LocalPal = staticCompositionLocalOf { LightPal }
 val P: Pal @Composable @ReadOnlyComposable get() = LocalPal.current
@@ -231,20 +231,20 @@ val P: Pal @Composable @ReadOnlyComposable get() = LocalPal.current
 fun Modifier.glass(shape: Shape, elevation: Dp = 0.dp, strong: Boolean = false): Modifier {
     val d = P.dark
     val base = if (strong) P.bar else P.card
-    val under = P.bg.copy(.80f)
+    val under = P.bg.copy(.58f)
     var m = this
     if (elevation > 0.dp) m = m.shadow(elevation, shape,
         ambientColor = Color.Black.copy(if (d) .55f else .06f), spotColor = Color.Black.copy(if (d) .65f else .16f))
     return m.clip(shape).drawWithCache {
         val outline = shape.createOutline(size, layoutDirection, this)
-        val hi = if (d) .10f else .60f
+        val hi = if (d) .16f else .55f
         val e1 = if (d) .45f else 1f
         val e2 = if (d) .04f else .10f
         val sheen = Brush.verticalGradient(
             listOf(Color.White.copy(hi), Color.White.copy(0f), Color.White.copy(if (d) .03f else .14f)), 0f, size.height)
         val edge = Brush.linearGradient(
             listOf(Color.White.copy(e1), Color.White.copy(e2), Color.White.copy(e1 * .55f)), Offset.Zero, Offset(size.width, size.height))
-        val stroke = Stroke(0.9.dp.toPx())
+        val stroke = Stroke(1.2.dp.toPx())
         onDrawWithContent {
             if (strong) drawOutline(outline, under)
             drawOutline(outline, base)
@@ -275,7 +275,7 @@ fun Backdrop(modifier: Modifier = Modifier) {
                     rotationZ = (v - .5f) * 8f
                 }
                 .drawWithCache {
-                    val w = size.width; val h = size.height; val a = if (d) .40f else .55f
+                    val w = size.width; val h = size.height; val a = if (d) .55f else .70f
                     fun b(c: Color, cx: Float, cy: Float, r: Float) =
                         Triple(Brush.radialGradient(listOf(c, Color.Transparent), Offset(cx, cy), r), Offset(cx, cy), r)
                     val blobs = listOf(
@@ -1079,51 +1079,6 @@ fun Feature(g: G, tint: Color, title: String, desc: String) =
             T(desc, 14, color = P.mute, lh = 19f)
         }
     }
-
-@Composable
-fun Login(loading: Boolean, err: String, onLogin: (String) -> Unit) {
-    var t by remember { mutableStateOf("") }
-    val ctx = LocalContext.current
-    val acc = P.accent
-    Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()
-                .verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)
-        ) {
-            Spacer(Modifier.height(48.dp))
-            Column(Modifier.fillMaxWidth().reveal(0), horizontalAlignment = Alignment.CenterHorizontally) {
-                AppIcon(92.dp)
-                Spacer(Modifier.height(20.dp))
-                T("GitPush", 34, FontWeight.Bold, ls = -0.4f, align = TextAlign.Center)
-                Spacer(Modifier.height(6.dp))
-                T("Unggah file, folder, atau ZIP ke GitHub langsung dari ponselmu.", 16, color = P.mute, lh = 22f,
-                    align = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp))
-            }
-            Spacer(Modifier.height(30.dp))
-            Column(Modifier.reveal(1).padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                Feature(G.Folder, P.accent, "ZIP otomatis", "Dibuka dan dikirim sesuai struktur foldernya.")
-                Feature(G.Bolt, P.orange, "Sinkron live", "Daftar repo dan foto profil selalu terbarui.")
-                Feature(G.Trash, P.danger, "Kelola repo", "Buat, telusuri, dan hapus repository.")
-            }
-            Spacer(Modifier.height(32.dp))
-            Column(Modifier.reveal(2)) {
-                Group(header = "Masuk dengan token", footer = "Token disimpan hanya di perangkat ini.") {
-                    FieldRow("Token", t, { t = it }, "ghp_xxxxxxxxxxxx", mono = true, password = true)
-                }
-                AnimatedVisibility(err.isNotEmpty(), enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                    T(err, 13, color = P.danger, modifier = Modifier.padding(top = 10.dp, start = 16.dp))
-                }
-                Spacer(Modifier.height(18.dp))
-                EButton(if (loading) "Memeriksa…" else "Masuk", enabled = !loading && t.isNotBlank()) { onLogin(t) }
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    ELink("Buat token baru (repo + workflow + delete_repo) ↗") { openUrl(ctx, TOKEN_URL) }
-                }
-            }
-            Spacer(Modifier.height(24.dp))
-            Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime))
-        }
-    }
-}
 
 // =====================================================================
 //  Main shell
