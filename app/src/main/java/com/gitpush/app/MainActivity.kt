@@ -2,6 +2,11 @@
 
 package com.gitpush.app
 
+import android.app.Activity
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -278,6 +283,7 @@ fun T(
 /** Staggered fade + gentle rise on first composition. */
 @Composable
 fun Modifier.reveal(i: Int = 0): Modifier {
+    if (!Cfg.anim) return this
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { if (i < 8) delay(i * 60L); shown = true }
     val a by animateFloatAsState(if (shown) 1f else 0f, tween(450, easing = Ease), label = "reveal")
@@ -303,7 +309,7 @@ fun Modifier.pressable(enabled: Boolean = true, scale: Float = .97f, hl: Boolean
 
 // ---------- Glyphs (SF-Symbols-like, drawn with Canvas) ----------
 
-enum class G { Folder, Doc, Lock, Globe, Star, Up, Person, Trash, Search, Next, Check, Plus, Bolt }
+enum class G { Folder, Doc, Lock, Globe, Star, Up, Person, Trash, Search, Next, Check, Plus, Bolt, Gear, Info }
 
 @Composable
 fun Glyph(g: G, color: Color, sz: Dp = 22.dp, filled: Boolean = false, modifier: Modifier = Modifier) {
@@ -361,6 +367,21 @@ fun Glyph(g: G, color: Color, sz: Dp = 22.dp, filled: Boolean = false, modifier:
             G.Check -> { line(.18f, .52f, .42f, .76f); line(.42f, .76f, .84f, .26f) }
             G.Plus -> { line(.5f, .16f, .5f, .84f); line(.16f, .5f, .84f, .5f) }
             G.Bolt -> shape(poly(.58f to .08f, .24f to .54f, .48f to .54f, .4f to .92f, .76f to .44f, .52f to .44f))
+            G.Gear -> {
+                drawCircle(color, s * .15f, Offset(s * .5f, s * .5f), style = st)
+                drawCircle(color, s * .30f, Offset(s * .5f, s * .5f), style = st)
+                for (i in 0 until 8) {
+                    val a = i * PI / 4
+                    val c = cos(a).toFloat(); val d = sin(a).toFloat()
+                    drawLine(color, Offset((.5f + .30f * c) * s, (.5f + .30f * d) * s),
+                        Offset((.5f + .43f * c) * s, (.5f + .43f * d) * s), sw * 1.25f, StrokeCap.Round)
+                }
+            }
+            G.Info -> {
+                drawCircle(color, s * .40f, Offset(s * .5f, s * .5f), style = st)
+                line(.5f, .46f, .5f, .72f)
+                drawCircle(color, sw * .75f, Offset(s * .5f, s * .31f))
+            }
         }
         Unit
     }
@@ -382,14 +403,14 @@ fun AppIcon(sz: Dp, modifier: Modifier = Modifier) {
         // Koordinat sama dengan ic_fg.xml; yang tampil bagian tengah 72 dari 108
         val k = size.width / 72f
         fun at(x: Float, y: Float) = Offset((x - 18f) * k, (y - 18f) * k)
-        fun path(vararg p: Offset) = Path().apply {
+        fun path(p: List<Offset>) = Path().apply {
             moveTo(p[0].x, p[0].y); p.drop(1).forEach { lineTo(it.x, it.y) }
         }
         val st = Stroke(6f * k, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val top = path(at(54f, 29f), at(78f, 41f), at(54f, 53f), at(30f, 41f)).apply { close() }
+        val top = path(listOf(at(54f, 29f), at(78f, 41f), at(54f, 53f), at(30f, 41f))).apply { close() }
         drawPath(top, Color(0xFFFFC857))
-        drawPath(path(at(30f, 53f), at(54f, 65f), at(78f, 53f)), Color(0xFF6C8CFF), style = st)
-        drawPath(path(at(30f, 65f), at(54f, 77f), at(78f, 65f)), Color(0xFF3558D4), style = st)
+        drawPath(path(listOf(at(30f, 53f), at(54f, 65f), at(78f, 53f))), Color(0xFF6C8CFF), style = st)
+        drawPath(path(listOf(at(30f, 65f), at(54f, 77f), at(78f, 65f))), Color(0xFF3558D4), style = st)
     }
 }
 
@@ -455,7 +476,7 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
                 Row(
                     Modifier.weight(w).height(52.dp).clip(RoundedCornerShape(17.dp)).background(bg)
                         .pressable(scale = .92f) {
-                            if (!on) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            if (!on) if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onTab(i)
                         },
                     horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
@@ -594,7 +615,7 @@ fun ESwitch(on: Boolean, onChange: (Boolean) -> Unit) {
     val track by animateColorAsState(if (on) P.green else P.mute.copy(.3f), tween(220), label = "st")
     Box(
         Modifier.width(51.dp).height(31.dp).clip(CircleShape).background(track)
-            .pressable(scale = 1f) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onChange(!on) }
+            .pressable(scale = 1f) { if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onChange(!on) }
             .padding(2.dp)
     ) {
         Box(Modifier.offset(x = x).size(27.dp).shadow(3.dp, CircleShape).background(Color.White, CircleShape))
@@ -850,8 +871,20 @@ fun effPath(e: Src, strip: Boolean, folder: String): String {
 
 @Composable
 fun App() {
-    val dark = isSystemInDarkTheme()
-    val pal = if (dark) DarkPal else LightPal
+    val ctx = LocalContext.current
+    remember { Cfg.load(ctx) }
+    val sys = isSystemInDarkTheme()
+    val dark = when (Cfg.mode) { 0 -> sys; 1 -> false; else -> true }
+    val pal = buildPal(dark, Cfg.mode == 3, Cfg.accent)
+    val view = LocalView.current
+    SideEffect {
+        val w = (ctx as? Activity)?.window
+        if (w != null) {
+            val c = WindowCompat.getInsetsController(w, view)
+            c.isAppearanceLightStatusBars = !dark
+            c.isAppearanceLightNavigationBars = !dark
+        }
+    }
     val scheme = if (dark) darkColorScheme(primary = pal.accent, background = pal.bg, surface = pal.card)
     else lightColorScheme(primary = pal.accent, background = pal.bg, surface = pal.card)
     CompositionLocalProvider(
@@ -1041,6 +1074,8 @@ fun Main(u: JSONObject, logout: () -> Unit) {
     var delRepo by remember { mutableStateOf<JSONObject?>(null) }
     var loading by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf("") }
+    var screen by remember { mutableIntStateOf(0) }      // 0 tidak ada, 1 pengaturan, 2 info developer
+    var aboutBack by remember { mutableIntStateOf(0) }
     val vm = remember { PushVM() }
     val clock = remember { SimpleDateFormat("HH:mm:ss", Locale.getDefault()) }
     fun reload() {
@@ -1057,6 +1092,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
         var n = 0
         while (true) {
             delay(20_000); n++
+            if (!Cfg.autoSync) continue
             runCatching { withContext(Dispatchers.IO) { Api.me() } }.onSuccess { me = it; rev++ }
             if (n % 2 == 0) runCatching { withContext(Dispatchers.IO) { Api.repos() } }
                 .onSuccess { repos = it; synced = clock.format(Date()) }
@@ -1072,6 +1108,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     AnimatedContent(
         browse,
         transitionSpec = {
@@ -1099,11 +1136,31 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                     0 -> ReposTab(me, rev, repos, loading, err, synced, ::reload, onBrowse = { browse = it },
                         onPush = { sel = it; tab = 1 }, onDelete = { delRepo = it })
                     1 -> PushTab(repos, sel, { sel = it }, vm, scope)
-                    else -> ProfileTab(me, rev, repos.size, synced, logout)
+                    else -> ProfileTab(me, rev, repos.size, synced, logout,
+                        onSettings = { screen = 1 }, onAbout = { aboutBack = 0; screen = 2 })
                 }
             }
             TabBar(tab, { tab = it }, Modifier.align(Alignment.BottomCenter))
         }
+    }
+    AnimatedContent(
+        screen, Modifier.fillMaxSize(),
+        transitionSpec = {
+            if (targetState != 0)
+                (slideInHorizontally(tween(380, easing = Ease)) { it } + fadeIn(tween(200))) togetherWith
+                    (slideOutHorizontally(tween(380, easing = Ease)) { -it / 4 } + fadeOut(tween(170)))
+            else
+                (slideInHorizontally(tween(380, easing = Ease)) { -it / 4 } + fadeIn(tween(260))) togetherWith
+                    (slideOutHorizontally(tween(380, easing = Ease)) { it } + fadeOut(tween(200)))
+        },
+        label = "overlay"
+    ) { sc ->
+        when (sc) {
+            1 -> SettingsScreen(close = { screen = 0 }, onAbout = { aboutBack = 1; screen = 2 })
+            2 -> AboutScreen(close = { screen = aboutBack })
+            else -> Box(Modifier.size(0.dp))
+        }
+    }
     }
 }
 
@@ -1471,7 +1528,7 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
             val ok = if (committed) entries.size else 0
             vm.log.add(LogLine(ok == snap.size, "Selesai — $ok dari ${snap.size} berhasil"))
             vm.items = failed
-            if (ok > 0) { vm.resultUrl = "https://github.com/$full/tree/$br"; haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+            if (ok > 0) { vm.resultUrl = "https://github.com/$full/tree/$br"; if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
             vm.busy = false
         }
     }
@@ -1709,7 +1766,7 @@ fun Stat(n: Int, label: String, modifier: Modifier = Modifier) =
     }
 
 @Composable
-fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -> Unit) {
+fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -> Unit, onSettings: () -> Unit, onAbout: () -> Unit) {
     val ctx = LocalContext.current
     val shown = u.s("name").ifEmpty { u.s("login") }
     val scroll = rememberScrollState()
@@ -1754,7 +1811,18 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
                     trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) }, onClick = { openUrl(ctx, u.s("html_url")) }
                 )
             }
-            Group(footer = "GitPush 3.0 · Token tersimpan hanya di perangkat ini.", modifier = Modifier.reveal(4)) {
+            Group(modifier = Modifier.reveal(4)) {
+                ListRow(
+                    "Pengaturan", leading = { IconTile(G.Gear, P.indigo) },
+                    trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) }, onClick = onSettings
+                )
+                Sep(58.dp)
+                ListRow(
+                    "Info Developer", leading = { IconTile(G.Info, P.orange) },
+                    trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) }, onClick = onAbout
+                )
+            }
+            Group(footer = "GitPush $APP_VER · Token tersimpan hanya di perangkat ini.", modifier = Modifier.reveal(5)) {
                 Box(Modifier.fillMaxWidth().pressable(hl = true) { logout() }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
                     T("Keluar", 17, FontWeight.Medium, P.danger)
                 }
