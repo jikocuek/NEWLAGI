@@ -1,0 +1,111 @@
+package com.gitpush.app
+
+import android.util.Base64
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
+
+fun JSONObject.s(k: String): String = if (isNull(k)) "" else optString(k)
+
+object Api {
+    var token = ""
+    private val http = OkHttpClient.Builder().readTimeout(120, TimeUnit.SECONDS).writeTimeout(120, TimeUnit.SECONDS).build()
+    private const val B = "https://api.github.com"
+
+    private fun call(method: String, url: String, body: JSONObject? = null): String {
+        val rb = body?.toString()?.toRequestBody("application/json".toMediaType())
+            ?: if (method == "GET") null else "".toRequestBody()
+        val req = Request.Builder().url(url)
+            .header("Authorization", "Bearer $token")
+            .header("Accept", "application/vnd.github+json")
+            .method(method, rb).build()
+        http.newCall(req).execute().use {
+            val s = it.body?.string() ?: ""
+            if (!it.isSuccessful) {
+                val m = runCatching { JSONObject(s).optString("message") }.getOrDefault("")
+                throw Exception("${it.code} $m")
+            }
+            return s
+        }
+    }
+
+    private fun enc(p: String) = p.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
+
+    fun me() = JSONObject(call("GET", "$B/user"))
+    fun repos(): List<JSONObject> {
+        val all = mutableListOf<JSONObject>()
+        for (page in 1..10) {
+            val a = JSONArray(call("GET", "$B/user/repos?per_page=100&sort=updated&page=$page"))
+            all += (0 until a.length()).map { a.getJSONObject(it) }
+            if (a.length() < 100) break
+        }
+        return all
+    }
+    val imgCache = HashMap<String, android.graphics.Bitmap>()
+    fun image(url: String): android.graphics.Bitmap? = runCatching {
+        http.newCall(Request.Builder().url(url).build()).execute().use { r ->
+            if (!r.isSuccessful) null
+            else r.body?.bytes()?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
+        }
+    }.getOrNull()?.also { imgCache[url] = it }
+    fun deleteRepo(full: String) { call("DELETE", "$B/repos/$full") }
+    fun createRepo(n: String, d: String, priv: Boolean) = JSONObject(call("POST", "$B/user/repos",
+        JSONObject().put("name", n).put("description", d).put("private", priv).put("auto_init", true)))
+    fun branches(full: String): List<String> {
+        val a = JSONArray(call("GET", "$B/repos/$full/branches?per_page=100"))
+        return (0 until a.length()).map { a.getJSONObject(it).getString("name") }
+    }
+    fun list(full: String, path: String, branch: String): List<JSONObject> {
+        val a = JSONArray(call("GET", "$B/repos/$full/contents/${enc(path)}?ref=$branch"))
+        return (0 until a.length()).map { a.getJSONObject(it) }
+    }
+    fun put(full: String, path: String, bytes: ByteArray, msg: String, branch: String) {
+        val sha = runCatching { JSONObject(call("GET", "$B/repos/$full/contents/${enc(path)}?ref=$branch")).optString("sha") }.getOrNull()
+        val body = JSONObject().put("message", msg).put("branch", branch)
+            .put("content", Base64.encodeToString(bytes, Base64.NO_WRAP))
+        if (!sha.isNullOrEmpty()) body.put("sha", sha)
+        call("PUT", "$B/repos/$full/contents/${enc(path)}", body)
+    }
+    /** Unggah isi file sebagai blob (belum membuat commit). Mengembalikan SHA blob. */
+    fun blob(full: String, bytes: ByteArray): String =
+        JSONObject(call("POST", "$B/repos/$full/git/blobs",
+            JSONObject().put("content", Base64.encodeToString(bytes, Base64.NO_WRAP)).put("encoding", "base64"))).getString("sha")
+
+    /**
+     * Satukan semua blob menjadi SATU commit lalu geser branch ke commit itu.
+     * Hasilnya hanya satu push event → hanya satu run GitHub Actions.
+     * Mengembalikan SHA commit baru, atau null bila tidak ada perubahan sama sekali.
+     */
+    fun commitTree(full: String, branch: String, msg: String, entries: List<Pair<String, String>>): String? {
+        var last: Exception? = null
+        val ref = "$B/repos/$full/git/refs/heads/${enc(branch)}"
+        repeat(2) {
+            try {
+                val parent = JSONObject(call("GET", ref)).getJSONObject("object").getString("sha")
+                val baseTree = JSONObject(call("GET", "$B/repos/$full/git/commits/$parent")).getJSONObject("tree").getString("sha")
+                val arr = JSONArray()
+                entries.forEach { (path, sha) ->
+                    arr.put(JSONObject().put("path", path).put("mode", "100644").put("type", "blob").put("sha", sha))
+                }
+                val tree = JSONObject(call("POST", "$B/repos/$full/git/trees",
+                    JSONObject().put("base_tree", baseTree).put("tree", arr))).getString("sha")
+                if (tree == baseTree) return null
+                val commit = JSONObject(call("POST", "$B/repos/$full/git/commits",
+                    JSONObject().put("message", msg).put("tree", tree).put("parents", JSONArray().put(parent)))).getString("sha")
+                call("PATCH", ref, JSONObject().put("sha", commit))
+                return commit
+            } catch (e: Exception) { last = e; Thread.sleep(800) }
+        }
+        throw last ?: Exception("commit gagal")
+    }
+
+    fun delete(full: String, path: String, sha: String, msg: String, branch: String) {
+        call("DELETE", "$B/repos/$full/contents/${enc(path)}",
+            JSONObject().put("message", msg).put("sha", sha).put("branch", branch))
+    }
+}
