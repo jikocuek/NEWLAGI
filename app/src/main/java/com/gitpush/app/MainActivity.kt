@@ -281,7 +281,11 @@ fun Modifier.reveal(i: Int = 0): Modifier {
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { if (i < 8) delay(i * 60L); shown = true }
     val a by animateFloatAsState(if (shown) 1f else 0f, tween(450, easing = Ease), label = "reveal")
-    return this.graphicsLayer { alpha = a; translationY = (1f - a) * 14.dp.toPx() }
+    return this.graphicsLayer {
+        alpha = a; translationY = (1f - a) * 28.dp.toPx()
+        rotationX = (1f - a) * -22f; cameraDistance = 14f * density
+        scaleX = .94f + .06f * a; scaleY = .94f + .06f * a
+    }
 }
 
 /** Tap target: springy scale (buttons) or iOS gray highlight (list rows, hl = true). Semua state dibaca di fase draw/layer. */
@@ -374,19 +378,18 @@ fun IconTile(g: G, bg: Color, sz: Dp = 30.dp, filled: Boolean = true) {
 
 @Composable
 fun AppIcon(sz: Dp, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(sz).clip(RoundedCornerShape(sz * .26f)).background(Color(0xFF3558D4))) {
+    Canvas(modifier.size(sz).clip(RoundedCornerShape(sz * .26f)).background(Color(0xFF141A2E))) {
         // Koordinat sama dengan ic_fg.xml; yang tampil bagian tengah 72 dari 108
         val k = size.width / 72f
-        fun x(v: Float) = (v - 18f) * k
-        val st = Stroke(7f * k, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        val line = Path().apply {
-            moveTo(x(42f), x(74f)); lineTo(x(42f), x(34f))
-            moveTo(x(32f), x(43f)); lineTo(x(42f), x(33f)); lineTo(x(52f), x(43f))
-            moveTo(x(42f), x(68f)); cubicTo(x(42f), x(56f), x(67f), x(62f), x(67f), x(46f))
+        fun at(x: Float, y: Float) = Offset((x - 18f) * k, (y - 18f) * k)
+        fun path(vararg p: Offset) = Path().apply {
+            moveTo(p[0].x, p[0].y); p.drop(1).forEach { lineTo(it.x, it.y) }
         }
-        drawPath(line, Color.White, style = st)
-        drawCircle(Color.White, 7f * k, Offset(x(42f), x(74f)))
-        drawCircle(Color(0xFFFFC857), 8f * k, Offset(x(67f), x(43f)))
+        val st = Stroke(6f * k, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val top = path(at(54f, 29f), at(78f, 41f), at(54f, 53f), at(30f, 41f)).apply { close() }
+        drawPath(top, Color(0xFFFFC857))
+        drawPath(path(at(30f, 53f), at(54f, 65f), at(78f, 53f)), Color(0xFF6C8CFF), style = st)
+        drawPath(path(at(30f, 65f), at(54f, 77f), at(78f, 65f)), Color(0xFF3558D4), style = st)
     }
 }
 
@@ -438,41 +441,31 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
     val labels = listOf("Repositori", "Push", "Profil")
     val glyphs = listOf(G.Folder, G.Up, G.Person)
     val haptic = LocalHapticFeedback.current
-    val sh = RoundedCornerShape(36.dp)
-    val d = P.dark
-    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(start = 28.dp, end = 28.dp, top = 8.dp, bottom = 12.dp)) {
-        BoxWithConstraints(Modifier.fillMaxWidth().glass(sh, 20.dp, strong = true).padding(5.dp)) {
-            val slot = maxWidth / labels.size
-            val slotPx = with(LocalDensity.current) { slot.toPx() }
-            val xs = animateFloatAsState(slotPx * tab, spring(dampingRatio = .70f, stiffness = 360f), label = "lens")
-            // "Lensa" kaca cair: meregang saat meluncur, lalu menyusut ke bentuk semula
-            Box(
-                Modifier.offset { IntOffset(xs.value.roundToInt(), 0) }.width(slot).height(56.dp)
-                    .graphicsLayer {
-                        val k = (abs(slotPx * tab - xs.value) / slotPx).coerceAtMost(1f)
-                        scaleX = 1f + k * .22f; scaleY = 1f - k * .07f
-                    }
-                    .clip(CircleShape)
-                    .background(P.accent.copy(if (d) .26f else .16f))
-                    .background(Brush.verticalGradient(listOf(Color.White.copy(if (d) .18f else .55f), Color.Transparent)))
-                    .border(0.8.dp, Color.White.copy(if (d) .35f else .9f), CircleShape)
-            )
-            Row(Modifier.fillMaxWidth()) {
-                labels.forEachIndexed { i, l ->
-                    val on = tab == i
-                    val fg by animateColorAsState(if (on) P.accent else P.mute, tween(200), label = "tfg")
-                    val sc by animateFloatAsState(if (on) 1.08f else 1f, spring(dampingRatio = .5f, stiffness = 420f), label = "tsc")
-                    Column(
-                        Modifier.weight(1f).height(56.dp).clip(CircleShape)
-                            .pressable(scale = .94f) {
-                                if (!on) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onTab(i)
-                            },
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
-                    ) {
-                        Glyph(glyphs[i], fg, 24.dp, filled = on, modifier = Modifier.graphicsLayer { scaleX = sc; scaleY = sc })
-                        Spacer(Modifier.height(2.dp))
-                        T(l, 10, FontWeight.SemiBold, fg, max = 1)
+    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
+        Row(
+            Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), strong = true).padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            labels.forEachIndexed { i, l ->
+                val on = tab == i
+                val w by animateFloatAsState(if (on) 2.1f else 1f, spring(dampingRatio = .72f, stiffness = 380f), label = "tw")
+                val bg by animateColorAsState(if (on) P.accent else Color.Transparent, tween(240), label = "tbg")
+                val fg by animateColorAsState(if (on) Color.White else P.mute, tween(240), label = "tfg")
+                val flip by animateFloatAsState(if (on) 360f else 0f, tween(600, easing = Ease), label = "flip")
+                Row(
+                    Modifier.weight(w).height(52.dp).clip(RoundedCornerShape(17.dp)).background(bg)
+                        .pressable(scale = .92f) {
+                            if (!on) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onTab(i)
+                        },
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Glyph(glyphs[i], fg, 23.dp, filled = on, modifier = Modifier.graphicsLayer {
+                        rotationY = flip; cameraDistance = 12f * density
+                    })
+                    if (on) {
+                        Spacer(Modifier.width(8.dp))
+                        T(l, 14, FontWeight.Bold, fg, max = 1)
                     }
                 }
             }
@@ -1095,7 +1088,11 @@ fun Main(u: JSONObject, logout: () -> Unit) {
         else Box(Modifier.fillMaxSize()) {
             AnimatedContent(
                 tab, Modifier.fillMaxSize(),
-                transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(140)) },
+                transitionSpec = {
+                    val dir = if (targetState > initialState) 1 else -1
+                    (slideInHorizontally(tween(360, easing = Ease)) { dir * it / 3 } + fadeIn(tween(260))) togetherWith
+                        (slideOutHorizontally(tween(360, easing = Ease)) { -dir * it / 3 } + fadeOut(tween(160)))
+                },
                 label = "tab"
             ) { t ->
                 when (t) {

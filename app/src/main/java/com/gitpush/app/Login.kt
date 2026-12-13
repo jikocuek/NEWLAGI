@@ -70,8 +70,12 @@ fun Login(loading: Boolean, err: String, onLogin: (String) -> Unit) {
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
                 .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp)
         ) {
-            AppIcon(48.dp)
-            Spacer(Modifier.height(36.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                AppIcon(52.dp)
+                Spacer(Modifier.width(12.dp))
+                T("GitPush", 20, FontWeight.ExtraBold)
+            }
+            Cube3D(Modifier.fillMaxWidth().height(200.dp))
             T("Kirim kode\ndari ponsel.", 40, FontWeight.ExtraBold, ls = -1.2f, lh = 44f)
             Spacer(Modifier.height(28.dp))
             CommitRail(listOf("Pilih file atau ZIP", "Jadi satu commit", "Push ke GitHub"))
