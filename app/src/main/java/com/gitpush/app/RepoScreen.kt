@@ -59,7 +59,7 @@ import java.util.Locale
 private val clockFmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
 
 @Composable
-fun RepoDetail(r0: JSONObject, back: String = "Jelajah", close: () -> Unit) {
+fun RepoDetail(r0: JSONObject, back: String = "Kembali", close: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val full = r0.s("full_name"); val defBr = r0.s("default_branch").ifEmpty { "main" }

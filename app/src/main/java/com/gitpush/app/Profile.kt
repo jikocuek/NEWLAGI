@@ -56,22 +56,6 @@ object Nav { var user by mutableStateOf<String?>(null) }
 private val clock = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
 
 @Composable
-fun UserRow(u: JSONObject, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().glass(RoundedCornerShape(22.dp)).pressable(hl = true, onClick = onClick).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Avatar(u.s("avatar_url"), 0, u.s("login"), 44.dp)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            T(u.s("login"), 17, FontWeight.Bold, max = 1)
-            T(if (u.s("type") == "Organization") "Organisasi" else "Pengguna", 13, color = P.mute, max = 1)
-        }
-        Glyph(G.Next, P.mute.copy(.6f), 14.dp)
-    }
-}
-
-@Composable
 private fun ProjectCard(r: JSONObject, onClick: () -> Unit) {
     val lang = r.s("language")
     Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(22.dp)).pressable(hl = true, onClick = onClick).padding(14.dp)) {

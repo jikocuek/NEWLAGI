@@ -473,8 +473,8 @@ fun LargeTitle(title: String, sub: String? = null, modifier: Modifier = Modifier
 
 @Composable
 fun TabBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val labels = listOf("Repositori", "Push", "Jelajah", "Profil")
-    val glyphs = listOf(G.Folder, G.Up, G.Globe, G.Person)
+    val labels = listOf("Repositori", "Push", "Profil")
+    val glyphs = listOf(G.Folder, G.Up, G.Person)
     val haptic = LocalHapticFeedback.current
     Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
         Row(
@@ -1145,7 +1145,6 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                     0 -> ReposTab(me, rev, repos, loading, err, synced, ::reload, onBrowse = { browse = it },
                         onPush = { sel = it; tab = 1 }, onDelete = { delRepo = it })
                     1 -> PushTab(repos, sel, { sel = it }, vm, scope)
-                    2 -> ExploreTab()
                     else -> ProfileTab(me, rev, repos.size, synced, logout,
                         onSettings = { screen = 1 }, onAbout = { aboutBack = 0; screen = 2 },
                         upd = newVer, onUpdate = { showUpd = true })

@@ -129,15 +129,6 @@ object Api {
         throw last ?: Exception("commit gagal")
     }
 
-    /** Cari repository di seluruh GitHub. sort: "stars" | "forks" | "updated" | "" (paling relevan). Mengembalikan (total, item). */
-    fun searchRepos(q: String, sort: String, page: Int): Pair<Int, List<JSONObject>> {
-        val u = "$B/search/repositories?q=${URLEncoder.encode(q, "UTF-8")}&per_page=20&page=$page" +
-            (if (sort.isNotEmpty()) "&sort=$sort&order=desc" else "")
-        val j = JSONObject(call("GET", u))
-        val a = j.optJSONArray("items") ?: JSONArray()
-        return j.optInt("total_count") to (0 until a.length()).map { a.getJSONObject(it) }
-    }
-
     /** README mentah (teks). Kosong bila repo tidak punya README. */
     fun readme(full: String, branch: String): String =
         try { call("GET", "$B/repos/$full/readme?ref=${enc(branch)}", accept = RAW) } catch (e: ApiErr) { if (e.code == 404) "" else throw e }
@@ -202,12 +193,6 @@ object Api {
             if (a.length() < 100) break
         }
         return all
-    }
-
-    fun searchUsers(q: String, page: Int): Pair<Int, List<JSONObject>> {
-        val j = JSONObject(call("GET", "$B/search/users?q=${URLEncoder.encode(q, "UTF-8")}&per_page=20&page=$page"))
-        val a = j.optJSONArray("items") ?: JSONArray()
-        return j.optInt("total_count") to (0 until a.length()).map { a.getJSONObject(it) }
     }
 
     /** Info repo terbaru (bintang, fork, izin push, dst). */

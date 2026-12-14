@@ -1,7 +1,10 @@
 # GitPush v6.3
 
+## Dihapus di v6.3: pencarian GitHub
+- Tab Jelajah (cari repository dan pengguna di seluruh GitHub) dihapus total. Tab bar kini: Repositori, Push, Profil. Catatan v6.1 tentang Jelajah di bawah sudah tidak berlaku.
+
 ## Baru di v6.3: profil pengguna, README bergambar, release, dan edit file
-- **Profil pengguna mana pun**: foto, nama, bio, perusahaan/lokasi/situs, pengikut, mengikuti, gist, tanggal bergabung. Buka lewat Jelajah > Pengguna (cari nama), ketuk foto/nama pemilik di halaman project, atau Profil > "Lihat profil & project saya".
+- **Profil pengguna mana pun**: foto, nama, bio, perusahaan/lokasi/situs, pengikut, mengikuti, gist, tanggal bergabung. Buka lewat Profil > "Lihat profil & project saya" atau ketuk foto/nama pemilik di halaman project.
 - **README profil** (repo bernama sama dengan username) tampil lengkap di profil, **semua project** pengguna tampil di tab Project (bisa dicari), ketuk untuk membukanya.
 - **Halaman project** (juga untuk repo milik sendiri di tab Repositori) punya 3 tab: README, Berkas, Release.
 - **README bergambar**: gambar Markdown dan tag <img>, gambar relatif, badge (SVG), GIF dan WebP animasi ikut tampil. Repo privat juga bisa karena memakai tokenmu.
