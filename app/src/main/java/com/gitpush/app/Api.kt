@@ -16,14 +16,16 @@ object Api {
     var token = ""
     private val http = OkHttpClient.Builder().readTimeout(120, TimeUnit.SECONDS).writeTimeout(120, TimeUnit.SECONDS).build()
     private const val B = "https://api.github.com"
+    private const val ACC = "application/vnd.github+json"
+    private const val RAW = "application/vnd.github.raw+json"
 
     class ApiErr(val code: Int, msg: String, val wait: Long?, val limited: Boolean) : Exception("$code $msg")
 
     /** Dengan retry otomatis: 5xx, batas laju GitHub (tunggu <= 60 dtk), dan gangguan jaringan. */
-    private fun call(method: String, url: String, body: JSONObject? = null): String {
+    private fun call(method: String, url: String, body: JSONObject? = null, accept: String = ACC): String {
         var attempt = 0
         while (true) {
-            try { return once(method, url, body) }
+            try { return once(method, url, body, accept) }
             catch (e: ApiErr) {
                 val retry = (e.code in 500..599 || e.limited) && attempt < 3 && (e.wait ?: 0L) <= 60_000L
                 if (!retry) throw if (e.limited && (e.wait ?: 0L) > 60_000L) Exception("Batas API GitHub tercapai, coba lagi beberapa menit lagi.") else e
@@ -35,12 +37,12 @@ object Api {
         }
     }
 
-    private fun once(method: String, url: String, body: JSONObject? = null): String {
+    private fun once(method: String, url: String, body: JSONObject? = null, accept: String = ACC): String {
         val rb = body?.toString()?.toRequestBody("application/json".toMediaType())
             ?: if (method == "GET") null else "".toRequestBody()
         val req = Request.Builder().url(url)
             .header("Authorization", "Bearer $token")
-            .header("Accept", "application/vnd.github+json")
+            .header("Accept", accept)
             .method(method, rb).build()
         http.newCall(req).execute().use {
             val s = it.body?.string() ?: ""
@@ -125,6 +127,36 @@ object Api {
             } catch (e: Exception) { last = e; Thread.sleep(800) }
         }
         throw last ?: Exception("commit gagal")
+    }
+
+    /** Cari repository di seluruh GitHub. sort: "stars" | "forks" | "updated" | "" (paling relevan). Mengembalikan (total, item). */
+    fun searchRepos(q: String, sort: String, page: Int): Pair<Int, List<JSONObject>> {
+        val u = "$B/search/repositories?q=${URLEncoder.encode(q, "UTF-8")}&per_page=20&page=$page" +
+            (if (sort.isNotEmpty()) "&sort=$sort&order=desc" else "")
+        val j = JSONObject(call("GET", u))
+        val a = j.optJSONArray("items") ?: JSONArray()
+        return j.optInt("total_count") to (0 until a.length()).map { a.getJSONObject(it) }
+    }
+
+    /** README mentah (teks). Kosong bila repo tidak punya README. */
+    fun readme(full: String, branch: String): String =
+        try { call("GET", "$B/repos/$full/readme?ref=${enc(branch)}", accept = RAW) } catch (e: ApiErr) { if (e.code == 404) "" else throw e }
+
+    /** Isi file mentah (teks). */
+    fun fileText(full: String, path: String, branch: String): String =
+        call("GET", "$B/repos/$full/contents/${enc(path)}?ref=${enc(branch)}", accept = RAW)
+
+    /** Isi file mentah sebagai byte (teks, gambar, atau biner). */
+    fun fileBytes(full: String, path: String, branch: String): ByteArray {
+        val req = Request.Builder().url("$B/repos/$full/contents/${enc(path)}?ref=${enc(branch)}")
+            .header("Authorization", "Bearer $token").header("Accept", RAW).build()
+        http.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) {
+                val m = runCatching { JSONObject(r.body?.string() ?: "").optString("message") }.getOrDefault("")
+                throw Exception("${r.code} $m")
+            }
+            return r.body?.bytes() ?: ByteArray(0)
+        }
     }
 
     /** path -> sha blob untuk seluruh isi branch; null bila tidak bisa dibaca / terpotong (repo terlalu besar). */

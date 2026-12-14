@@ -473,8 +473,8 @@ fun LargeTitle(title: String, sub: String? = null, modifier: Modifier = Modifier
 
 @Composable
 fun TabBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val labels = listOf("Repositori", "Push", "Profil")
-    val glyphs = listOf(G.Folder, G.Up, G.Person)
+    val labels = listOf("Repositori", "Push", "Jelajah", "Profil")
+    val glyphs = listOf(G.Folder, G.Up, G.Globe, G.Person)
     val haptic = LocalHapticFeedback.current
     Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
         Row(
@@ -686,7 +686,7 @@ fun Selector(label: String, value: String, options: List<String>, onPick: (Strin
 }
 
 @Composable
-fun SearchBar(q: String, onQ: (String) -> Unit, modifier: Modifier = Modifier) {
+fun SearchBar(q: String, onQ: (String) -> Unit, modifier: Modifier = Modifier, hint: String = "Cari repository") {
     Row(
         modifier.fillMaxWidth().glass(CircleShape, 4.dp).padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -697,7 +697,7 @@ fun SearchBar(q: String, onQ: (String) -> Unit, modifier: Modifier = Modifier) {
             q, onQ, singleLine = true,
             textStyle = TextStyle(color = P.ink, fontSize = 17.sp, fontFamily = Jk),
             cursorBrush = SolidColor(P.accent), modifier = Modifier.weight(1f),
-            decorationBox = { inner -> Box { if (q.isEmpty()) T("Cari repository", 17, color = P.mute, max = 1); inner() } }
+            decorationBox = { inner -> Box { if (q.isEmpty()) T(hint, 17, color = P.mute, max = 1); inner() } }
         )
         if (q.isNotEmpty()) Box(
             Modifier.size(18.dp).clip(CircleShape).background(P.mute.copy(.55f)).pressable { onQ("") },
@@ -1144,6 +1144,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                     0 -> ReposTab(me, rev, repos, loading, err, synced, ::reload, onBrowse = { browse = it },
                         onPush = { sel = it; tab = 1 }, onDelete = { delRepo = it })
                     1 -> PushTab(repos, sel, { sel = it }, vm, scope)
+                    2 -> ExploreTab()
                     else -> ProfileTab(me, rev, repos.size, synced, logout,
                         onSettings = { screen = 1 }, onAbout = { aboutBack = 0; screen = 2 },
                         upd = newVer, onUpdate = { showUpd = true })
@@ -1690,6 +1691,7 @@ fun Browse(repo: JSONObject, close: () -> Unit) {
     var err by remember { mutableStateOf("") }
     var fetching by remember { mutableStateOf(true) }
     var del by remember { mutableStateOf<JSONObject?>(null) }
+    var viewing by remember { mutableStateOf<JSONObject?>(null) }
     var tick by remember { mutableIntStateOf(0) }
     fun up() { if (path.isEmpty()) close() else path = path.substringBeforeLast('/', "") }
     BackHandler { up() }
@@ -1706,6 +1708,8 @@ fun Browse(repo: JSONObject, close: () -> Unit) {
     val collapsed by remember { derivedStateOf { st.firstVisibleItemIndex > 0 || st.firstVisibleItemScrollOffset > thr } }
     val top = statusTop()
     val backLabel = if (path.isEmpty()) "Repositori" else path.substringBeforeLast('/', "").substringAfterLast('/').ifEmpty { repo.s("name") }
+
+    viewing?.let { f -> FileViewer(full, br, f) { viewing = null } }
 
     del?.let { f ->
         var busy by remember { mutableStateOf(false) }
@@ -1758,7 +1762,7 @@ fun Browse(repo: JSONObject, close: () -> Unit) {
                 Column(Modifier.fillMaxWidth().graphicsLayer { alpha = listAlpha }.animateItem().glass(shape)) {
                     Row(
                         Modifier.fillMaxWidth()
-                            .pressable(hl = true) { if (dir) path = f.s("path") else openUrl(ctx, f.s("html_url")) }
+                            .pressable(hl = true) { if (dir) path = f.s("path") else viewing = f }
                             .padding(start = 16.dp, end = 12.dp, top = 11.dp, bottom = 11.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

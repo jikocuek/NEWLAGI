@@ -33,14 +33,25 @@ class PushService : Service() {
         val vm = Push.vm
         val nm = getSystemService(NotificationManager::class.java)
         monitor = Push.scope.launch {
-            while (vm.busy || vm.watching) {
-                val text = if (vm.busy) "Mengirim ${vm.done}/${vm.total} file…" else vm.runText.ifEmpty { "Memantau GitHub Actions…" }
-                runCatching { nm.notify(FG_ID, build(text, (vm.prog * 100).toInt(), vm.busy)) }
+            var sawPush = false; var sawDl = false
+            while (vm.busy || vm.watching || Dl.busy) {
+                if (vm.busy || vm.watching) sawPush = true
+                if (Dl.busy) sawDl = true
+                val text = when {
+                    vm.busy -> "Mengirim ${vm.done}/${vm.total} file…"
+                    Dl.busy -> "Mengunduh ${Dl.name}" + (if (Dl.prog >= 0f) " · ${(Dl.prog * 100).toInt()}%" else "…")
+                    else -> vm.runText.ifEmpty { "Memantau GitHub Actions…" }
+                }
+                val pct = if (vm.busy) (vm.prog * 100).toInt() else if (Dl.busy) (Dl.prog * 100).toInt() else 0
+                runCatching { nm.notify(FG_ID, build(text, pct.coerceAtLeast(0), vm.busy || Dl.busy)) }
                 delay(700)
             }
             stopForeground(STOP_FOREGROUND_REMOVE)
             val tail = if (vm.runState == 2 || vm.runState == 3) " · " + vm.runText else ""
-            val done = vm.summary.ifEmpty { "Push selesai" } + tail
+            val parts = mutableListOf<String>()
+            if (sawPush) parts += vm.summary.ifEmpty { "Push selesai" } + tail
+            if (sawDl) parts += Dl.summary
+            val done = parts.joinToString("\n").ifEmpty { "Selesai" }
             runCatching { nm.notify(DONE_ID, build(done, 0, false, finished = true)) }
             stopSelf()
         }
@@ -57,6 +68,7 @@ class PushService : Service() {
             .setColor(0xFF3558D4.toInt())
             .setContentIntent(pi)
             .setOnlyAlertOnce(true)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setOngoing(ongoing)
             .setAutoCancel(!ongoing)
         if (ongoing) b.setProgress(100, pct, pct <= 0)
