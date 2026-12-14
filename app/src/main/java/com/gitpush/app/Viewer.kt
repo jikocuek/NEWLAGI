@@ -6,6 +6,13 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
@@ -19,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
@@ -151,12 +159,13 @@ private fun highlight(lines: List<String>, ext: String, c: HC): List<AnnotatedSt
 }
 
 @Composable
-fun FileViewer(full: String, branch: String, file: JSONObject, onClose: () -> Unit) {
+fun FileViewer(full: String, branch: String, file: JSONObject, canEdit: Boolean = false, onChanged: () -> Unit = {}, onClose: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val name = file.s("name"); val path = file.s("path")
     val ext = name.substringAfterLast('.', "").lowercase().let { if (name.startsWith(".") && it == name.drop(1).lowercase()) it else it }
     val isMd = ext == "md" || ext == "markdown"
+    val isSvg = ext == "svg"
 
     var state by remember(path) { mutableIntStateOf(0) }       // 0 memuat, 1 teks, 2 gambar, 3 galat
     var err by remember(path) { mutableStateOf("") }
@@ -171,6 +180,12 @@ fun FileViewer(full: String, branch: String, file: JSONObject, onClose: () -> Un
     var q by remember(path) { mutableStateOf("") }
     var cur by remember(path) { mutableIntStateOf(0) }
     var toast by remember(path) { mutableStateOf("") }
+    var editing by remember(path) { mutableStateOf(false) }
+    var sha by remember(path) { mutableStateOf(file.s("sha")) }
+    var crlf by remember(path) { mutableStateOf(false) }
+    var note by remember(path) { mutableStateOf("") }
+    var svgView by remember(path) { mutableStateOf(true) }
+    var anim by remember(path) { mutableStateOf<ByteArray?>(null) }
 
     val hc = HC(P.accent, P.green, P.orange, P.mute, P.indigo)
     val dark = P.dark
@@ -180,7 +195,8 @@ fun FileViewer(full: String, branch: String, file: JSONObject, onClose: () -> Un
         if (size > MAX_VIEW) { err = "File ${fmt(size)} terlalu besar untuk pratinjau (maks ${fmt(MAX_VIEW)})."; state = 3; return@LaunchedEffect }
         try {
             val b = withContext(Dispatchers.IO) { Api.fileBytes(full, path, branch) }
-            if (ext in ImgExt) {
+            if (ext == "gif" || ext == "webp") { anim = b; state = 4 }
+            else if (ext in ImgExt) {
                 val bm = withContext(Dispatchers.Default) {
                     val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     BitmapFactory.decodeByteArray(b, 0, b.size, o)
@@ -195,7 +211,9 @@ fun FileViewer(full: String, branch: String, file: JSONObject, onClose: () -> Un
                 for (k in 0 until probe) if (b[k].toInt() == 0) { bin = true; break }
                 if (bin) { err = "Ini file biner (${fmt(b.size.toLong())}), tidak bisa ditampilkan sebagai teks."; state = 3 }
                 else {
-                    val t = String(b, Charsets.UTF_8).replace("\r\n", "\n").replace('\r', '\n')
+                    val raw = String(b, Charsets.UTF_8)
+                    crlf = raw.contains("\r\n")
+                    val t = raw.replace("\r\n", "\n").replace('\r', '\n')
                     fullText = t
                     lines = t.split('\n').map { if (it.length > 3000) it.take(3000) + "…" else it }
                     state = 1
@@ -219,6 +237,14 @@ fun FileViewer(full: String, branch: String, file: JSONObject, onClose: () -> Un
         scope.launch { ls.animateScrollToItem(matches[cur]) }
     }
 
+    if (editing) FileEditor(
+        full, branch, path, false, fullText, sha, crlf,
+        onClose = { editing = false },
+        onSaved = { _, t, ns ->
+            fullText = t; lines = t.split('\n').map { if (it.length > 3000) it.take(3000) + "…" else it }
+            sha = ns; note = "Tersimpan ✓"; editing = false; onChanged()
+        }
+    )
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(Modifier.fillMaxSize().background(P.bg).systemBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
@@ -234,8 +260,11 @@ fun FileViewer(full: String, branch: String, file: JSONObject, onClose: () -> Un
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 9.dp),
                     horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                 ) {
+                    if (canEdit && fullText.length < 300_000) ELink("Edit", size = 14) { editing = true }
                     if (isMd) ELink(if (md) "Lihat kode" else "Lihat tampilan", size = 14) { md = !md }
-                    if (!(isMd && md)) {
+                    if (isSvg) ELink(if (svgView) "Lihat kode" else "Lihat tampilan", size = 14) { svgView = !svgView }
+                    if (note.isNotEmpty()) T(note, 13, FontWeight.Medium, P.green, max = 1)
+                    if (!(isMd && md) && !(isSvg && svgView)) {
                         ELink(if (searching) "Tutup cari" else "Cari", size = 14) { searching = !searching; if (!searching) q = "" }
                         ELink(if (wrap) "Bungkus ✓" else "Bungkus", size = 14) { wrap = !wrap }
                         ELink("A−", size = 14) { fs = (fs - 1).coerceAtLeast(9) }
@@ -249,7 +278,7 @@ fun FileViewer(full: String, branch: String, file: JSONObject, onClose: () -> Un
                         }
                     }
                 }
-                if (searching && !(isMd && md)) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 9.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                if (searching && !(isMd && md) && !(isSvg && svgView)) Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 9.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     SearchBar(q, { q = it; cur = 0 }, Modifier.weight(1f), hint = "Cari di file ini")
                     Spacer(Modifier.width(10.dp))
                     T(if (q.length < 2) "" else if (matches.isEmpty()) "0" else "${cur + 1}/${matches.size}", 13, FontWeight.Medium, P.mute, max = 1)
@@ -269,27 +298,32 @@ fun FileViewer(full: String, branch: String, file: JSONObject, onClose: () -> Un
                     }
                     2 -> {
                         val b = bmp
-                        if (b != null) {
-                            var scale by remember { mutableFloatStateOf(1f) }
-                            var off by remember { mutableStateOf(Offset.Zero) }
-                            Box(
-                                Modifier.fillMaxSize().clipToBounds().pointerInput(Unit) {
-                                    detectTransformGestures { _, pan, zoom, _ ->
-                                        scale = (scale * zoom).coerceIn(1f, 6f)
-                                        off = if (scale <= 1f) Offset.Zero else off + pan
-                                    }
-                                }
-                            ) {
-                                Image(
-                                    b.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale; translationX = off.x; translationY = off.y }
-                                )
-                                T("${b.width}×${b.height} · cubit untuk zoom", 11, color = P.mute, modifier = Modifier.padding(12.dp))
-                            }
+                        if (b != null) Zoomable("${b.width}×${b.height} · cubit untuk zoom") { m ->
+                            Image(b.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit, modifier = m)
                         }
                     }
-                    else -> if (md) {
-                        val blocks = remember(fullText) { parseMd(fullText.take(200_000)) }
+                    4 -> {
+                        val ab = anim
+                        if (ab != null) Zoomable("animasi · cubit untuk zoom") { m ->
+                            AsyncImage(
+                                model = ImageRequest.Builder(ctx).data(java.nio.ByteBuffer.wrap(ab)).build(),
+                                imageLoader = Img.loader(ctx), contentDescription = null, contentScale = ContentScale.Fit, modifier = m
+                            )
+                        }
+                    }
+                    else -> if (isSvg && svgView) {
+                        Zoomable("SVG · cubit untuk zoom") { m ->
+                            AsyncImage(
+                                model = ImageRequest.Builder(ctx).data(java.nio.ByteBuffer.wrap(fullText.toByteArray(Charsets.UTF_8))).build(),
+                                imageLoader = Img.loader(ctx), contentDescription = null, contentScale = ContentScale.Fit, modifier = m
+                            )
+                        }
+                    } else if (md) {
+                        val blocks = remember(fullText) {
+                            val root = "https://raw.githubusercontent.com/$full/$branch"
+                            val d = path.substringBeforeLast('/', "").let { if (it.isEmpty()) "" else "$it/" }
+                            parseMd(fullText.take(200_000), "$root/$d", root)
+                        }
                         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             items(blocks) { b -> MdView(b) }
                         }
@@ -318,6 +352,89 @@ fun FileViewer(full: String, branch: String, file: JSONObject, onClose: () -> Un
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** Area yang bisa dicubit untuk zoom dan digeser. */
+@Composable
+private fun Zoomable(label: String, content: @Composable (Modifier) -> Unit) {
+    var scale by remember { mutableFloatStateOf(1f) }
+    var off by remember { mutableStateOf(Offset.Zero) }
+    Box(
+        Modifier.fillMaxSize().clipToBounds().pointerInput(Unit) {
+            detectTransformGestures { _, pan, zoom, _ ->
+                scale = (scale * zoom).coerceIn(1f, 6f)
+                off = if (scale <= 1f) Offset.Zero else off + pan
+            }
+        }
+    ) {
+        content(Modifier.fillMaxSize().graphicsLayer { scaleX = scale; scaleY = scale; translationX = off.x; translationY = off.y })
+        T(label, 11, color = P.mute, modifier = Modifier.padding(12.dp))
+    }
+}
+
+/**
+ * Editor file layar penuh: ubah file yang ada atau buat file baru, lalu simpan sebagai commit.
+ * sha = versi file saat dibuka; bila file sudah diubah orang lain, GitHub menolak (tidak menimpa diam-diam).
+ */
+@Composable
+fun FileEditor(
+    full: String, branch: String, startPath: String, isNew: Boolean, initial: String, sha: String?, crlf: Boolean,
+    onClose: () -> Unit, onSaved: (path: String, text: String, newSha: String) -> Unit
+) {
+    val scope = rememberCoroutineScope()
+    var path by remember { mutableStateOf(startPath) }
+    var text by remember { mutableStateOf(initial) }
+    var msg by remember { mutableStateOf("") }
+    var saving by remember { mutableStateOf(false) }
+    var err by remember { mutableStateOf("") }
+    val changed = isNew || text != initial
+    val name = path.trimEnd('/').substringAfterLast('/').ifEmpty { "file" }
+
+    Dialog(onDismissRequest = { if (!saving) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Column(Modifier.fillMaxSize().background(P.bg).systemBarsPadding().imePadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                ELink("Batal", size = 16) { if (!saving) onClose() }
+                T(if (isNew) "File baru" else "Edit $name", 16, FontWeight.Bold, max = 1, align = TextAlign.Center, modifier = Modifier.weight(1f))
+                ELink(if (saving) "Menyimpan…" else "Simpan", size = 16, color = if (changed && !saving) P.accent else P.mute) {
+                    if (!changed || saving) return@ELink
+                    scope.launch {
+                        saving = true; err = ""
+                        try {
+                            val p = path.trim().trim('/')
+                            if (p.isEmpty() || p.endsWith("/")) throw Exception("Isi nama file dulu (contoh: docs/catatan.md).")
+                            val out = if (crlf) text.replace("\r\n", "\n").replace("\n", "\r\n") else text
+                            val m = msg.ifBlank { (if (isNew) "Add " else "Update ") + p.substringAfterLast('/') + " via GitPush" }
+                            val ns = withContext(Dispatchers.IO) { Api.putSha(full, p, out.toByteArray(Charsets.UTF_8), m, branch, if (isNew) null else sha) }
+                            onSaved(p, text, ns)
+                        } catch (e: Exception) {
+                            val m = e.message ?: "Gagal menyimpan"
+                            err = if (m.startsWith("409") || m.contains("does not match", true))
+                                "File di GitHub sudah berubah sejak kamu membukanya. Salin teksmu, tutup editor, buka ulang file, lalu edit lagi."
+                            else if (m.startsWith("422") && isNew) "$m — kalau file ini sudah ada, buka lewat daftar file lalu pilih Edit."
+                            else m
+                        }
+                        saving = false
+                    }
+                }
+            }
+            Sep(0.dp)
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (isNew) EField(path, { path = it }, "Nama file (boleh pakai folder)", "docs/catatan.md", mono = true)
+                else T("$path · $branch", 12, color = P.mute, family = Mono, max = 1)
+                EField(msg, { msg = it }, "Pesan commit (opsional)", "Update $name via GitPush")
+                if (err.isNotEmpty()) T(err, 13, color = P.danger, lh = 18f)
+            }
+            Sep(0.dp)
+            Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)) {
+                BasicTextField(
+                    text, { text = it }, modifier = Modifier.fillMaxWidth(),
+                    textStyle = TextStyle(color = P.ink, fontSize = 13.sp, fontFamily = Mono, lineHeight = 19.sp),
+                    cursorBrush = SolidColor(P.accent),
+                    decorationBox = { inner -> Box(Modifier.fillMaxWidth().heightIn(min = 240.dp)) { if (text.isEmpty()) T("Tulis isi file di sini…", 13, color = P.mute.copy(.6f), family = Mono); inner() } }
+                )
             }
         }
     }

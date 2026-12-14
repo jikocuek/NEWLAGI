@@ -4,7 +4,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
     namespace = "com.gitpush.app"
     compileSdk = 34
-    defaultConfig { applicationId = "com.gitpush.app"; minSdk = 26; targetSdk = 34; versionCode = (project.findProperty("verCode") as String?)?.toIntOrNull() ?: 18; versionName = "6.2"; resourceConfigurations += listOf("en", "id") }
+    defaultConfig { applicationId = "com.gitpush.app"; minSdk = 26; targetSdk = 34; versionCode = (project.findProperty("verCode") as String?)?.toIntOrNull() ?: 19; versionName = "6.3"; resourceConfigurations += listOf("en", "id") }
     buildFeatures { compose = true }
     lint { checkReleaseBuilds = false }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
@@ -42,6 +42,9 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("androidx.documentfile:documentfile:1.0.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("io.coil-kt:coil-compose:2.7.0")   // gambar README
+    implementation("io.coil-kt:coil-gif:2.7.0")       // GIF / WebP animasi
+    implementation("io.coil-kt:coil-svg:2.7.0")       // badge SVG
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
 }
 

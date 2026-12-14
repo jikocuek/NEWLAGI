@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -63,6 +64,12 @@ class ExploreVM {
     var err by mutableStateOf("")
     var sel by mutableStateOf<JSONObject?>(null)
     var lastKey = ""
+    var mode by mutableIntStateOf(0)          // 0 repository, 1 pengguna
+    var uq by mutableStateOf("")
+    var users by mutableStateOf(listOf<JSONObject>())
+    var utotal by mutableIntStateOf(0)
+    var uloading by mutableStateOf(false)
+    var uerr by mutableStateOf("")
 }
 
 object Ex { val vm = ExploreVM() }
@@ -109,7 +116,19 @@ private fun ExploreList() {
         vm.loading = false
     }
 
-    LaunchedEffect(vm.q, vm.lang, vm.sort) {
+    LaunchedEffect(vm.uq, vm.mode) {
+        if (vm.mode != 1) return@LaunchedEffect
+        val t = vm.uq.trim()
+        if (t.length < 2) { vm.users = emptyList(); vm.utotal = 0; vm.uerr = ""; return@LaunchedEffect }
+        delay(450); vm.uloading = true; vm.uerr = ""
+        try {
+            val (tot, l) = withContext(Dispatchers.IO) { Api.searchUsers(t, 1) }
+            vm.users = l; vm.utotal = tot
+        } catch (e: Exception) { vm.uerr = e.message ?: "Gagal mencari"; vm.users = emptyList() }
+        vm.uloading = false
+    }
+    LaunchedEffect(vm.q, vm.lang, vm.sort, vm.mode) {
+        if (vm.mode != 0) return@LaunchedEffect
         val key = "${vm.q}|${vm.lang}|${vm.sort}"
         if (key == vm.lastKey && vm.results.isNotEmpty()) return@LaunchedEffect
         if (vm.results.isNotEmpty() || vm.q.isNotEmpty()) delay(450)   // jeda saat mengetik
@@ -131,6 +150,22 @@ private fun ExploreList() {
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item { LargeTitle("Jelajah", "Cari project open source di seluruh GitHub") }
+            item { Seg(listOf("Repository", "Pengguna"), vm.mode) { vm.mode = it } }
+            if (vm.mode == 1) {
+                item { SearchBar(vm.uq, { vm.uq = it }, hint = "Cari pengguna GitHub") }
+                item {
+                    Column(Modifier.fillMaxWidth()) {
+                        T(
+                            if (vm.uloading) "Mencari…" else if (vm.uq.trim().length < 2) "Ketik minimal 2 huruf. Ketuk pengguna untuk melihat profil, README, dan project-nya."
+                            else if (vm.utotal > 0) "${String.format(Locale.US, "%,d", vm.utotal)} pengguna" else if (vm.uerr.isEmpty()) "Tidak ada hasil" else "",
+                            13, FontWeight.Medium, P.mute, modifier = Modifier.padding(start = 6.dp)
+                        )
+                        if (vm.uloading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 8.dp).height(3.dp).clip(CircleShape), color = P.accent, trackColor = P.fill)
+                        if (vm.uerr.isNotEmpty()) T(vm.uerr, 13, color = P.danger, modifier = Modifier.padding(top = 6.dp, start = 6.dp))
+                    }
+                }
+                items(vm.users, key = { it.s("login") }) { u -> UserRow(u) { Nav.user = u.s("login") } }
+            } else {
             item { SearchBar(vm.q, { vm.q = it }) }
             item {
                 Group {
@@ -155,6 +190,7 @@ private fun ExploreList() {
             items(vm.results, key = { it.s("full_name") }) { r -> RepoResult(r) { vm.sel = r } }
             if (vm.results.isNotEmpty() && vm.results.size < minOf(vm.total, 1000)) item {
                 EButton(if (vm.loading) "Memuat…" else "Muat lebih banyak", kind = BK.Tinted, enabled = !vm.loading) { more = true }
+            }
             }
         }
         TopBar("Jelajah", collapsed, Modifier.align(Alignment.TopCenter))
@@ -194,19 +230,41 @@ private fun RepoResult(r: JSONObject, onClick: () -> Unit) {
 //  Detail
 // ---------------------------------------------------------------------
 
-class MdB(val kind: Int, val text: String)   // 0 paragraf, 1-3 judul, 4 butir, 5 kode, 6 kutipan, 7 garis
+class MdB(val kind: Int, val text: String)   // 0 paragraf, 1-3 judul, 4 butir, 5 kode, 6 kutipan, 7 garis, 8 gambar (url), 9 baris gambar/badge (url dipisah \n)
 
 private val reHtml = Regex("</?[a-zA-Z][^>]*>")
 private val reImg = Regex("!\\[[^\\]]*]\\([^)]*\\)")
+private val reEmptyLink = Regex("\\[\\s*]\\([^)]*\\)")
 private val reLink = Regex("\\[([^\\]]+)]\\([^)]*\\)")
 private val reBold = Regex("(\\*\\*|__)(.+?)\\1")
 private val reCode = Regex("`([^`]+)`")
+private val reMdImg = Regex("!\\[([^\\]]*)]\\(\\s*<?([^)\\s>]+)>?(?:\\s+\"[^\"]*\")?\\s*\\)")
+private val reHtmlImg = Regex("<img\\b[^>]*?\\bsrc\\s*=\\s*[\"']([^\"']+)[\"'][^>]*>", RegexOption.IGNORE_CASE)
 
 private fun clean(s: String): String =
-    s.replace(reImg, "").replace(reHtml, "").replace(reLink, "$1").replace(reBold, "$2").replace(reCode, "$1").trim()
+    s.replace(reEmptyLink, "").replace(reImg, "").replace(reHtml, "").replace(reLink, "$1").replace(reBold, "$2").replace(reCode, "$1").trim()
 
-/** Penyaji Markdown ringan: judul, daftar, kode, kutipan. Gambar dan HTML dibuang. */
-fun parseMd(src: String): List<MdB> {
+/** Ubah alamat gambar README (relatif / absolut) menjadi URL penuh. dir = folder file ini, root = akar branch (keduanya raw.githubusercontent.com). */
+private fun resolveUrl(u0: String, dir: String, root: String): String? {
+    val u = u0.trim().replace("&amp;", "&")
+    return when {
+        u.isEmpty() || u.startsWith("data:") -> null
+        u.startsWith("http://") || u.startsWith("https://") -> u
+        u.startsWith("//") -> "https:$u"
+        u.startsWith("/") -> if (root.isEmpty()) null else root + u
+        else -> if (dir.isEmpty()) null else dir + u.removePrefix("./")
+    }
+}
+
+private fun splitImgs(t: String, dir: String, root: String): Pair<String, List<String>> {
+    val urls = ArrayList<String>()
+    var s = reMdImg.replace(t) { m -> resolveUrl(m.groupValues[2], dir, root)?.let { urls.add(it) }; "" }
+    s = reHtmlImg.replace(s) { m -> resolveUrl(m.groupValues[1], dir, root)?.let { urls.add(it) }; "" }
+    return s.trim() to urls
+}
+
+/** Penyaji Markdown: judul, daftar, kode, kutipan, GAMBAR (termasuk <img>, badge, GIF animasi). dir/root dipakai untuk gambar relatif. */
+fun parseMd(src: String, dir: String = "", root: String = ""): List<MdB> {
     val out = mutableListOf<MdB>()
     val para = StringBuilder()
     fun flush() { if (para.isNotBlank()) out.add(MdB(0, para.toString().trim())); para.clear() }
@@ -221,7 +279,11 @@ fun parseMd(src: String): List<MdB> {
             continue
         }
         if (code) { codeBuf.appendLine(line); continue }
-        val t = line.trim()
+        val (t, imgs) = splitImgs(line.trim(), dir, root)
+        if (imgs.isNotEmpty()) {
+            flush()
+            if (imgs.size > 1 || Img.isBadge(imgs[0])) out.add(MdB(9, imgs.joinToString("\n"))) else out.add(MdB(8, imgs[0]))
+        }
         when {
             t.isEmpty() -> flush()
             t.startsWith("#") -> { flush(); val n = t.takeWhile { it == '#' }.length.coerceIn(1, 3); val x = clean(t.trimStart('#')); if (x.isNotEmpty()) out.add(MdB(n, x)) }
@@ -254,161 +316,29 @@ fun MdView(b: MdB) {
             Spacer(Modifier.width(10.dp)); T(b.text, 15, color = P.mute, lh = 22f)
         }
         7 -> Sep(0.dp)
+        8 -> Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))) { NetImage(b.text, blockMod()) }
+        9 -> {
+            val us = b.text.split("\n")
+            val h = if (Img.isBadge(us[0])) badgeH() else 150.dp
+            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                us.forEach { NetImage(it, rowImgMod(h)) }
+            }
+        }
         else -> T(b.text, 15, lh = 22f)
     }
 }
 
+/** Kontrol segmen ala iOS. */
 @Composable
-private fun RepoDetail(r: JSONObject, close: () -> Unit) {
-    val ctx = LocalContext.current
-    val full = r.s("full_name"); val defBr = r.s("default_branch").ifEmpty { "main" }
-    val owner = r.optJSONObject("owner")
-    var branch by remember(full) { mutableStateOf(defBr) }
-    var branches by remember(full) { mutableStateOf(listOf(defBr)) }
-    var path by remember(full) { mutableStateOf("") }
-    var files by remember(full) { mutableStateOf(listOf<JSONObject>()) }
-    var fErr by remember(full) { mutableStateOf("") }
-    var fLoading by remember(full) { mutableStateOf(true) }
-    var md by remember(full) { mutableStateOf(listOf<MdB>()) }
-    var mdState by remember(full) { mutableIntStateOf(0) }    // 0 memuat, 1 ada, 2 kosong/gagal
-    var mdAll by remember(full) { mutableStateOf(false) }
-    var viewing by remember(full) { mutableStateOf<JSONObject?>(null) }
-    var copied by remember(full) { mutableStateOf(false) }
-
-    fun up() { if (path.isEmpty()) close() else path = path.substringBeforeLast('/', "") }
-    BackHandler { up() }
-
-    LaunchedEffect(full) {
-        branches = runCatching { withContext(Dispatchers.IO) { Api.branches(full) } }.getOrDefault(listOf(defBr)).ifEmpty { listOf(defBr) }
-    }
-    LaunchedEffect(full, branch) {
-        mdState = 0
-        val t = runCatching { withContext(Dispatchers.IO) { Api.readme(full, branch) } }.getOrDefault("")
-        md = if (t.isBlank()) emptyList() else withContext(Dispatchers.Default) { parseMd(t.take(120_000)) }
-        mdState = if (md.isEmpty()) 2 else 1
-    }
-    LaunchedEffect(full, branch, path) {
-        fErr = ""; fLoading = true
-        try {
-            files = withContext(Dispatchers.IO) { Api.list(full, path, branch) }.sortedBy { if (it.s("type") == "dir") 0 else 1 }
-        } catch (e: Exception) { fErr = e.message ?: "Gagal memuat file"; files = emptyList() }
-        fLoading = false
-    }
-    viewing?.let { f -> FileViewer(full, branch, f) { viewing = null } }
-
-    val st = rememberLazyListState()
-    val thr = with(androidx.compose.ui.platform.LocalDensity.current) { 36.dp.toPx() }
-    val collapsed by remember { derivedStateOf { st.firstVisibleItemIndex > 0 || st.firstVisibleItemScrollOffset > thr } }
-    val top = statusTop()
-    val dlHere = Dl.name == full
-
-    Box(Modifier.fillMaxSize()) {
-        LazyColumn(
-            Modifier.fillMaxSize(), state = st,
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = top, bottom = 120.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item {
-                Column(Modifier.fillMaxWidth()) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(owner?.s("avatar_url") ?: "", 0, owner?.s("login") ?: "?", 46.dp)
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            T(r.s("name"), 26, FontWeight.Bold, ls = -0.3f, max = 2)
-                            T(owner?.s("login") ?: "", 14, color = P.mute, max = 1)
-                        }
-                    }
-                    val d = r.s("description")
-                    if (d.isNotEmpty()) T(d, 15, lh = 21f, modifier = Modifier.padding(top = 12.dp))
-                    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Glyph(G.Star, P.orange, 14.dp, filled = true); Spacer(Modifier.width(4.dp))
-                            T(kfmt(r.optInt("stargazers_count")), 14, FontWeight.SemiBold, max = 1)
-                        }
-                        T("⑂ " + kfmt(r.optInt("forks_count")), 14, FontWeight.SemiBold, max = 1)
-                        val lang = r.s("language")
-                        if (lang.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(9.dp).clip(CircleShape).background(langColor(lang))); Spacer(Modifier.width(5.dp))
-                            T(lang, 14, FontWeight.SemiBold, max = 1)
-                        }
-                    }
-                    val lic = r.optJSONObject("license")?.s("spdx_id").orEmpty()
-                    val meta = listOfNotNull(
-                        lic.takeIf { it.isNotEmpty() && it != "NOASSERTION" },
-                        r.optLong("size").takeIf { it > 0 }?.let { fmt(it * 1024) },
-                        r.s("pushed_at").take(10).takeIf { it.isNotEmpty() }?.let { "update $it" }
-                    ).joinToString(" · ")
-                    if (meta.isNotEmpty()) T(meta, 13, color = P.mute, modifier = Modifier.padding(top = 6.dp))
-                    val topics = r.optJSONArray("topics")
-                    if (topics != null && topics.length() > 0) Row(Modifier.padding(top = 10.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        for (i in 0 until topics.length()) Box(Modifier.clip(CircleShape).background(P.accent.copy(.12f)).padding(horizontal = 10.dp, vertical = 5.dp)) {
-                            T(topics.optString(i), 12, FontWeight.Medium, P.accent, max = 1)
-                        }
-                    }
-                }
-            }
-            item {
-                Group(header = "Unduh", footer = "ZIP kode sumber disimpan di folder Download/GitPush. Unduhan tetap jalan walau aplikasi ditutup.") {
-                    Selector("Branch", branch, branches) { branch = it; path = "" }
-                    Sep()
-                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        EButton(
-                            if (Dl.busy && dlHere) "Mengunduh…" + (if (Dl.prog >= 0f) " ${(Dl.prog * 100).toInt()}%" else "")
-                            else "Unduh ZIP ($branch)",
-                            enabled = !Dl.busy
-                        ) { Dl.start(ctx, full, branch) }
-                        if (Dl.busy && dlHere) {
-                            if (Dl.prog >= 0f) LinearProgressIndicator(progress = { Dl.prog }, color = P.accent, trackColor = P.fill, modifier = Modifier.fillMaxWidth().clip(CircleShape))
-                            else LinearProgressIndicator(color = P.accent, trackColor = P.fill, modifier = Modifier.fillMaxWidth().clip(CircleShape))
-                        }
-                        if (dlHere && Dl.summary.isNotEmpty() && !Dl.busy) T(Dl.summary, 13, color = if (Dl.ok) P.green else P.danger, lh = 18f)
-                        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-                            ELink("Buka di GitHub ↗") { openUrl(ctx, r.s("html_url")) }
-                            ELink(if (copied) "URL disalin ✓" else "Salin URL clone") {
-                                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                cm.setPrimaryClip(ClipData.newPlainText("clone", r.s("clone_url"))); copied = true
-                            }
-                        }
-                    }
-                }
-            }
-            item {
-                Group(header = "File · " + (if (path.isEmpty()) "/" else "/$path")) {
-                    if (path.isNotEmpty()) {
-                        Row(Modifier.fillMaxWidth().pressable(hl = true) { up() }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Glyph(G.Folder, P.accent, 22.dp, filled = true); Spacer(Modifier.width(12.dp)); T("..", 16, color = P.accent)
-                        }
-                        Sep()
-                    }
-                    if (fLoading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp).height(3.dp).clip(CircleShape), color = P.accent, trackColor = P.fill)
-                    if (fErr.isNotEmpty()) T(fErr, 13, color = P.danger, modifier = Modifier.padding(16.dp))
-                    files.forEachIndexed { i, f ->
-                        val dir = f.s("type") == "dir"
-                        Row(
-                            Modifier.fillMaxWidth().pressable(hl = true) {
-                                if (dir) path = f.s("path") else viewing = f
-                            }.padding(horizontal = 16.dp, vertical = 11.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (dir) Glyph(G.Folder, P.accent, 24.dp, filled = true) else Glyph(G.Doc, P.mute, 22.dp)
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                T(f.s("name"), 16, max = 1)
-                                if (!dir) T(fmt(f.optLong("size")), 12, color = P.mute, max = 1)
-                            }
-                            if (dir) Glyph(G.Next, P.mute.copy(.6f), 14.dp)
-                        }
-                        if (i != files.lastIndex) Sep(52.dp)
-                    }
-                }
-            }
-            item { T("README", 13, FontWeight.Medium, P.mute, modifier = Modifier.padding(start = 6.dp)) }
-            if (mdState == 0) item { LinearProgressIndicator(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape), color = P.accent, trackColor = P.fill) }
-            if (mdState == 2) item { T("Repository ini tidak punya README.", 14, color = P.mute, modifier = Modifier.padding(start = 6.dp)) }
-            items(if (mdAll) md else md.take(60)) { b -> Box(Modifier.padding(horizontal = 6.dp)) { MdView(b) } }
-            if (!mdAll && md.size > 60) item { EButton("Tampilkan README lengkap", kind = BK.Tinted) { mdAll = true } }
+fun Seg(items: List<String>, sel: Int, on: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(P.fill).padding(3.dp)) {
+        items.forEachIndexed { i, s ->
+            Box(
+                Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
+                    .background(if (i == sel) P.accent else Color.Transparent)
+                    .pressable(scale = .97f) { on(i) }.padding(vertical = 9.dp),
+                contentAlignment = Alignment.Center
+            ) { T(s, 14, FontWeight.SemiBold, if (i == sel) Color.White else P.mute, max = 1) }
         }
-        TopBar(r.s("name"), collapsed, Modifier.align(Alignment.TopCenter),
-            leading = { BackButton(if (path.isEmpty()) "Jelajah" else "Kembali") { up() } })
     }
 }

@@ -185,6 +185,51 @@ object Api {
         return (0 until a.length()).map { a.getJSONObject(it) }
     }
 
+    var myLogin = ""
+    private fun uq(x: String) = URLEncoder.encode(x, "UTF-8").replace("+", "%20")
+
+    /** Profil publik pengguna mana pun. */
+    fun user(login: String) = JSONObject(call("GET", "$B/users/${uq(login)}"))
+
+    /** Repo milik pengguna. Untuk akun sendiri ikut repo privat. */
+    fun userRepos(login: String): List<JSONObject> {
+        if (login.equals(myLogin, true))
+            return repos().filter { it.optJSONObject("owner")?.s("login").equals(login, true) }
+        val all = mutableListOf<JSONObject>()
+        for (page in 1..5) {
+            val a = JSONArray(call("GET", "$B/users/${uq(login)}/repos?per_page=100&sort=updated&page=$page"))
+            all += (0 until a.length()).map { a.getJSONObject(it) }
+            if (a.length() < 100) break
+        }
+        return all
+    }
+
+    fun searchUsers(q: String, page: Int): Pair<Int, List<JSONObject>> {
+        val j = JSONObject(call("GET", "$B/search/users?q=${URLEncoder.encode(q, "UTF-8")}&per_page=20&page=$page"))
+        val a = j.optJSONArray("items") ?: JSONArray()
+        return j.optInt("total_count") to (0 until a.length()).map { a.getJSONObject(it) }
+    }
+
+    /** Info repo terbaru (bintang, fork, izin push, dst). */
+    fun repoInfo(full: String) = JSONObject(call("GET", "$B/repos/$full"))
+
+    fun releases(full: String): List<JSONObject> {
+        val a = JSONArray(call("GET", "$B/repos/$full/releases?per_page=30"))
+        return (0 until a.length()).map { a.getJSONObject(it) }
+    }
+
+    /** README branch bawaan (tanpa menyebut branch). Kosong bila tidak ada. */
+    fun readmeAuto(full: String): String =
+        try { call("GET", "$B/repos/$full/readme", accept = RAW) } catch (e: ApiErr) { if (e.code == 404) "" else throw e }
+
+    /** Simpan satu file ke branch. sha = versi file yang dibuka (null untuk file baru). Mengembalikan SHA baru. */
+    fun putSha(full: String, path: String, bytes: ByteArray, msg: String, branch: String, sha: String?): String {
+        val body = JSONObject().put("message", msg).put("branch", branch)
+            .put("content", Base64.encodeToString(bytes, Base64.NO_WRAP))
+        if (!sha.isNullOrEmpty()) body.put("sha", sha)
+        return JSONObject(call("PUT", "$B/repos/$full/contents/${enc(path)}", body)).optJSONObject("content")?.s("sha") ?: ""
+    }
+
     fun delete(full: String, path: String, sha: String, msg: String, branch: String) {
         call("DELETE", "$B/repos/$full/contents/${enc(path)}",
             JSONObject().put("message", msg).put("sha", sha).put("branch", branch))

@@ -1093,6 +1093,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
     LaunchedEffect(Unit) {
         val sp = ctx.getSharedPreferences("gp", 0)
         sp.edit().putString("login", u.s("login")).apply()
+        Api.myLogin = u.s("login")
         // Minta izin notifikasi sekali saja (Android 13+)
         if (Build.VERSION.SDK_INT >= 33 && Cfg.notifyUpd && !sp.getBoolean("askn", false) &&
             ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
@@ -1129,7 +1130,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
         },
         label = "browse"
     ) { b ->
-        if (b != null) Browse(b) { browse = null }
+        if (b != null) RepoDetail(b, "Repositori") { browse = null }
         else Box(Modifier.fillMaxSize()) {
             AnimatedContent(
                 tab, Modifier.fillMaxSize(),
@@ -1171,6 +1172,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
             else -> Box(Modifier.size(0.dp))
         }
     }
+    Nav.user?.let { l -> Box(Modifier.fillMaxSize().background(P.bg)) { UserScreen(l) { Nav.user = null } } }
     }
 }
 
@@ -1852,6 +1854,11 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
                 Stat(u.optInt("following"), "mengikuti", Modifier.weight(1f))
             }
             Group(modifier = Modifier.reveal(3)) {
+                ListRow(
+                    "Lihat profil & project saya", leading = { IconTile(G.Person, P.indigo) },
+                    trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) }, onClick = { Nav.user = u.s("login") }
+                )
+                Sep(58.dp)
                 ListRow(
                     "Buka profil GitHub", leading = { IconTile(G.Globe, P.accent) },
                     trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) }, onClick = { openUrl(ctx, u.s("html_url")) }
