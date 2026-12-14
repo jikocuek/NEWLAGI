@@ -53,3 +53,7 @@ app/gitpush.keystore boleh dihapus dari repo.
 - Push: file yang sama dengan isi repo dilewati, unggah paralel, retry otomatis saat rate limit / gangguan jaringan.
 - Folder .git dan file sampah (.DS_Store, Thumbs.db) diabaikan; file > 40 MB dilewati dengan laporan.
 - Status GitHub Actions ditampilkan setelah push (berjalan / berhasil / gagal + tautan).
+
+## Perbaikan build (v6.3.3)
+- Build gagal: `Profile.kt:112 Unresolved reference: user / userRepos / readmeAuto`. Penyebabnya berkas lama `Profile.kt` (fitur profil pengguna, sudah dihapus di v6.3) masih ada di repo, karena upload ZIP tidak menghapus berkas.
+- Workflow kini menghapus `Profile.kt` otomatis sebelum build. Kamu juga boleh menghapusnya manual dari repo: app/src/main/java/com/gitpush/app/Profile.kt.
