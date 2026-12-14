@@ -228,7 +228,9 @@ class MainActivity : ComponentActivity() {
 class Pal(
     val bg: Color, val card: Color, val ink: Color, val mute: Color, val rule: Color,
     val accent: Color, val danger: Color, val green: Color, val orange: Color, val indigo: Color,
-    val fill: Color, val bar: Color, val dark: Boolean
+    val fill: Color, val bar: Color, val dark: Boolean,
+    val style: Int = 0,                       // 0 iOS, 1 Editorial, 2 Neo Brutalism
+    val font: FontFamily = FontFamily.Default, val head: FontFamily = FontFamily.Default   // diisi buildPal
 )
 
 // Liquid Glass: permukaan translusen di atas latar berwarna, tepi spekular, kontras tinggi untuk teks.
@@ -252,8 +254,26 @@ val P: Pal @Composable @ReadOnlyComposable get() = LocalPal.current
 @Composable
 fun Modifier.glass(shape: Shape, elevation: Dp = 0.dp, strong: Boolean = false): Modifier {
     val fill = if (strong) P.bar else P.card
-    return this.clip(shape).background(fill).border(1.dp, P.rule, shape)
+    return when (Cfg.style) {
+        // Neo Brutalism: kotak tegas, garis tebal hitam, bayangan keras
+        2 -> { val sh = RoundedCornerShape(rad(6)); this.hardShadow(6.dp, P.ink, 4.dp).clip(sh).background(if (strong) P.card else fill).border(2.5.dp, P.ink, sh) }
+        // Editorial: kertas datar, sudut nyaris tajam, garis tipis
+        1 -> { val sh = RoundedCornerShape(rad(2)); this.clip(sh).background(fill).border(1.dp, P.rule, sh) }
+        else -> this.clip(shape).background(fill).border(1.dp, P.rule, shape)
+    }
 }
+
+/** Bayangan keras (tanpa blur) bergeser ke kanan-bawah, ciri Neo Brutalism. */
+fun Modifier.hardShadow(radius: Dp, color: Color, off: Dp): Modifier = this.drawBehind {
+    val o = off.toPx()
+    drawRoundRect(color, topLeft = Offset(o, o), size = size, cornerRadius = CornerRadius(radius.toPx()))
+}
+
+/** Radius sudut mengikuti gaya: iOS membulat, Editorial hampir tajam, Brutalism sedikit. */
+fun rad(d: Int): Dp = when (Cfg.style) { 1 -> minOf(d, 3).dp; 2 -> minOf(d, 6).dp; else -> d.dp }
+
+/** Tebal garis pemisah. */
+fun ruleW(): Dp = if (Cfg.style == 2) 2.dp else 0.5.dp
 
 /** Latar polos: konten yang jadi pusat perhatian. */
 @Composable
@@ -289,7 +309,7 @@ fun langColor(l: String): Color = when (l) {
 @Composable
 fun T(
     text: String, size: Int = 17, weight: FontWeight = FontWeight.Normal, color: Color = P.ink,
-    family: FontFamily = Jk, ls: Float = 0f, lh: Float = 0f,
+    family: FontFamily = P.font, ls: Float = 0f, lh: Float = 0f,
     max: Int = Int.MAX_VALUE, align: TextAlign? = null, modifier: Modifier = Modifier
 ) = Text(
     text, modifier, color = color, fontSize = size.sp, fontWeight = weight, fontFamily = family,
@@ -447,7 +467,7 @@ fun TopBar(
             Box(Modifier.align(Alignment.CenterStart).padding(start = 8.dp)) { leading?.invoke() }
             Box(Modifier.align(Alignment.CenterEnd).padding(end = 20.dp)) { trailing?.invoke() }
         }
-        Box(Modifier.fillMaxWidth().height(0.5.dp).graphicsLayer { alpha = a }.background(P.rule))
+        Box(Modifier.fillMaxWidth().height(ruleW()).graphicsLayer { alpha = a }.background(P.rule))
     }
 }
 
@@ -467,8 +487,17 @@ fun PlusButton(onClick: () -> Unit) =
 @Composable
 fun LargeTitle(title: String, sub: String? = null, modifier: Modifier = Modifier) =
     Column(modifier.fillMaxWidth().padding(top = 2.dp, bottom = 6.dp).reveal(0)) {
-        T(title, 34, FontWeight.Bold, ls = -0.4f, max = 1)
+        when (Cfg.style) {
+            1 -> T(title, 38, FontWeight.Bold, ls = -0.6f, max = 1, family = P.head)
+            2 -> T(title.uppercase(), 32, FontWeight.ExtraBold, ls = -0.2f, max = 1, family = P.head)
+            else -> T(title, 34, FontWeight.Bold, ls = -0.4f, max = 1)
+        }
         if (sub != null) T(sub, 15, color = P.mute, modifier = Modifier.padding(top = 2.dp))
+        if (Cfg.style == 1) {   // garis ganda ala kepala koran
+            Spacer(Modifier.height(8.dp)); Box(Modifier.fillMaxWidth().height(2.dp).background(P.ink))
+            Spacer(Modifier.height(3.dp)); Box(Modifier.fillMaxWidth().height(ruleW()).background(P.ink))
+        }
+        if (Cfg.style == 2) { Spacer(Modifier.height(8.dp)); Box(Modifier.fillMaxWidth().height(5.dp).background(P.ink)) }
     }
 
 @Composable
@@ -478,7 +507,7 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
     val haptic = LocalHapticFeedback.current
     Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
         Row(
-            Modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp), strong = true).padding(8.dp),
+            Modifier.fillMaxWidth().glass(RoundedCornerShape(rad(24)), strong = true).padding(8.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             labels.forEachIndexed { i, l ->
@@ -488,7 +517,7 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
                 val fg by animateColorAsState(if (on) Color.White else P.mute, tween(240), label = "tfg")
                 val flip by animateFloatAsState(if (on) 360f else 0f, tween(600, easing = Ease), label = "flip")
                 Row(
-                    Modifier.weight(w).height(52.dp).clip(RoundedCornerShape(17.dp)).background(bg)
+                    Modifier.weight(w).height(52.dp).clip(RoundedCornerShape(rad(17))).background(bg)
                         .pressable(scale = .92f) {
                             if (!on) if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onTab(i)
@@ -512,7 +541,7 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
 
 @Composable
 fun Sep(inset: Dp = 16.dp) =
-    Box(Modifier.fillMaxWidth().padding(start = inset).height(0.5.dp).background(P.rule))
+    Box(Modifier.fillMaxWidth().padding(start = inset).height(ruleW()).background(P.rule))
 
 @Composable
 fun Group(
@@ -524,7 +553,7 @@ fun Group(
             modifier = Modifier.padding(start = 16.dp, bottom = 7.dp))
         Column(
             Modifier.fillMaxWidth().animateContentSize(spring(dampingRatio = .9f, stiffness = 500f))
-                .glass(RoundedCornerShape(24.dp)),
+                .glass(RoundedCornerShape(rad(24))),
             content = content
         )
         if (footer != null) T(footer, 13, color = P.mute, lh = 18f, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 7.dp))
@@ -550,16 +579,28 @@ fun ListRow(
 
 @Composable
 fun EButton(text: String, modifier: Modifier = Modifier.fillMaxWidth(), kind: BK = BK.Primary, enabled: Boolean = true, onClick: () -> Unit) {
-    val sh = CircleShape
-    val bg = when (kind) { BK.Primary -> P.accent; BK.Danger -> P.danger; BK.Tinted -> P.accent.copy(.14f) }
-    val fg = when (kind) { BK.Primary, BK.Danger -> Color.White; BK.Tinted -> P.accent }
+    val st = Cfg.style
+    val sh = RoundedCornerShape(rad(14))
+    val bg = when (kind) {
+        BK.Primary -> if (st == 1) P.ink else P.accent
+        BK.Danger -> P.danger
+        BK.Tinted -> if (st == 0) P.accent.copy(.14f) else if (st == 1) Color.Transparent else P.card
+    }
+    val fg = when (kind) {
+        BK.Primary -> if (st == 1) P.bg else Color.White
+        BK.Danger -> Color.White
+        BK.Tinted -> if (st == 0) P.accent else P.ink
+    }
+    val bw = if (st == 2) 2.5.dp else if (st == 1 && kind == BK.Tinted) 1.dp else 0.dp
     val a by animateFloatAsState(if (enabled) 1f else .4f, tween(200), label = "ba")
     Box(
         modifier.graphicsLayer { alpha = a }.pressable(enabled, onClick = onClick)
-            .clip(RoundedCornerShape(14.dp)).background(bg)
+            .then(if (st == 2) Modifier.hardShadow(6.dp, P.ink, 4.dp) else Modifier)
+            .clip(sh).background(bg)
+            .then(if (bw > 0.dp) Modifier.border(bw, P.ink, sh) else Modifier)
             .padding(vertical = 15.dp, horizontal = 20.dp),
         contentAlignment = Alignment.Center
-    ) { T(text, 16, FontWeight.SemiBold, fg, max = 1) }
+    ) { T(if (st == 2) text.uppercase() else text, 16, if (st == 2) FontWeight.ExtraBold else FontWeight.SemiBold, fg, max = 1) }
 }
 
 enum class BK { Primary, Tinted, Danger }
@@ -578,7 +619,7 @@ fun EField(
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
     val line by animateColorAsState(if (focused) P.accent else Color.Transparent, tween(200), label = "fc")
-    val sh = RoundedCornerShape(18.dp)
+    val sh = RoundedCornerShape(rad(18))
     val fam = if (mono) Mono else Jk
     Column(modifier) {
         T(label, 13, color = P.mute, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp))
@@ -775,7 +816,7 @@ fun EDialog(onDismiss: () -> Unit, sheet: Boolean = false, content: @Composable 
                 }
                 else Column(
                     Modifier.widthIn(max = 380.dp).fillMaxWidth().clickable(interactionSource = inner, indication = null) {}
-                        .glass(RoundedCornerShape(30.dp), 16.dp, strong = true).padding(22.dp),
+                        .glass(RoundedCornerShape(rad(30)), 16.dp, strong = true).padding(22.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp), content = content
                 )
             }
@@ -903,7 +944,7 @@ fun App() {
     LaunchedEffect(Cfg.notifyUpd) { runCatching { UpdateNotifier.schedule(ctx, Cfg.notifyUpd) } }
     val sys = isSystemInDarkTheme()
     val dark = when (Cfg.mode) { 0 -> sys; 1 -> false; else -> true }
-    val pal = buildPal(dark, Cfg.mode == 3, Cfg.accent)
+    val pal = buildPal(dark, Cfg.mode == 3, Cfg.accent, Cfg.style)
     val view = LocalView.current
     SideEffect {
         val w = (ctx as? Activity)?.window
@@ -930,7 +971,7 @@ fun App() {
 fun Skeleton(modifier: Modifier = Modifier) {
     val t = rememberInfiniteTransition(label = "sk")
     val x = t.animateFloat(-.5f, 1.5f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "skx")
-    Box(modifier.glass(RoundedCornerShape(24.dp)).drawWithCache {
+    Box(modifier.glass(RoundedCornerShape(rad(24))).drawWithCache {
         val w = size.width
         onDrawWithContent {
             drawContent()
@@ -1171,7 +1212,6 @@ fun Main(u: JSONObject, logout: () -> Unit) {
             else -> Box(Modifier.size(0.dp))
         }
     }
-    Nav.user?.let { l -> Box(Modifier.fillMaxSize().background(P.bg)) { UserScreen(l) { Nav.user = null } } }
     }
 }
 
@@ -1181,7 +1221,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
 
 @Composable
 fun HeroCard(u: JSONObject, rev: Int, total: Int, pub: Int, priv: Int, synced: String, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(30.dp)
+    val shape = RoundedCornerShape(rad(30))
     val a = P.accent; val b = P.indigo
     val shown = u.s("name").ifEmpty { u.s("login") }
     Column(
@@ -1219,7 +1259,7 @@ fun HeroStat(n: Int, label: String, modifier: Modifier = Modifier) {
 
 @Composable
 fun StatTile(g: G, tint: Color, value: String, label: String, modifier: Modifier = Modifier) =
-    Column(modifier.glass(RoundedCornerShape(24.dp)).padding(14.dp)) {
+    Column(modifier.glass(RoundedCornerShape(rad(24))).padding(14.dp)) {
         IconTile(g, tint, 30.dp)
         Spacer(Modifier.height(12.dp))
         T(value, 22, FontWeight.Bold, ls = -0.3f, max = 1)
@@ -1230,7 +1270,7 @@ fun StatTile(g: G, tint: Color, value: String, label: String, modifier: Modifier
 fun LangCard(langs: List<Map.Entry<String, Int>>, modifier: Modifier = Modifier) {
     val total = langs.sumOf { it.value }.coerceAtLeast(1)
     val shown = langs.take(5)
-    Column(modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp)).padding(16.dp)) {
+    Column(modifier.fillMaxWidth().glass(RoundedCornerShape(rad(24))).padding(16.dp)) {
         T("Bahasa pemrograman", 15, FontWeight.SemiBold)
         Spacer(Modifier.height(12.dp))
         Row(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape)) {
@@ -1259,7 +1299,7 @@ fun RepoCard(r: JSONObject, onBrowse: () -> Unit, onPush: () -> Unit, onDelete: 
     val priv = r.optBoolean("private")
     val lang = r.s("language")
     val tint = if (priv) P.orange else P.accent
-    Column(modifier.fillMaxWidth().glass(RoundedCornerShape(24.dp))) {
+    Column(modifier.fillMaxWidth().glass(RoundedCornerShape(rad(24)))) {
         Row(Modifier.fillMaxWidth().pressable(hl = true) { onBrowse() }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
             IconTile(if (priv) G.Lock else G.Folder, tint, 44.dp)
             Spacer(Modifier.width(14.dp))
@@ -1287,9 +1327,9 @@ fun RepoCard(r: JSONObject, onBrowse: () -> Unit, onPush: () -> Unit, onDelete: 
         Sep(0.dp)
         Row(Modifier.fillMaxWidth()) {
             CardAction("Buka", P.accent, Modifier.weight(1f), onBrowse)
-            Box(Modifier.width(0.5.dp).height(46.dp).background(P.rule))
+            Box(Modifier.width(ruleW()).height(46.dp).background(P.rule))
             CardAction("Push", P.accent, Modifier.weight(1f), onPush)
-            Box(Modifier.width(0.5.dp).height(46.dp).background(P.rule))
+            Box(Modifier.width(ruleW()).height(46.dp).background(P.rule))
             CardAction("Hapus", P.danger, Modifier.weight(1f), onDelete)
         }
     }
@@ -1373,7 +1413,7 @@ fun ReposTab(
 fun VisCard(g: G, title: String, sub: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val bg by animateColorAsState(if (on) P.accent.copy(.14f) else P.fill, tween(220), label = "vb")
     val bd by animateColorAsState(if (on) P.accent else Color.Transparent, tween(220), label = "vd")
-    val sh = RoundedCornerShape(18.dp)
+    val sh = RoundedCornerShape(rad(18))
     Column(modifier.pressable(scale = .97f, onClick = onClick).clip(sh).background(bg).border(1.5.dp, bd, sh).padding(14.dp)) {
         Glyph(g, if (on) P.accent else P.mute, 24.dp, filled = on)
         Spacer(Modifier.height(8.dp))
@@ -1401,7 +1441,7 @@ fun CreateRepoDialog(close: () -> Unit, done: () -> Unit) {
     EDialog(close, sheet = true) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(52.dp).clip(RoundedCornerShape(16.dp))
+                Modifier.size(52.dp).clip(RoundedCornerShape(rad(16)))
                     .background(Brush.linearGradient(listOf(P.accent, P.indigo))),
                 contentAlignment = Alignment.Center
             ) { Glyph(G.Folder, Color.White, 28.dp, filled = true) }
@@ -1812,7 +1852,7 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
             LargeTitle("Profil")
             if (upd != null) {
                 Row(
-                    Modifier.fillMaxWidth().reveal(1).pressable(onClick = onUpdate).clip(RoundedCornerShape(22.dp))
+                    Modifier.fillMaxWidth().reveal(1).pressable(onClick = onUpdate).clip(RoundedCornerShape(rad(22)))
                         .background(Brush.horizontalGradient(listOf(P.green, P.accent))).padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -1828,7 +1868,7 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
                 }
             }
             Column(
-                Modifier.fillMaxWidth().reveal(1).glass(RoundedCornerShape(26.dp)).padding(vertical = 24.dp, horizontal = 20.dp),
+                Modifier.fillMaxWidth().reveal(1).glass(RoundedCornerShape(rad(26))).padding(vertical = 24.dp, horizontal = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Avatar(u.s("avatar_url"), rev, shown, 96.dp)
@@ -1843,21 +1883,16 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
                 LivePill(synced)
             }
             Row(
-                Modifier.fillMaxWidth().reveal(2).glass(RoundedCornerShape(22.dp)).height(IntrinsicSize.Min),
+                Modifier.fillMaxWidth().reveal(2).glass(RoundedCornerShape(rad(22))).height(IntrinsicSize.Min),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Stat(total, "repo", Modifier.weight(1f))
-                Box(Modifier.width(0.5.dp).fillMaxHeight().padding(vertical = 12.dp).background(P.rule))
+                Box(Modifier.width(ruleW()).fillMaxHeight().padding(vertical = 12.dp).background(P.rule))
                 Stat(u.optInt("followers"), "pengikut", Modifier.weight(1f))
-                Box(Modifier.width(0.5.dp).fillMaxHeight().padding(vertical = 12.dp).background(P.rule))
+                Box(Modifier.width(ruleW()).fillMaxHeight().padding(vertical = 12.dp).background(P.rule))
                 Stat(u.optInt("following"), "mengikuti", Modifier.weight(1f))
             }
             Group(modifier = Modifier.reveal(3)) {
-                ListRow(
-                    "Lihat profil & project saya", leading = { IconTile(G.Person, P.indigo) },
-                    trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) }, onClick = { Nav.user = u.s("login") }
-                )
-                Sep(58.dp)
                 ListRow(
                     "Buka profil GitHub", leading = { IconTile(G.Globe, P.accent) },
                     trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) }, onClick = { openUrl(ctx, u.s("html_url")) }

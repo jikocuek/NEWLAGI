@@ -151,7 +151,7 @@ fun GradientButton(
     val c1 = P.accent; val c2 = P.indigo
     Row(
         modifier.graphicsLayer { alpha = a }.pressable(enabled, onClick = onClick)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(rad(18)))
             .background(Brush.horizontalGradient(listOf(c1, c2)))
             .background(Brush.verticalGradient(listOf(Color.White.copy(.22f), Color.Transparent)))
             .padding(vertical = 16.dp, horizontal = 20.dp),
@@ -187,7 +187,7 @@ fun TikTokLogo(sz: Dp, modifier: Modifier = Modifier) {
 /** Satu-satunya tombol di halaman Info Developer. */
 @Composable
 fun TikTokButton(handle: String, onClick: () -> Unit) {
-    val sh = RoundedCornerShape(22.dp)
+    val sh = RoundedCornerShape(rad(22))
     Row(
         Modifier.fillMaxWidth().pressable(scale = .97f, onClick = onClick)
             .clip(sh).background(Color(0xFF0B0B0F))

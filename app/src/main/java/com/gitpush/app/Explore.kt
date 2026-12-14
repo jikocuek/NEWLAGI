@@ -134,7 +134,7 @@ fun MdView(b: MdB) {
         2 -> T(b.text, 20, FontWeight.Bold, lh = 26f, modifier = Modifier.padding(top = 8.dp))
         3 -> T(b.text, 17, FontWeight.Bold, lh = 23f, modifier = Modifier.padding(top = 6.dp))
         4 -> Row { T("•", 15, color = P.mute, modifier = Modifier.width(18.dp)); T(b.text, 15, lh = 22f, modifier = Modifier.weight(1f)) }
-        5 -> Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.fill).horizontalScroll(rememberScrollState()).padding(12.dp)) {
+        5 -> Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(rad(12))).background(P.fill).horizontalScroll(rememberScrollState()).padding(12.dp)) {
             T(b.text, 12, family = Mono, lh = 17f)
         }
         6 -> Row(Modifier.fillMaxWidth()) {
@@ -142,7 +142,7 @@ fun MdView(b: MdB) {
             Spacer(Modifier.width(10.dp)); T(b.text, 15, color = P.mute, lh = 22f)
         }
         7 -> Sep(0.dp)
-        8 -> Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))) { NetImage(b.text, blockMod()) }
+        8 -> Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(rad(10)))) { NetImage(b.text, blockMod()) }
         9 -> {
             val us = b.text.split("\n")
             val h = if (Img.isBadge(us[0])) badgeH() else 150.dp
@@ -157,10 +157,10 @@ fun MdView(b: MdB) {
 /** Kontrol segmen ala iOS. */
 @Composable
 fun Seg(items: List<String>, sel: Int, on: (Int) -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(P.fill).padding(3.dp)) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(rad(14))).background(P.fill).padding(3.dp)) {
         items.forEachIndexed { i, s ->
             Box(
-                Modifier.weight(1f).clip(RoundedCornerShape(11.dp))
+                Modifier.weight(1f).clip(RoundedCornerShape(rad(11)))
                     .background(if (i == sel) P.accent else Color.Transparent)
                     .pressable(scale = .97f) { on(i) }.padding(vertical = 9.dp),
                 contentAlignment = Alignment.Center

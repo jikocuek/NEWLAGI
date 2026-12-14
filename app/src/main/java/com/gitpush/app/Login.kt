@@ -85,7 +85,7 @@ fun Login(loading: Boolean, err: String, onLogin: (String) -> Unit) {
             Spacer(Modifier.height(22.dp))
 
             Column(
-                Modifier.reveal(4).fillMaxWidth().glass(RoundedCornerShape(28.dp)).padding(20.dp),
+                Modifier.reveal(4).fillMaxWidth().glass(RoundedCornerShape(rad(28))).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -93,7 +93,7 @@ fun Login(loading: Boolean, err: String, onLogin: (String) -> Unit) {
                     Spacer(Modifier.width(8.dp))
                     T("Token GitHub", 15, FontWeight.SemiBold)
                 }
-                val field = RoundedCornerShape(16.dp)
+                val field = RoundedCornerShape(rad(16))
                 Box(
                     Modifier.fillMaxWidth().clip(field).background(P.fill)
                         .border(1.5.dp, line, field).padding(horizontal = 16.dp, vertical = 16.dp)

@@ -216,7 +216,7 @@ private fun HeroTheme(ph: State<Float>, modifier: Modifier) {
                 }
         }
         Box(
-            Modifier.size(84.dp).clip(RoundedCornerShape(26.dp))
+            Modifier.size(84.dp).clip(RoundedCornerShape(rad(26)))
                 .background(Brush.linearGradient(listOf(P.accent, P.indigo))),
             contentAlignment = Alignment.Center
         ) { Glyph(G.Bolt, Color.White, 44.dp, filled = true) }

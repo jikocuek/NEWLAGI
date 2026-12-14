@@ -180,7 +180,7 @@ fun UpdateSheet(login: String, close: () -> Unit) {
     EDialog(close, sheet = true) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(52.dp).clip(RoundedCornerShape(16.dp))
+                Modifier.size(52.dp).clip(RoundedCornerShape(rad(16)))
                     .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(P.green, P.accent))),
                 contentAlignment = Alignment.Center
             ) { Glyph(G.Up, androidx.compose.ui.graphics.Color.White, 28.dp) }
@@ -209,7 +209,7 @@ fun UpdateSheet(login: String, close: () -> Unit) {
                     T("Build ${i.code}" + (if (i.size > 0) " · ${fmt(i.size)}" else ""), 13, color = P.mute)
                     if (i.notes.isNotBlank()) {
                         Column(
-                            Modifier.fillMaxWidth().heightIn(max = 120.dp).clip(RoundedCornerShape(14.dp))
+                            Modifier.fillMaxWidth().heightIn(max = 120.dp).clip(RoundedCornerShape(rad(14)))
                                 .background(P.fill).verticalScroll(rememberScrollState()).padding(12.dp)
                         ) { T(i.notes.trim(), 13, lh = 18f) }
                     }

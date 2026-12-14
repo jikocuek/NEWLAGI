@@ -76,6 +76,7 @@ val ThemeModes = listOf("Sistem", "Terang", "Gelap", "AMOLED")
 object Cfg {
     var mode by mutableIntStateOf(0)          // 0 sistem, 1 terang, 2 gelap, 3 AMOLED
     var accent by mutableIntStateOf(0)
+    var style by mutableIntStateOf(0)         // 0 iOS, 1 Editorial, 2 Neo Brutalism
     var haptic by mutableStateOf(true)
     var autoSync by mutableStateOf(true)
     var anim by mutableStateOf(true)
@@ -91,6 +92,7 @@ object Cfg {
         sp = p
         mode = p.getInt("mode", 0).coerceIn(0, 3)
         accent = p.getInt("acc", 0).coerceIn(0, Accents.lastIndex)
+        style = p.getInt("sty", 0).coerceIn(0, 2)
         haptic = p.getBoolean("hap", true)
         autoSync = p.getBoolean("sync", true)
         anim = p.getBoolean("anim", true)
@@ -101,20 +103,45 @@ object Cfg {
 
     fun save() {
         sp?.edit()
-            ?.putInt("mode", mode)?.putInt("acc", accent)
+            ?.putInt("mode", mode)?.putInt("acc", accent)?.putInt("sty", style)
             ?.putBoolean("hap", haptic)?.putBoolean("sync", autoSync)?.putBoolean("anim", anim)
             ?.putBoolean("aupd", autoUpdate)?.putString("urepo", updateRepo)?.putBoolean("nupd", notifyUpd)
             ?.apply()
     }
 
     fun reset() {
-        mode = 0; accent = 0; haptic = true; autoSync = true; anim = true; autoUpdate = true; updateRepo = ""; notifyUpd = true
+        mode = 0; accent = 0; style = 0; haptic = true; autoSync = true; anim = true; autoUpdate = true; updateRepo = ""; notifyUpd = true
         save()
     }
 }
 
-fun buildPal(dark: Boolean, amoled: Boolean, accentIdx: Int): Pal {
-    val b = if (dark) DarkPal else LightPal
+val StyleNames = listOf("iOS", "Editorial", "Neo Brutalism")
+
+// Editorial: kertas krem hangat, tinta hampir hitam, huruf serif, garis tipis.
+val EdLight = Pal(
+    bg = Color(0xFFF4EFE6), card = Color(0xFFFBF8F2), ink = Color(0xFF1B1814), mute = Color(0xFF6E665A), rule = Color(0x401B1814),
+    accent = Color(0xFFB3261E), danger = Color(0xFFB3261E), green = Color(0xFF2E6B3F), orange = Color(0xFFB86A12), indigo = Color(0xFF3B4A7A),
+    fill = Color(0x141B1814), bar = Color(0xF2F4EFE6), dark = false
+)
+val EdDark = Pal(
+    bg = Color(0xFF14110D), card = Color(0xFF1C1813), ink = Color(0xFFF1EADB), mute = Color(0xFF9C9382), rule = Color(0x40F1EADB),
+    accent = Color(0xFFE8736A), danger = Color(0xFFE8736A), green = Color(0xFF7DBF8A), orange = Color(0xFFE0A050), indigo = Color(0xFF8C9AD6),
+    fill = Color(0x1FF1EADB), bar = Color(0xF214110D), dark = true
+)
+// Neo Brutalism: warna jenuh, garis hitam tebal, bayangan keras.
+val BrLight = Pal(
+    bg = Color(0xFFFFF1C9), card = Color(0xFFFFFFFF), ink = Color(0xFF000000), mute = Color(0xFF4A4A4A), rule = Color(0xFF000000),
+    accent = Color(0xFF3558D4), danger = Color(0xFFFF3B30), green = Color(0xFF00A650), orange = Color(0xFFFF9100), indigo = Color(0xFF6C4DFF),
+    fill = Color(0x1A000000), bar = Color(0xFFFFF1C9), dark = false
+)
+val BrDark = Pal(
+    bg = Color(0xFF121212), card = Color(0xFF1F1F1F), ink = Color(0xFFFFFFFF), mute = Color(0xFFBDBDBD), rule = Color(0xFFFFFFFF),
+    accent = Color(0xFF6C8CFF), danger = Color(0xFFFF5A50), green = Color(0xFF2EE887), orange = Color(0xFFFFB347), indigo = Color(0xFF9C86FF),
+    fill = Color(0x26FFFFFF), bar = Color(0xFF121212), dark = true
+)
+
+fun buildPal(dark: Boolean, amoled: Boolean, accentIdx: Int, style: Int = 0): Pal {
+    val b = when (style) { 1 -> if (dark) EdDark else EdLight; 2 -> if (dark) BrDark else BrLight; else -> if (dark) DarkPal else LightPal }
     val a = Accents[accentIdx.coerceIn(0, Accents.lastIndex)]
     val black = dark && amoled
     return Pal(
@@ -125,7 +152,9 @@ fun buildPal(dark: Boolean, amoled: Boolean, accentIdx: Int): Pal {
         danger = b.danger, green = b.green, orange = b.orange, indigo = b.indigo,
         fill = b.fill,
         bar = if (black) Color(0xEB0F0F12) else b.bar,
-        dark = dark
+        dark = dark, style = style,
+        font = if (style == 1) FontFamily.Serif else Jk,
+        head = if (style == 1) FontFamily.Serif else Jk
     )
 }
 
@@ -137,7 +166,7 @@ fun buildPal(dark: Boolean, amoled: Boolean, accentIdx: Int): Pal {
 @Composable
 fun Segmented(options: List<String>, sel: Int, onSel: (Int) -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(P.fill).padding(3.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(rad(12))).background(P.fill).padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         options.forEachIndexed { i, o ->
@@ -147,7 +176,7 @@ fun Segmented(options: List<String>, sel: Int, onSel: (Int) -> Unit) {
                 tween(200), label = "sg"
             )
             Box(
-                Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(10.dp)).background(bg)
+                Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(rad(10))).background(bg)
                     .pressable(scale = .96f) { onSel(i) },
                 contentAlignment = Alignment.Center
             ) {
@@ -217,7 +246,21 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit) {
                 AccentPicker()
             }
 
-            Group(header = "Umum", modifier = Modifier.reveal(2)) {
+            Group(
+                header = "Gaya tampilan",
+                footer = when (Cfg.style) {
+                    1 -> "Editorial: kertas krem, huruf serif, garis tipis ala majalah."
+                    2 -> "Neo Brutalism: warna tegas, garis hitam tebal, bayangan keras."
+                    else -> "iOS: bersih dan lembut dengan sudut membulat."
+                },
+                modifier = Modifier.reveal(2)
+            ) {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                    Segmented(StyleNames, Cfg.style) { Cfg.style = it; Cfg.save() }
+                }
+            }
+
+            Group(header = "Umum", modifier = Modifier.reveal(3)) {
                 ToggleRow("Getaran haptik", "Getar halus saat menekan tombol", Cfg.haptic) { Cfg.haptic = it; Cfg.save() }
                 Sep()
                 ToggleRow("Animasi masuk", "Elemen muncul dengan efek bertahap", Cfg.anim) { Cfg.anim = it; Cfg.save() }
@@ -316,7 +359,7 @@ fun AboutScreen(close: () -> Unit) {
             T("DEVELOPER", 12, FontWeight.Bold, P.mute, ls = 2.4f, modifier = Modifier.padding(bottom = 10.dp))
 
             Row(
-                Modifier.reveal(3).fillMaxWidth().glass(RoundedCornerShape(26.dp)).padding(20.dp),
+                Modifier.reveal(3).fillMaxWidth().glass(RoundedCornerShape(rad(26))).padding(20.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(

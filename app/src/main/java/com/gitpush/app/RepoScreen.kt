@@ -163,11 +163,11 @@ fun RepoDetail(r0: JSONObject, back: String = "Kembali", close: () -> Unit) {
             item {
                 Column(Modifier.fillMaxWidth()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Avatar(owner?.s("avatar_url") ?: "", 0, ownerLogin.ifEmpty { "?" }, 46.dp, modifier = Modifier.pressable { if (ownerLogin.isNotEmpty()) Nav.user = ownerLogin })
+                        Avatar(owner?.s("avatar_url") ?: "", 0, ownerLogin.ifEmpty { "?" }, 46.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             T(r.s("name"), 26, FontWeight.Bold, ls = -0.3f, max = 2)
-                            T("@$ownerLogin", 14, color = P.accent, max = 1, modifier = Modifier.pressable { if (ownerLogin.isNotEmpty()) Nav.user = ownerLogin })
+                            T("@$ownerLogin", 14, color = P.accent, max = 1)
                         }
                     }
                     val d = r.s("description")
@@ -299,7 +299,7 @@ private fun ReleaseCard(rel: JSONObject, full: String, latest: Boolean) {
     val root = "https://raw.githubusercontent.com/$full/HEAD"
     val blocks = remember(id, body) { if (body.isBlank()) emptyList() else parseMd(body.take(60_000), "$root/", root) }
     val assets = rel.optJSONArray("assets")
-    Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(22.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(rad(22))).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             T(name, 18, FontWeight.Bold, max = 2, modifier = Modifier.weight(1f, fill = false))
             if (latest) Chip("Terbaru", P.green)
@@ -314,7 +314,7 @@ private fun ReleaseCard(rel: JSONObject, full: String, latest: Boolean) {
             if (blocks.size > 10) ELink(if (open) "Ringkas" else "Baca selengkapnya", size = 14) { open = !open }
         }
         if (assets != null && assets.length() > 0) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(P.fill)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(rad(14))).background(P.fill)) {
                 for (i in 0 until assets.length()) {
                     val a = assets.getJSONObject(i)
                     Row(

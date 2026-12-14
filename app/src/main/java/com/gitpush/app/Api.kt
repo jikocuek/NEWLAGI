@@ -179,22 +179,6 @@ object Api {
     var myLogin = ""
     private fun uq(x: String) = URLEncoder.encode(x, "UTF-8").replace("+", "%20")
 
-    /** Profil publik pengguna mana pun. */
-    fun user(login: String) = JSONObject(call("GET", "$B/users/${uq(login)}"))
-
-    /** Repo milik pengguna. Untuk akun sendiri ikut repo privat. */
-    fun userRepos(login: String): List<JSONObject> {
-        if (login.equals(myLogin, true))
-            return repos().filter { it.optJSONObject("owner")?.s("login").equals(login, true) }
-        val all = mutableListOf<JSONObject>()
-        for (page in 1..5) {
-            val a = JSONArray(call("GET", "$B/users/${uq(login)}/repos?per_page=100&sort=updated&page=$page"))
-            all += (0 until a.length()).map { a.getJSONObject(it) }
-            if (a.length() < 100) break
-        }
-        return all
-    }
-
     /** Info repo terbaru (bintang, fork, izin push, dst). */
     fun repoInfo(full: String) = JSONObject(call("GET", "$B/repos/$full"))
 
@@ -202,10 +186,6 @@ object Api {
         val a = JSONArray(call("GET", "$B/repos/$full/releases?per_page=30"))
         return (0 until a.length()).map { a.getJSONObject(it) }
     }
-
-    /** README branch bawaan (tanpa menyebut branch). Kosong bila tidak ada. */
-    fun readmeAuto(full: String): String =
-        try { call("GET", "$B/repos/$full/readme", accept = RAW) } catch (e: ApiErr) { if (e.code == 404) "" else throw e }
 
     /** Simpan satu file ke branch. sha = versi file yang dibuka (null untuk file baru). Mengembalikan SHA baru. */
     fun putSha(full: String, path: String, bytes: ByteArray, msg: String, branch: String, sha: String?): String {

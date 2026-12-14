@@ -1,12 +1,15 @@
 # GitPush v6.3
 
-## Dihapus di v6.3: pencarian GitHub
+## Baru di v6.3: gaya tampilan (Pengaturan > Gaya tampilan)
+- **iOS** (bawaan, seperti sebelumnya), **Editorial** (kertas krem, huruf serif, garis tipis, judul berkepala garis ganda ala koran), dan **Neo Brutalism** (warna tegas, garis hitam tebal, bayangan keras, judul kapital tebal).
+- Bisa dikombinasikan dengan mode Terang/Gelap/AMOLED dan warna aksen; pilihan tersimpan.
+
+## Dihapus di v6.3: pencarian GitHub dan lihat profil
+- Fitur "Lihat profil & project saya" dan layar profil pengguna dihapus.
 - Tab Jelajah (cari repository dan pengguna di seluruh GitHub) dihapus total. Tab bar kini: Repositori, Push, Profil. Catatan v6.1 tentang Jelajah di bawah sudah tidak berlaku.
 
-## Baru di v6.3: profil pengguna, README bergambar, release, dan edit file
-- **Profil pengguna mana pun**: foto, nama, bio, perusahaan/lokasi/situs, pengikut, mengikuti, gist, tanggal bergabung. Buka lewat Profil > "Lihat profil & project saya" atau ketuk foto/nama pemilik di halaman project.
-- **README profil** (repo bernama sama dengan username) tampil lengkap di profil, **semua project** pengguna tampil di tab Project (bisa dicari), ketuk untuk membukanya.
-- **Halaman project** (juga untuk repo milik sendiri di tab Repositori) punya 3 tab: README, Berkas, Release.
+## Baru di v6.3: README bergambar, release, dan edit file
+- **Halaman project** (dibuka dari tab Repositori) punya 3 tab: README, Berkas, Release.
 - **README bergambar**: gambar Markdown dan tag <img>, gambar relatif, badge (SVG), GIF dan WebP animasi ikut tampil. Repo privat juga bisa karena memakai tokenmu.
 - **Release**: nama, tag, tanggal, penulis, catatan rilis (Markdown + gambar), daftar aset dengan ukuran dan jumlah unduhan; ketuk aset untuk mengunduh.
 - **Real-time**: profil, daftar project, README, berkas, dan release menyegarkan diri tiap 20 detik tanpa berkedip; indikator "Live" menunjukkan waktu sinkron terakhir.
