@@ -24,6 +24,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
@@ -296,7 +297,13 @@ val Jk = FontFamily(
 val Mono = FontFamily.Monospace
 
 const val MAX_FILE = 40L * 1024 * 1024
+
+// Animasi soft & buttery: damping tinggi = tidak goyang, stiffness sedang = tidak kaku
 private val Ease = FastOutSlowInEasing
+private val SoftEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)          // ease-out yang sangat halus
+private val SoftSpring = spring<Float>(dampingRatio = 0.86f, stiffness = 280f)
+private val PressSpring = spring<Float>(dampingRatio = 0.78f, stiffness = 480f)
+private val SwitchSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 380f)
 
 val Palette = listOf(
     Color(0xFF007AFF), Color(0xFF34C759), Color(0xFFFF9500), Color(0xFFAF52DE),
@@ -324,30 +331,35 @@ fun T(
     textAlign = align, maxLines = max, overflow = TextOverflow.Ellipsis
 )
 
-/** Staggered fade + gentle rise on first composition. */
+/** Staggered fade + gentle rise — soft, no bounce, no lag. */
 @Composable
 fun Modifier.reveal(i: Int = 0): Modifier {
     if (!Cfg.anim) return this
     var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { if (i < 8) delay(i * 60L); shown = true }
-    val a = animateFloatAsState(if (shown) 1f else 0f, spring(dampingRatio = .72f, stiffness = 220f), label = "reveal")
+    LaunchedEffect(Unit) {
+        if (i < 8) delay(i * 42L)   // stagger lebih rapat → terasa satu aliran
+        shown = true
+    }
+    val a = animateFloatAsState(if (shown) 1f else 0f, SoftSpring, label = "reveal")
     return this.graphicsLayer {
         val v = a.value
-        alpha = v.coerceIn(0f, 1f); translationY = (1f - v) * 36.dp.toPx()
-        scaleX = .93f + .07f * v; scaleY = .93f + .07f * v
+        alpha = v.coerceIn(0f, 1f)
+        translationY = (1f - v) * 18.dp.toPx()   // naik lebih pendek → tidak berat
+        scaleX = .97f + .03f * v
+        scaleY = .97f + .03f * v
     }
 }
 
-/** Tap target: springy scale (buttons) or iOS gray highlight (list rows, hl = true). Semua state dibaca di fase draw/layer. */
+/** Tap target: soft spring scale (buttons) atau highlight abu-abu (list rows). */
 @Composable
 fun Modifier.pressable(enabled: Boolean = true, scale: Float = .97f, hl: Boolean = false, onClick: () -> Unit): Modifier {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val s = animateFloatAsState(if (pressed && !hl) scale else 1f, spring(dampingRatio = .72f, stiffness = 700f), label = "press")
+    val s = animateFloatAsState(if (pressed && !hl) scale else 1f, PressSpring, label = "press")
     val ink = P.ink
-    val hc = animateFloatAsState(if (pressed && hl) 1f else 0f, tween(140), label = "hl")
+    val hc = animateFloatAsState(if (pressed && hl) 1f else 0f, tween(120, easing = SoftEase), label = "hl")
     return this.graphicsLayer { scaleX = s.value; scaleY = s.value }
-        .drawBehind { if (hc.value > 0f) drawRect(ink.copy(.08f * hc.value)) }
+        .drawBehind { if (hc.value > 0f) drawRect(ink.copy(.07f * hc.value)) }
         .clickable(interactionSource = src, indication = null, enabled = enabled, onClick = onClick)
 }
 
@@ -604,8 +616,8 @@ fun FieldRow(label: String, v: String, on: (String) -> Unit, hint: String = "", 
 @Composable
 fun ESwitch(on: Boolean, onChange: (Boolean) -> Unit) {
     val haptic = LocalHapticFeedback.current
-    val x by animateDpAsState(if (on) 20.dp else 0.dp, spring(dampingRatio = .7f, stiffness = 500f), label = "sw")
-    val track by animateColorAsState(if (on) P.green else P.mute.copy(.3f), tween(220), label = "st")
+    val x by animateDpAsState(if (on) 20.dp else 0.dp, spring(dampingRatio = .82f, stiffness = 380f), label = "sw")
+    val track by animateColorAsState(if (on) P.green else P.mute.copy(.3f), tween(200, easing = SoftEase), label = "st")
     Box(
         Modifier.width(51.dp).height(31.dp).clip(CircleShape).background(track)
             .pressable(scale = 1f) { if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onChange(!on) }
@@ -742,8 +754,10 @@ fun EDialog(onDismiss: () -> Unit, sheet: Boolean = false, content: @Composable 
         ) {
             AnimatedVisibility(
                 vis,
-                enter = if (sheet) slideInVertically(spring(dampingRatio = .8f, stiffness = 340f)) { it } + fadeIn(tween(200))
-                else fadeIn(tween(200)) + scaleIn(spring(dampingRatio = .75f, stiffness = 500f), initialScale = .88f)
+                enter = if (sheet)
+                    slideInVertically(spring(dampingRatio = .88f, stiffness = 300f)) { it / 3 } + fadeIn(tween(200, easing = SoftEase))
+                else
+                    fadeIn(tween(200, easing = SoftEase)) + scaleIn(spring(dampingRatio = .86f, stiffness = 340f), initialScale = .94f)
             ) {
                 if (sheet) Column(
                     Modifier.fillMaxWidth().clickable(interactionSource = inner, indication = null) {}
@@ -935,8 +949,8 @@ fun Root() {
     AnimatedContent(
         stage, Modifier.fillMaxSize(),
         transitionSpec = {
-            (fadeIn(tween(480, easing = Ease)) + scaleIn(tween(480, easing = Ease), initialScale = .95f)) togetherWith
-                (fadeOut(tween(260)) + scaleOut(tween(320, easing = Ease), targetScale = 1.04f))
+            (fadeIn(tween(420, easing = SoftEase)) + scaleIn(tween(420, easing = SoftEase), initialScale = .97f)) togetherWith
+                (fadeOut(tween(220)) + scaleOut(tween(280, easing = SoftEase), targetScale = 1.02f))
         },
         label = "stage"
     ) { st ->
@@ -1049,12 +1063,13 @@ fun Main(u: JSONObject, logout: () -> Unit) {
     AnimatedContent(
         browse,
         transitionSpec = {
+            // Navigasi detail: slide pendek + fade, SoftEase biar tidak kaku
             if (targetState != null)
-                (slideInHorizontally(tween(380, easing = Ease)) { it } + fadeIn(tween(200))) togetherWith
-                    (slideOutHorizontally(tween(380, easing = Ease)) { -it / 4 } + fadeOut(tween(170)))
+                (slideInHorizontally(tween(320, easing = SoftEase)) { it / 5 } + fadeIn(tween(220, easing = SoftEase))) togetherWith
+                    (slideOutHorizontally(tween(260, easing = SoftEase)) { -it / 8 } + fadeOut(tween(160)))
             else
-                (slideInHorizontally(tween(380, easing = Ease)) { -it / 4 } + fadeIn(tween(260))) togetherWith
-                    (slideOutHorizontally(tween(380, easing = Ease)) { it } + fadeOut(tween(200)))
+                (slideInHorizontally(tween(300, easing = SoftEase)) { -it / 8 } + fadeIn(tween(240, easing = SoftEase))) togetherWith
+                    (slideOutHorizontally(tween(280, easing = SoftEase)) { it / 5 } + fadeOut(tween(160)))
         },
         label = "browse"
     ) { b ->
@@ -1063,9 +1078,14 @@ fun Main(u: JSONObject, logout: () -> Unit) {
             AnimatedContent(
                 tab, Modifier.fillMaxSize(),
                 transitionSpec = {
+                    // Tab switch: crossfade + scale sangat subtle, tanpa slide jauh
                     val dir = if (targetState > initialState) 1 else -1
-                    (slideInHorizontally(spring(dampingRatio = .82f, stiffness = 320f)) { dir * it / 4 } + fadeIn(tween(240)) + scaleIn(tween(300, easing = Ease), initialScale = .96f)) togetherWith
-                        (slideOutHorizontally(tween(260, easing = Ease)) { -dir * it / 5 } + fadeOut(tween(140)) + scaleOut(tween(260), targetScale = .96f))
+                    (fadeIn(tween(220, easing = SoftEase)) +
+                        scaleIn(tween(260, easing = SoftEase), initialScale = .985f) +
+                        slideInHorizontally(tween(260, easing = SoftEase)) { dir * it / 18 }) togetherWith
+                        (fadeOut(tween(140)) +
+                            scaleOut(tween(200, easing = SoftEase), targetScale = .985f) +
+                            slideOutHorizontally(tween(200, easing = SoftEase)) { -dir * it / 22 })
                 },
                 label = "tab"
             ) { t ->
@@ -1084,12 +1104,13 @@ fun Main(u: JSONObject, logout: () -> Unit) {
     AnimatedContent(
         screen, Modifier.fillMaxSize(),
         transitionSpec = {
+            // Overlay (Settings / About / Update): soft slide + fade
             if (targetState != 0)
-                (slideInHorizontally(tween(380, easing = Ease)) { it } + fadeIn(tween(200))) togetherWith
-                    (slideOutHorizontally(tween(380, easing = Ease)) { -it / 4 } + fadeOut(tween(170)))
+                (slideInHorizontally(tween(340, easing = SoftEase)) { it / 4 } + fadeIn(tween(220, easing = SoftEase))) togetherWith
+                    (slideOutHorizontally(tween(260, easing = SoftEase)) { -it / 10 } + fadeOut(tween(150)))
             else
-                (slideInHorizontally(tween(380, easing = Ease)) { -it / 4 } + fadeIn(tween(260))) togetherWith
-                    (slideOutHorizontally(tween(380, easing = Ease)) { it } + fadeOut(tween(200)))
+                (slideInHorizontally(tween(300, easing = SoftEase)) { -it / 10 } + fadeIn(tween(240, easing = SoftEase))) togetherWith
+                    (slideOutHorizontally(tween(300, easing = SoftEase)) { it / 4 } + fadeOut(tween(160)))
         },
         label = "overlay"
     ) { sc ->

@@ -9,6 +9,7 @@ import android.content.SharedPreferences
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -173,7 +174,7 @@ fun Segmented(options: List<String>, sel: Int, onSel: (Int) -> Unit) {
             val on = i == sel
             val bg by animateColorAsState(
                 if (on) (if (P.dark) Color(0xFF3A3F4B) else Color.White) else Color.Transparent,
-                tween(200), label = "sg"
+                tween(180, easing = FastOutSlowInEasing), label = "sg"
             )
             Box(
                 Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(rad(10))).background(bg)
@@ -194,7 +195,7 @@ fun AccentPicker() {
     ) {
         Accents.forEachIndexed { i, a ->
             val on = Cfg.accent == i
-            val sc by animateFloatAsState(if (on) 1f else .84f, spring(dampingRatio = .6f, stiffness = 500f), label = "ac")
+            val sc by animateFloatAsState(if (on) 1f else .86f, spring(dampingRatio = .82f, stiffness = 360f), label = "ac")
             Box(
                 Modifier.size(34.dp).graphicsLayer { scaleX = sc; scaleY = sc }
                     .clip(CircleShape).background(if (P.dark) a.dark else a.light)
