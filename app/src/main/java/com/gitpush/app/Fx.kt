@@ -1,5 +1,6 @@
 package com.gitpush.app
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -19,6 +20,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.foundation.border
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -132,34 +136,112 @@ fun Skeleton(modifier: Modifier = Modifier) {
     }
 }
 
-/** Intro: ikon muncul, panah tergambar, lalu nama naik. */
+private fun fl(a: Float, b: Float, t: Float) = a + (b - a) * t
+
+/**
+ * Ikon yang "terbentuk": lingkaran kecil membesar jadi ubin membulat (sudut berubah dari bulat ke squircle),
+ * logo tergambar goresan demi goresan, lalu kilau menyapu sekali. Semua state dibaca di fase draw.
+ */
 @Composable
-fun Splash(onDone: () -> Unit) {
-    val sc = remember { Animatable(.7f) }
-    val draw = remember { Animatable(0f) }
-    val tx = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        launch { sc.animateTo(1f, spring(dampingRatio = .6f, stiffness = 200f)) }
-        launch { delay(120); draw.animateTo(1f, tween(850, easing = FastOutSlowInEasing)) }
-        delay(600); tx.animateTo(1f, tween(500, easing = FastOutSlowInEasing))
-        delay(450); onDone()
-    }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Aurora(Modifier.fillMaxSize())
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            AppIcon(112.dp, Modifier.graphicsLayerFx { scaleX = sc.value; scaleY = sc.value }) { draw.value }
-            Spacer(Modifier.height(24.dp))
-            Column(Modifier.graphicsLayerFx { alpha = tx.value; translationY = (1f - tx.value) * 20.dp.toPx() }, horizontalAlignment = Alignment.CenterHorizontally) {
-                T("GitPush", 36, FontWeight.ExtraBold, ls = -0.8f)
-                T("Push ke GitHub, mulus.", 16, color = P.mute)
-                Spacer(Modifier.height(20.dp))
-                Loader(Modifier.width(96.dp))
+fun FormingIcon(sz: Dp, modifier: Modifier = Modifier, form: () -> Float, draw: () -> Float, shine: () -> Float = { 0f }) {
+    Canvas(modifier.size(sz)) {
+        val f = form()
+        val s = size.width * fl(.38f, 1f, f.coerceIn(0f, 1.2f))
+        val off = (size.width - s) / 2f
+        val cr = s * fl(.5f, .28f, f.coerceIn(0f, 1f))
+        val clip = Path().apply { addRoundRect(RoundRect(off, off, off + s, off + s, CornerRadius(cr))) }
+        clipPath(clip) {
+            drawRect(Brush.linearGradient(MarkBg, Offset(off, off), Offset(off + s, off + s)))
+            drawCircle(Brush.radialGradient(listOf(Color.White.copy(.28f), Color.Transparent), Offset(off + s * .25f, off), s), s, Offset(off + s * .25f, off))
+            val k = s / 72f
+            drawMark(k, off - 18f * k, off - 18f * k, draw())
+            val sh = shine()
+            if (sh > 0f && sh < 1f) {
+                val x = fl(-.5f, 1.5f, sh) * s + off
+                drawRect(Brush.linearGradient(
+                    listOf(Color.Transparent, Color.White.copy(.38f), Color.Transparent),
+                    Offset(x - s * .25f, off), Offset(x + s * .25f, off + s * .5f)
+                ))
             }
         }
     }
 }
 
-/** Navbar bawah: pil aktif meluncur dan melar mengikuti arah. */
+/** Pemuat berupa logo: goresan tergambar, tertahan sebentar, lalu memudar. Tanpa bar atau persen. */
+@Composable
+fun LogoLoader(sz: Dp = 44.dp, modifier: Modifier = Modifier) {
+    val v = rememberInfiniteTransition(label = "ll").animateFloat(0f, 1f, infiniteRepeatable(tween(2000, easing = LinearEasing)), label = "llv")
+    Box(modifier.size(sz).graphicsLayer {
+        val x = v.value
+        alpha = if (x > .85f) ((1f - x) / .15f).coerceIn(0f, 1f) else 1f
+    }) {
+        FormingIcon(sz, form = { 1f }, draw = { FastOutSlowInEasing.transform((v.value / .6f).coerceIn(0f, 1f)) })
+    }
+}
+
+/** Intro: ubin terbentuk, logo tergambar, kilau, lalu nama muncul huruf demi huruf. Tanpa progress bar. */
+@Composable
+fun Splash(onDone: () -> Unit) {
+    val form = remember { Animatable(0f) }
+    val ring = remember { Animatable(0f) }
+    val draw = remember { Animatable(0f) }
+    val shine = remember { Animatable(0f) }
+    val halo = remember { Animatable(0f) }
+    val tx = remember { Animatable(0f) }
+    val a = P.accent; val amber = Amber
+    LaunchedEffect(Unit) {
+        launch { halo.animateTo(1f, tween(1600, easing = FastOutSlowInEasing)) }
+        launch { ring.animateTo(1f, tween(950, easing = FastOutSlowInEasing)) }
+        launch { delay(200); form.animateTo(1f, spring(dampingRatio = .7f, stiffness = 150f)) }
+        launch { delay(560); draw.animateTo(1f, tween(1050, easing = CubicBezierEasing(.4f, 0f, .2f, 1f))) }
+        launch { delay(1450); shine.animateTo(1f, tween(800, easing = FastOutSlowInEasing)) }
+        launch { delay(1400); tx.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
+        delay(2650); onDone()
+    }
+    val name = "GitPush"
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Aurora(Modifier.fillMaxSize())
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(200.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.fillMaxSize()) {
+                    val s = size.minDimension
+                    val h = halo.value
+                    drawCircle(Brush.radialGradient(listOf(a.copy(.34f * h), Color.Transparent), center, s * .5f), s * .5f, center)
+                    val f = form.value.coerceIn(0f, 1f)
+                    val al = (1f - ((f - .25f) / .75f).coerceIn(0f, 1f)) * .95f
+                    if (al > 0f) {
+                        val r = s * fl(.46f, .30f, f)
+                        val sweep = 360f * ring.value
+                        drawArc(
+                            Brush.linearGradient(listOf(a.copy(al), amber.copy(al)), Offset(center.x - r, center.y - r), Offset(center.x + r, center.y + r)),
+                            -90f, sweep, false, Offset(center.x - r, center.y - r), Size(r * 2, r * 2),
+                            style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                    }
+                }
+                FormingIcon(112.dp, Modifier.graphicsLayer { alpha = (form.value * 3f).coerceIn(0f, 1f) },
+                    form = { form.value }, draw = { draw.value }, shine = { shine.value })
+            }
+            Spacer(Modifier.height(22.dp))
+            Row {
+                name.forEachIndexed { i, c ->
+                    Box(Modifier.graphicsLayer {
+                        val p = ((tx.value * (name.length + 4) - i) / 4f).coerceIn(0f, 1f)
+                        alpha = p; translationY = (1f - p) * 18.dp.toPx()
+                    }) { T(c.toString(), 38, FontWeight.ExtraBold, ls = -0.8f) }
+                }
+            }
+            Box(Modifier.graphicsLayer { alpha = ((tx.value - .55f) / .45f).coerceIn(0f, 1f) }) {
+                T("Push ke GitHub, mulus.", 16, color = P.mute)
+            }
+        }
+    }
+}
+
+/**
+ * Navbar bawah gaya iOS terbaru: kapsul kaca melayang, lensa aktif meluncur & melar,
+ * dan bisa digeser dengan jari untuk berpindah tab (ikon + label ikut membesar).
+ */
 @Composable
 fun TabBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
     val labels = listOf("Repositori", "Push", "Profil")
@@ -168,27 +250,46 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
     var prev by remember { mutableIntStateOf(tab) }
     val right = tab >= prev
     SideEffect { prev = tab }
+    var drag by remember { mutableStateOf(false) }
     val tr = updateTransition(tab, label = "nav")
-    val l by tr.animateFloat({ spring(dampingRatio = .8f, stiffness = if (right) 260f else 600f) }, label = "l") { it.toFloat() }
-    val r by tr.animateFloat({ spring(dampingRatio = .8f, stiffness = if (right) 600f else 260f) }, label = "r") { it + 1f }
-    val a = P.accent; val b = P.indigo
-    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 10.dp)) {
-        BoxWithConstraints(Modifier.fillMaxWidth().glass(RoundedCornerShape(rad(30)), strong = true).padding(7.dp)) {
+    val l by tr.animateFloat({ spring(dampingRatio = .72f, stiffness = if (right) 230f else 520f) }, label = "l") { it.toFloat() }
+    val r by tr.animateFloat({ spring(dampingRatio = .72f, stiffness = if (right) 520f else 230f) }, label = "r") { it + 1f }
+    val lens by animateFloatAsState(if (drag) 1f else 0f, spring(dampingRatio = .6f, stiffness = 380f), label = "lens")
+    val a = P.accent; val dark = P.dark
+    val cur by rememberUpdatedState(tab)
+    val pick: (Float, Int) -> Unit = { x, w ->
+        val t = (x / w * 3f).toInt().coerceIn(0, 2)
+        if (t != cur) { if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onTab(t) }
+    }
+    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 26.dp, vertical = 10.dp)) {
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().glass(RoundedCornerShape(rad(34)), strong = true).padding(6.dp)
+                .pointerInput(Unit) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { drag = true; pick(it.x, size.width) },
+                        onDragEnd = { drag = false }, onDragCancel = { drag = false }
+                    ) { c, _ -> c.consume(); pick(c.position.x, size.width) }
+                }
+        ) {
             val cell = maxWidth / 3
-            Box(Modifier.offset(x = cell * l).width(cell * (r - l).coerceAtLeast(.6f)).height(56.dp)
-                .clip(RoundedCornerShape(rad(24))).background(Brush.linearGradient(listOf(a, b))))
+            Box(Modifier.offset(x = cell * l).width(cell * (r - l).coerceAtLeast(.7f)).height(54.dp)
+                .graphicsLayer { scaleX = 1f + .07f * lens; scaleY = 1f + .12f * lens }
+                .clip(RoundedCornerShape(rad(28)))
+                .background(Brush.verticalGradient(listOf(a.copy(if (dark) .34f else .22f), a.copy(if (dark) .20f else .12f))))
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(if (dark) .28f else .75f), a.copy(.25f))), RoundedCornerShape(rad(28))))
             Row(Modifier.fillMaxWidth()) {
                 labels.forEachIndexed { i, label ->
                     val on = tab == i
-                    val fg = if (on) Color.White else P.mute
-                    val pop by animateFloatAsState(if (on) 1.12f else 1f, spring(dampingRatio = .45f, stiffness = 400f), label = "pop")
-                    Column(Modifier.weight(1f).height(56.dp).pressable(scale = .9f) {
+                    val fg by animateColorAsState(if (on) a else P.mute, tween(220), label = "fg")
+                    val pop by animateFloatAsState(if (on) 1.1f else 1f, spring(dampingRatio = .5f, stiffness = 380f), label = "pop")
+                    val rise by animateFloatAsState(if (on) -1f else 0f, spring(dampingRatio = .6f, stiffness = 380f), label = "rise")
+                    Column(Modifier.weight(1f).height(54.dp).pressable(scale = .92f) {
                         if (!on && Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onTab(i)
                     }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Glyph(glyphs[i], fg, 22.dp, filled = on, modifier = Modifier.graphicsLayerFx { scaleX = pop; scaleY = pop })
-                        Spacer(Modifier.height(3.dp))
-                        T(label, 11, FontWeight.Bold, fg, max = 1)
+                        Glyph(glyphs[i], fg, 23.dp, filled = on, modifier = Modifier.graphicsLayerFx { scaleX = pop; scaleY = pop; translationY = rise * 1.5.dp.toPx() })
+                        Spacer(Modifier.height(2.dp))
+                        T(label, 10, FontWeight.Bold, fg, max = 1)
                     }
                 }
             }
