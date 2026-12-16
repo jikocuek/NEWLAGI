@@ -192,7 +192,7 @@ fun UpdateSheet(login: String, close: () -> Unit) {
         }
         when (st) {
             0 -> {
-                LinearProgressIndicator(color = P.accent, trackColor = P.fill, modifier = Modifier.fillMaxWidth().clip(CircleShape))
+                Loader(modifier = Modifier.fillMaxWidth().clip(CircleShape))
                 T("Memeriksa rilis terbaru di $repo", 14, color = P.mute)
             }
             1 -> {

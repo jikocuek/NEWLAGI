@@ -173,7 +173,7 @@ fun UserScreen(login: String, close: () -> Unit) {
                 item { ELink("Buka di GitHub ↗") { openUrl(ctx, u?.s("html_url")?.ifEmpty { null } ?: "https://github.com/$login") } }
                 item { Seg(listOf("README profil", "Project" + (repos?.size?.let { " $it" } ?: "")), sec) { sec = it } }
                 if (sec == 0) {
-                    if (rdRaw == null) item { LinearProgressIndicator(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape), color = P.accent, trackColor = P.fill) }
+                    if (rdRaw == null) item { Loader(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape)) }
                     else if (rd.isEmpty()) item {
                         T("$login belum punya README profil (repo bernama $login).", 14, color = P.mute, modifier = Modifier.padding(start = 6.dp))
                     }
@@ -181,7 +181,7 @@ fun UserScreen(login: String, close: () -> Unit) {
                     if (!rdAll && rd.size > 80) item { EButton("Tampilkan README lengkap", kind = BK.Tinted) { rdAll = true } }
                 } else {
                     item { SearchBar(q, { q = it }, hint = "Cari project") }
-                    if (repos == null) item { LinearProgressIndicator(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape), color = P.accent, trackColor = P.fill) }
+                    if (repos == null) item { Loader(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape)) }
                     else if (list.isEmpty()) item { T("Tidak ada project.", 14, color = P.mute, modifier = Modifier.padding(start = 6.dp)) }
                     items(list, key = { it.s("full_name") }) { r -> ProjectCard(r) { sel = r } }
                 }

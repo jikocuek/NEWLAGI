@@ -113,14 +113,7 @@ fun Welcome(onDone: () -> Unit) {
                     T(WDescs[i], 16, color = P.mute, lh = 23f, align = TextAlign.Center, modifier = Modifier.padding(horizontal = 10.dp))
                 }
             }
-            Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), horizontalArrangement = Arrangement.Center) {
-                WTitles.indices.forEach { i ->
-                    val on = st.currentPage == i
-                    val w by animateDpAsState(if (on) 26.dp else 8.dp, spring(dampingRatio = .7f, stiffness = 420f), label = "dw")
-                    val c by animateColorAsState(if (on) P.accent else P.mute.copy(.35f), tween(220), label = "dc")
-                    Box(Modifier.padding(horizontal = 4.dp).width(w).height(8.dp).clip(CircleShape).background(c))
-                }
-            }
+            PagerDots(st)
             GradientButton(if (last) "Mulai" else "Lanjut", glyph = if (last) G.Check else G.Next) {
                 if (last) onDone()
                 else scope.launch { st.animateScrollToPage(st.currentPage + 1, animationSpec = spring(dampingRatio = .85f, stiffness = 300f)) }

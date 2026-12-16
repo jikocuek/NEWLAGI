@@ -209,7 +209,7 @@ fun RepoDetail(r0: JSONObject, back: String = "Kembali", close: () -> Unit) {
 
             when (sec) {
                 0 -> {
-                    if (mdState == 0) item { LinearProgressIndicator(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape), color = P.accent, trackColor = P.fill) }
+                    if (mdState == 0) item { Loader(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape)) }
                     if (mdState == 2) item { T("Repository ini tidak punya README.", 14, color = P.mute, modifier = Modifier.padding(start = 6.dp)) }
                     items(if (mdAll) md else md.take(80)) { b -> Box(Modifier.padding(horizontal = 6.dp)) { MdView(b) } }
                     if (!mdAll && md.size > 80) item { EButton("Tampilkan README lengkap", kind = BK.Tinted) { mdAll = true } }
@@ -227,7 +227,7 @@ fun RepoDetail(r0: JSONObject, back: String = "Kembali", close: () -> Unit) {
                                 ) { Dl.start(ctx, full, branch) }
                                 if (Dl.busy && dlHere) {
                                     if (Dl.prog >= 0f) LinearProgressIndicator(progress = { Dl.prog }, color = P.accent, trackColor = P.fill, modifier = Modifier.fillMaxWidth().clip(CircleShape))
-                                    else LinearProgressIndicator(color = P.accent, trackColor = P.fill, modifier = Modifier.fillMaxWidth().clip(CircleShape))
+                                    else Loader(modifier = Modifier.fillMaxWidth().clip(CircleShape))
                                 }
                                 if (dlHere && Dl.summary.isNotEmpty() && !Dl.busy) T(Dl.summary, 13, color = if (Dl.ok) P.green else P.danger, lh = 18f)
                                 Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -249,7 +249,7 @@ fun RepoDetail(r0: JSONObject, back: String = "Kembali", close: () -> Unit) {
                                 }
                                 Sep()
                             }
-                            if (fLoading) LinearProgressIndicator(Modifier.fillMaxWidth().padding(16.dp).height(3.dp).clip(CircleShape), color = P.accent, trackColor = P.fill)
+                            if (fLoading) Loader(Modifier.fillMaxWidth().padding(16.dp).height(3.dp).clip(CircleShape))
                             if (fErr.isNotEmpty()) T(fErr, 13, color = P.danger, modifier = Modifier.padding(16.dp))
                             files.forEachIndexed { i, f ->
                                 val dir = f.s("type") == "dir"
@@ -274,7 +274,7 @@ fun RepoDetail(r0: JSONObject, back: String = "Kembali", close: () -> Unit) {
                 }
                 else -> {
                     val list = rels
-                    if (list == null) item { LinearProgressIndicator(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape), color = P.accent, trackColor = P.fill) }
+                    if (list == null) item { Loader(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape)) }
                     else if (list.isEmpty()) item { T("Belum ada release di repository ini.", 14, color = P.mute, modifier = Modifier.padding(start = 6.dp)) }
                     else {
                         val latest = list.firstOrNull { !it.optBoolean("draft") && !it.optBoolean("prerelease") }?.s("id")

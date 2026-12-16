@@ -259,7 +259,9 @@ fun Modifier.glass(shape: Shape, elevation: Dp = 0.dp, strong: Boolean = false):
         2 -> { val sh = RoundedCornerShape(rad(6)); this.hardShadow(6.dp, P.ink, 4.dp).clip(sh).background(if (strong) P.card else fill).border(2.5.dp, P.ink, sh) }
         // Editorial: kertas datar, sudut nyaris tajam, garis tipis
         1 -> { val sh = RoundedCornerShape(rad(2)); this.clip(sh).background(fill).border(1.dp, P.rule, sh) }
-        else -> this.clip(shape).background(fill).border(1.dp, P.rule, shape)
+        else -> this.clip(shape).background(fill)
+            .background(Brush.verticalGradient(listOf(Color.White.copy(if (P.dark) .045f else .35f), Color.Transparent)))
+            .border(1.dp, Brush.linearGradient(listOf(P.accent.copy(.38f), P.rule, P.rule)), shape)
     }
 }
 
@@ -278,7 +280,12 @@ fun ruleW(): Dp = if (Cfg.style == 2) 2.dp else 0.5.dp
 /** Latar polos: konten yang jadi pusat perhatian. */
 @Composable
 fun Backdrop(modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxSize().background(P.bg))
+    val a = P.accent; val b = P.indigo; val bg = P.bg; val glow = if (Cfg.style == 0) .16f else 0f
+    Box(modifier.fillMaxSize().drawBehind {
+        drawRect(bg)
+        fun g(c: Color, o: Offset, r: Float) = drawCircle(Brush.radialGradient(listOf(c.copy(glow), Color.Transparent), o, r), r, o)
+        g(a, Offset(size.width, 0f), size.width); g(b, Offset(0f, size.height * .65f), size.width * .9f)
+    })
 }
 
 val Jk = FontFamily(
@@ -323,11 +330,11 @@ fun Modifier.reveal(i: Int = 0): Modifier {
     if (!Cfg.anim) return this
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { if (i < 8) delay(i * 60L); shown = true }
-    val a by animateFloatAsState(if (shown) 1f else 0f, tween(450, easing = Ease), label = "reveal")
+    val a = animateFloatAsState(if (shown) 1f else 0f, spring(dampingRatio = .72f, stiffness = 220f), label = "reveal")
     return this.graphicsLayer {
-        alpha = a; translationY = (1f - a) * 28.dp.toPx()
-        rotationX = (1f - a) * -22f; cameraDistance = 14f * density
-        scaleX = .94f + .06f * a; scaleY = .94f + .06f * a
+        val v = a.value
+        alpha = v.coerceIn(0f, 1f); translationY = (1f - v) * 36.dp.toPx()
+        scaleX = .93f + .07f * v; scaleY = .93f + .07f * v
     }
 }
 
@@ -434,49 +441,12 @@ fun IconTile(g: G, bg: Color, sz: Dp = 30.dp, filled: Boolean = true) {
     }
 }
 
-@Composable
-fun AppIcon(sz: Dp, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(sz).clip(RoundedCornerShape(sz * .26f))) {
-        drawRect(Brush.linearGradient(listOf(Color(0xFF263057), Color(0xFF0A0E1C)), Offset.Zero, Offset(size.width, size.height)))
-        drawCircle(
-            Brush.radialGradient(listOf(Color(0x666C8CFF), Color.Transparent), center, size.width * .58f),
-            size.width * .58f, center
-        )
-        // Koordinat sama dengan ic_fg.xml; yang tampil bagian tengah 72 dari 108
-        val k = size.width / 72f
-        drawIsoStack(k, -18f * k, -18f * k)
-    }
-}
 
 // ---------- Navigation chrome ----------
 
 @Composable
 fun statusTop(): Dp = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 44.dp
 
-/** Translucent iOS nav bar. The small title fades in once the large title has scrolled away. */
-@Composable
-fun TopBar(
-    title: String, collapsed: Boolean, modifier: Modifier = Modifier,
-    leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null
-) {
-    val a by animateFloatAsState(if (collapsed) 1f else 0f, tween(180), label = "tb")
-    Column(modifier.fillMaxWidth().background(P.bar.copy(alpha = P.bar.alpha * a)).statusBarsPadding()) {
-        Box(Modifier.fillMaxWidth().height(44.dp)) {
-            T(title, 17, FontWeight.SemiBold, max = 1, align = TextAlign.Center,
-                modifier = Modifier.align(Alignment.Center).padding(horizontal = 96.dp).graphicsLayer { alpha = a })
-            Box(Modifier.align(Alignment.CenterStart).padding(start = 8.dp)) { leading?.invoke() }
-            Box(Modifier.align(Alignment.CenterEnd).padding(end = 20.dp)) { trailing?.invoke() }
-        }
-        Box(Modifier.fillMaxWidth().height(ruleW()).graphicsLayer { alpha = a }.background(P.rule))
-    }
-}
-
-@Composable
-fun BackButton(label: String, onClick: () -> Unit) =
-    Row(Modifier.pressable(scale = .95f, onClick = onClick).padding(horizontal = 8.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Glyph(G.Next, P.accent, 20.dp, modifier = Modifier.graphicsLayer { rotationZ = 180f })
-        T(label, 17, color = P.accent, max = 1, modifier = Modifier.widthIn(max = 160.dp))
-    }
 
 @Composable
 fun PlusButton(onClick: () -> Unit) =
@@ -490,7 +460,10 @@ fun LargeTitle(title: String, sub: String? = null, modifier: Modifier = Modifier
         when (Cfg.style) {
             1 -> T(title, 38, FontWeight.Bold, ls = -0.6f, max = 1, family = P.head)
             2 -> T(title.uppercase(), 32, FontWeight.ExtraBold, ls = -0.2f, max = 1, family = P.head)
-            else -> T(title, 34, FontWeight.Bold, ls = -0.4f, max = 1)
+            else -> {
+                T(title, 36, FontWeight.ExtraBold, ls = -0.9f, max = 1)
+                Box(Modifier.padding(top = 4.dp, bottom = 2.dp).width(36.dp).height(5.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(P.accent, P.indigo))))
+            }
         }
         if (sub != null) T(sub, 15, color = P.mute, modifier = Modifier.padding(top = 2.dp))
         if (Cfg.style == 1) {   // garis ganda ala kepala koran
@@ -500,42 +473,6 @@ fun LargeTitle(title: String, sub: String? = null, modifier: Modifier = Modifier
         if (Cfg.style == 2) { Spacer(Modifier.height(8.dp)); Box(Modifier.fillMaxWidth().height(5.dp).background(P.ink)) }
     }
 
-@Composable
-fun TabBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val labels = listOf("Repositori", "Push", "Profil")
-    val glyphs = listOf(G.Folder, G.Up, G.Person)
-    val haptic = LocalHapticFeedback.current
-    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)) {
-        Row(
-            Modifier.fillMaxWidth().glass(RoundedCornerShape(rad(24)), strong = true).padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            labels.forEachIndexed { i, l ->
-                val on = tab == i
-                val w by animateFloatAsState(if (on) 2.1f else 1f, spring(dampingRatio = .72f, stiffness = 380f), label = "tw")
-                val bg by animateColorAsState(if (on) P.accent else Color.Transparent, tween(240), label = "tbg")
-                val fg by animateColorAsState(if (on) Color.White else P.mute, tween(240), label = "tfg")
-                val flip by animateFloatAsState(if (on) 360f else 0f, tween(600, easing = Ease), label = "flip")
-                Row(
-                    Modifier.weight(w).height(52.dp).clip(RoundedCornerShape(rad(17))).background(bg)
-                        .pressable(scale = .92f) {
-                            if (!on) if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onTab(i)
-                        },
-                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Glyph(glyphs[i], fg, 23.dp, filled = on, modifier = Modifier.graphicsLayer {
-                        rotationY = flip; cameraDistance = 12f * density
-                    })
-                    if (on) {
-                        Spacer(Modifier.width(8.dp))
-                        T(l, 14, FontWeight.Bold, fg, max = 1)
-                    }
-                }
-            }
-        }
-    }
-}
 
 // ---------- Grouped lists & forms ----------
 
@@ -549,7 +486,7 @@ fun Group(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(modifier.fillMaxWidth()) {
-        if (header != null) T(header.uppercase(), 13, color = P.mute, ls = 0.1f, max = 1,
+        if (header != null) T(header, 14, FontWeight.Bold, P.accent, max = 1,
             modifier = Modifier.padding(start = 16.dp, bottom = 7.dp))
         Column(
             Modifier.fillMaxWidth().animateContentSize(spring(dampingRatio = .9f, stiffness = 500f))
@@ -597,6 +534,7 @@ fun EButton(text: String, modifier: Modifier = Modifier.fillMaxWidth(), kind: BK
         modifier.graphicsLayer { alpha = a }.pressable(enabled, onClick = onClick)
             .then(if (st == 2) Modifier.hardShadow(6.dp, P.ink, 4.dp) else Modifier)
             .clip(sh).background(bg)
+            .then(if (st == 0 && kind == BK.Primary) Modifier.background(Brush.horizontalGradient(listOf(P.accent, P.indigo))) else Modifier)
             .then(if (bw > 0.dp) Modifier.border(bw, P.ink, sh) else Modifier)
             .padding(vertical = 15.dp, horizontal = 20.dp),
         contentAlignment = Alignment.Center
@@ -673,7 +611,9 @@ fun ESwitch(on: Boolean, onChange: (Boolean) -> Unit) {
             .pressable(scale = 1f) { if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onChange(!on) }
             .padding(2.dp)
     ) {
-        Box(Modifier.offset(x = x).size(27.dp).shadow(3.dp, CircleShape).background(Color.White, CircleShape))
+        Box(Modifier.offset(x = x).size(27.dp).shadow(3.dp, CircleShape).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+            AnimatedVisibility(on, enter = scaleIn(spring(dampingRatio = .5f)) + fadeIn(), exit = scaleOut() + fadeOut()) { Glyph(G.Check, P.green, 14.dp) }
+        }
     }
 }
 
@@ -802,7 +742,7 @@ fun EDialog(onDismiss: () -> Unit, sheet: Boolean = false, content: @Composable 
         ) {
             AnimatedVisibility(
                 vis,
-                enter = if (sheet) slideInVertically(tween(380, easing = Ease)) { it } + fadeIn(tween(200))
+                enter = if (sheet) slideInVertically(spring(dampingRatio = .8f, stiffness = 340f)) { it } + fadeIn(tween(200))
                 else fadeIn(tween(200)) + scaleIn(spring(dampingRatio = .75f, stiffness = 500f), initialScale = .88f)
             ) {
                 if (sheet) Column(
@@ -966,58 +906,7 @@ fun App() {
     }
 }
 
-/** Kerangka pemuat dengan kilau yang bergerak (shimmer) — digambar di fase draw saja. */
-@Composable
-fun Skeleton(modifier: Modifier = Modifier) {
-    val t = rememberInfiniteTransition(label = "sk")
-    val x = t.animateFloat(-.5f, 1.5f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "skx")
-    Box(modifier.glass(RoundedCornerShape(rad(24))).drawWithCache {
-        val w = size.width
-        onDrawWithContent {
-            drawContent()
-            val cx = x.value * w
-            drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(.30f), Color.Transparent), cx - w * .35f, cx + w * .35f))
-        }
-    })
-}
 
-/** Intro singkat: ikon membal masuk, cincin berdenyut, teks naik halus. */
-@Composable
-fun Splash(onDone: () -> Unit) {
-    val sc = remember { Animatable(.55f) }
-    val al = remember { Animatable(0f) }
-    val tx = remember { Animatable(0f) }
-    val pulse = rememberInfiniteTransition(label = "sp")
-    val ring = pulse.animateFloat(0f, 1f, infiniteRepeatable(tween(1500, easing = Ease)), label = "ring")
-    LaunchedEffect(Unit) {
-        launch { al.animateTo(1f, tween(450)) }
-        launch { sc.animateTo(1f, spring(dampingRatio = .5f, stiffness = 170f)) }
-        delay(320); tx.animateTo(1f, tween(520, easing = Ease))
-        delay(650); onDone()
-    }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Aurora(Modifier.fillMaxSize())
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(contentAlignment = Alignment.Center) {
-                Box(
-                    Modifier.size(150.dp)
-                        .graphicsLayer { val r = ring.value; scaleX = .72f + .6f * r; scaleY = .72f + .6f * r; alpha = (1f - r) * .55f * al.value }
-                        .border(2.dp, P.accent, CircleShape)
-                )
-                AppIcon(104.dp, Modifier.graphicsLayer { scaleX = sc.value; scaleY = sc.value; alpha = al.value })
-            }
-            Spacer(Modifier.height(26.dp))
-            Column(
-                Modifier.graphicsLayer { alpha = tx.value; translationY = (1f - tx.value) * 18.dp.toPx() },
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                T("GitPush", 36, FontWeight.Bold, ls = -0.5f)
-                Spacer(Modifier.height(4.dp))
-                T("Push ke GitHub, mulus.", 16, color = P.mute)
-            }
-        }
-    }
-}
 
 @Composable
 fun Root() {
@@ -1177,8 +1066,8 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                 tab, Modifier.fillMaxSize(),
                 transitionSpec = {
                     val dir = if (targetState > initialState) 1 else -1
-                    (slideInHorizontally(tween(360, easing = Ease)) { dir * it / 3 } + fadeIn(tween(260))) togetherWith
-                        (slideOutHorizontally(tween(360, easing = Ease)) { -dir * it / 3 } + fadeOut(tween(160)))
+                    (slideInHorizontally(spring(dampingRatio = .82f, stiffness = 320f)) { dir * it / 4 } + fadeIn(tween(240)) + scaleIn(tween(300, easing = Ease), initialScale = .96f)) togetherWith
+                        (slideOutHorizontally(tween(260, easing = Ease)) { -dir * it / 5 } + fadeOut(tween(140)) + scaleOut(tween(260), targetScale = .96f))
                 },
                 label = "tab"
             ) { t ->
@@ -1226,7 +1115,11 @@ fun HeroCard(u: JSONObject, rev: Int, total: Int, pub: Int, priv: Int, synced: S
     val shown = u.s("name").ifEmpty { u.s("login") }
     Column(
         modifier.fillMaxWidth().clip(shape)
-            .background(a)
+            .background(Brush.linearGradient(listOf(a, b)))
+            .drawBehind {
+                val o = Offset(size.width, 0f)
+                listOf(.28f, .46f, .64f).forEach { drawCircle(Color.White.copy(.13f), size.width * it, o, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())) }
+            }
             .padding(20.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1324,13 +1217,14 @@ fun RepoCard(r: JSONObject, onBrowse: () -> Unit, onPush: () -> Unit, onDelete: 
             Spacer(Modifier.width(8.dp))
             Glyph(G.Next, P.mute.copy(.6f), 14.dp)
         }
-        Sep(0.dp)
-        Row(Modifier.fillMaxWidth()) {
-            CardAction("Buka", P.accent, Modifier.weight(1f), onBrowse)
-            Box(Modifier.width(ruleW()).height(46.dp).background(P.rule))
-            CardAction("Push", P.accent, Modifier.weight(1f), onPush)
-            Box(Modifier.width(ruleW()).height(46.dp).background(P.rule))
-            CardAction("Hapus", P.danger, Modifier.weight(1f), onDelete)
+        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(Triple("Buka", P.accent, onBrowse), Triple("Push", P.accent, onPush), Triple("Hapus", P.danger, onDelete)).forEach { (label, c, act) ->
+                val main = label == "Push"
+                Box(Modifier.weight(1f).pressable(scale = .92f, onClick = act).clip(CircleShape)
+                    .background(if (main) c else c.copy(.13f)).padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                    T(label, 14, FontWeight.Bold, if (main) Color.White else c, max = 1)
+                }
+            }
         }
     }
 }
@@ -1381,7 +1275,7 @@ fun ReposTab(
                     SearchBar(q, { q = it })
                     Spacer(Modifier.height(6.dp))
                     AnimatedVisibility(loading, enter = fadeIn(), exit = fadeOut()) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(3.dp).clip(CircleShape), color = P.accent, trackColor = P.fill)
+                        Loader(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(3.dp).clip(CircleShape))
                     }
                     AnimatedVisibility(err.isNotEmpty()) { T(err, 13, color = P.danger, modifier = Modifier.padding(vertical = 8.dp)) }
                     Spacer(Modifier.height(8.dp))
@@ -1663,7 +1557,7 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
                 }
                 AnimatedVisibility(vm.picking) {
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape), color = P.accent, trackColor = P.fill)
+                        Loader(Modifier.fillMaxWidth().height(3.dp).clip(CircleShape))
                         T("Membaca & mengekstrak…", 13, color = P.mute)
                     }
                 }
@@ -1780,7 +1674,7 @@ fun Browse(repo: JSONObject, close: () -> Unit) {
                 Column(Modifier.fillMaxWidth()) {
                     LargeTitle(repo.s("name"), (if (path.isEmpty()) "/" else "/$path") + " · " + br)
                     AnimatedVisibility(fetching) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(3.dp).clip(CircleShape), color = P.accent, trackColor = P.fill)
+                        Loader(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(3.dp).clip(CircleShape))
                     }
                     AnimatedVisibility(err.isNotEmpty()) { T(err, 13, color = P.danger, modifier = Modifier.padding(vertical = 8.dp)) }
                     Spacer(Modifier.height(10.dp))

@@ -291,7 +291,7 @@ fun FileViewer(full: String, branch: String, file: JSONObject, canEdit: Boolean 
             }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (state) {
-                    0 -> LinearProgressIndicator(Modifier.fillMaxWidth().padding(20.dp).height(3.dp).clip(CircleShape), color = P.accent, trackColor = P.fill)
+                    0 -> Loader(Modifier.fillMaxWidth().padding(20.dp).height(3.dp).clip(CircleShape))
                     3 -> Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         T(err, 15, color = P.danger, lh = 21f)
                         ELink("Buka di GitHub ↗") { openUrl(ctx, file.s("html_url")) }

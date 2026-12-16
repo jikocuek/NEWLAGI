@@ -93,32 +93,6 @@ fun DrawScope.drawIsoStack(
     }
 }
 
-/** Ikon 3D yang melayang & bisa digeser ke samping (parallax antar lapisan). */
-@Composable
-fun IsoStack(modifier: Modifier = Modifier, interactive: Boolean = true) {
-    val ph by rememberInfiniteTransition(label = "iso").animateFloat(
-        0f, (2 * PI).toFloat(), infiniteRepeatable(tween(4200, easing = LinearEasing)), label = "ph"
-    )
-    var target by remember { mutableFloatStateOf(0f) }
-    val drag by animateFloatAsState(target, spring(dampingRatio = .55f, stiffness = 180f), label = "drag")
-    val accent = P.accent
-    Canvas(
-        modifier.then(if (!interactive) Modifier else Modifier.pointerInput(Unit) {
-            detectHorizontalDragGestures(onDragEnd = { target = 0f }, onDragCancel = { target = 0f }) { change, amount ->
-                change.consume(); target = (target + amount / 160f).coerceIn(-1f, 1f)
-            }
-        })
-    ) {
-        val k = size.width / 72f
-        drawCircle(
-            Brush.radialGradient(listOf(accent.copy(.38f), Color.Transparent), center, size.width * .52f),
-            size.width * .52f, center
-        )
-        val lift = floatArrayOf(0f, 2.5f + 1.4f * sin(ph + 1f), 5f + 2f * sin(ph))
-        val dx = floatArrayOf(0f, drag * 3f, drag * 6.5f)
-        drawIsoStack(k, -18f * k, -18f * k, lift, dx)
-    }
-}
 
 /** Latar aurora bergerak pelan, digambar di fase draw saja. */
 @Composable

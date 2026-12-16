@@ -115,6 +115,7 @@ fun Login(loading: Boolean, err: String, onLogin: (String) -> Unit) {
                 AnimatedVisibility(err.isNotEmpty(), enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                     T(err, 13, color = P.danger)
                 }
+                if (loading) Loader()
                 GradientButton(if (loading) "Memeriksa…" else "Masuk", enabled = !loading && t.isNotBlank(), glyph = G.Next) { onLogin(t) }
             }
 
