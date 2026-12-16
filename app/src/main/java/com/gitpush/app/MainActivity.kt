@@ -983,9 +983,9 @@ fun Main(u: JSONObject, logout: () -> Unit) {
     var delRepo by remember { mutableStateOf<JSONObject?>(null) }
     var loading by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf("") }
-    var screen by remember { mutableIntStateOf(0) }      // 0 tidak ada, 1 pengaturan, 2 info developer
+    var screen by remember { mutableIntStateOf(0) }      // 0 tidak ada, 1 pengaturan, 2 tentang, 3 pembaruan
     var aboutBack by remember { mutableIntStateOf(0) }
-    var showUpd by remember { mutableStateOf(false) }
+    var updateBack by remember { mutableIntStateOf(0) }
     var newVer by remember { mutableStateOf<UpdateInfo?>(null) }
     val ctx = LocalContext.current
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
@@ -1000,12 +1000,12 @@ fun Main(u: JSONObject, logout: () -> Unit) {
         }
     }
     LaunchedEffect(Unit) { reload() }
-    // Cek pembaruan diam-diam; bila ada rilis baru, tampilkan lembar pembaruan
+    // Cek pembaruan diam-diam; bila ada rilis baru, buka layar pembaruan
     LaunchedEffect(Unit) {
         if (Cfg.autoUpdate) {
             delay(2500)
             runCatching { withContext(Dispatchers.IO) { Updater.check(ctx, Cfg.updateRepo.ifBlank { "${u.s("login")}/NEWLAGI" }) } }
-                .onSuccess { newVer = it; if (it != null) showUpd = true }
+                .onSuccess { newVer = it; if (it != null) { updateBack = 0; screen = 3 } }
         }
     }
     // Sinkron live: profil (termasuk foto) tiap 20 dtk, daftar repo tiap 40 dtk
@@ -1031,10 +1031,10 @@ fun Main(u: JSONObject, logout: () -> Unit) {
             notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
-    // Notifikasi diketuk -> langsung buka lembar pembaruan
+    // Notifikasi diketuk -> langsung buka layar pembaruan
     // File dari menu Bagikan -> buka tab Push
     LaunchedEffect(Incoming.uris) { if (Incoming.uris.isNotEmpty()) { tab = 1; screen = 0; browse = null } }
-    LaunchedEffect(Cfg.openUpdate) { if (Cfg.openUpdate) { showUpd = true; Cfg.openUpdate = false } }
+    LaunchedEffect(Cfg.openUpdate) { if (Cfg.openUpdate) { updateBack = 0; screen = 3; Cfg.openUpdate = false } }
 
     delRepo?.let { r ->
         DeleteRepoDialog(r, onDismiss = { delRepo = null }) {
@@ -1044,8 +1044,6 @@ fun Main(u: JSONObject, logout: () -> Unit) {
             delRepo = null
         }
     }
-
-    if (showUpd) UpdateSheet(me.s("login")) { showUpd = false }
 
     Box(Modifier.fillMaxSize()) {
     AnimatedContent(
@@ -1077,7 +1075,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                     1 -> PushTab(repos, sel, { sel = it }, vm, scope)
                     else -> ProfileTab(me, rev, repos.size, synced, logout,
                         onSettings = { screen = 1 }, onAbout = { aboutBack = 0; screen = 2 },
-                        upd = newVer, onUpdate = { showUpd = true })
+                        upd = newVer, onUpdate = { updateBack = 0; screen = 3 })
                 }
             }
             TabBar(tab, { tab = it }, Modifier.align(Alignment.BottomCenter))
@@ -1096,8 +1094,14 @@ fun Main(u: JSONObject, logout: () -> Unit) {
         label = "overlay"
     ) { sc ->
         when (sc) {
-            1 -> SettingsScreen(login = me.s("login"), close = { screen = 0 }, onAbout = { aboutBack = 1; screen = 2 })
+            1 -> SettingsScreen(
+                login = me.s("login"),
+                close = { screen = 0 },
+                onAbout = { aboutBack = 1; screen = 2 },
+                onUpdate = { updateBack = 1; screen = 3 }
+            )
             2 -> AboutScreen(close = { screen = aboutBack })
+            3 -> UpdateScreen(login = me.s("login"), close = { screen = updateBack })
             else -> Box(Modifier.size(0.dp))
         }
     }
@@ -1799,7 +1803,7 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
                 )
                 Sep(58.dp)
                 ListRow(
-                    "Info Developer", leading = { IconTile(G.Info, P.orange) },
+                    "Tentang Aplikasi", leading = { IconTile(G.Info, P.orange) },
                     trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) }, onClick = onAbout
                 )
             }

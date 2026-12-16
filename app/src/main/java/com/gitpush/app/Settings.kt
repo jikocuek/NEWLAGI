@@ -212,11 +212,10 @@ fun AccentPicker() {
 // =====================================================================
 
 @Composable
-fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit) {
+fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit, onUpdate: () -> Unit) {
     BackHandler { close() }
     val ctx = LocalContext.current
     val code = remember { runCatching { Updater.currentCode(ctx) }.getOrDefault(0L) }
-    var showUpd by remember { mutableStateOf(false) }
     val notifPerm = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
     val scroll = rememberScrollState()
     val thr = with(LocalDensity.current) { 36.dp.toPx() }
@@ -225,27 +224,32 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit) {
     Box(Modifier.fillMaxSize().background(P.bg)) {
         Column(
             Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Spacer(Modifier.height(top - 20.dp))
-            LargeTitle("Pengaturan", "Atur tampilan dan perilaku aplikasi")
+            LargeTitle("Pengaturan", "Tampilan, perilaku, dan pembaruan")
 
+            // —— Tema & Aksen ——
             Group(
                 header = "Tema",
                 footer = "AMOLED memakai hitam pekat, hemat baterai di layar OLED.",
                 modifier = Modifier.reveal(1)
             ) {
-                Box(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Segmented(ThemeModes, Cfg.mode) { Cfg.mode = it; Cfg.save() }
                 }
                 Sep()
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    T("Warna aksen", 17, modifier = Modifier.weight(1f))
-                    T(Accents[Cfg.accent].name, 15, color = P.mute, modifier = Modifier.padding(end = 16.dp))
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 16.dp, top = 10.dp, end = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    T("Warna aksen", 16, FontWeight.Medium, modifier = Modifier.weight(1f))
+                    T(Accents[Cfg.accent].name, 14, color = P.mute)
                 }
                 AccentPicker()
             }
 
+            // —— Gaya tampilan ——
             Group(
                 header = "Gaya tampilan",
                 footer = when (Cfg.style) {
@@ -255,11 +259,12 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit) {
                 },
                 modifier = Modifier.reveal(2)
             ) {
-                Box(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Segmented(StyleNames, Cfg.style) { Cfg.style = it; Cfg.save() }
                 }
             }
 
+            // —— Umum ——
             Group(header = "Umum", modifier = Modifier.reveal(3)) {
                 ToggleRow("Getaran haptik", "Getar halus saat menekan tombol", Cfg.haptic) { Cfg.haptic = it; Cfg.save() }
                 Sep()
@@ -268,20 +273,25 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit) {
                 ToggleRow("Sinkron otomatis", "Perbarui profil dan repo di latar belakang", Cfg.autoSync) { Cfg.autoSync = it; Cfg.save() }
             }
 
+            // —— Pembaruan ——
             Group(
                 header = "Pembaruan",
-                footer = "Mengambil rilis terbaru dari GitHub. APK baru menimpa yang lama di tempat (paket dan tanda tangan sama), jadi data dan login tidak hilang.",
-                modifier = Modifier.reveal(3)
+                footer = "APK baru menimpa yang lama di tempat (paket & tanda tangan sama). Data dan login tetap aman.",
+                modifier = Modifier.reveal(4)
             ) {
                 ListRow(
-                    "Periksa pembaruan", sub = "Versi $APP_VER · build $code",
+                    "Periksa pembaruan",
+                    sub = "Versi $APP_VER · build $code",
                     leading = { IconTile(G.Up, P.green) },
-                    trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) }, onClick = { showUpd = true }
+                    trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) },
+                    onClick = onUpdate
                 )
                 Sep(58.dp)
                 FieldRow("Sumber", Cfg.updateRepo, { Cfg.updateRepo = it.trim(); Cfg.save() }, "$login/NEWLAGI", mono = true)
                 Sep()
-                ToggleRow("Cek otomatis", "Periksa rilis baru saat aplikasi dibuka", Cfg.autoUpdate) { Cfg.autoUpdate = it; Cfg.save() }
+                ToggleRow("Cek otomatis", "Periksa rilis baru saat aplikasi dibuka", Cfg.autoUpdate) {
+                    Cfg.autoUpdate = it; Cfg.save()
+                }
                 Sep()
                 ToggleRow("Notifikasi pembaruan", "Beri tahu saat ada versi baru, juga saat aplikasi tertutup", Cfg.notifyUpd) {
                     Cfg.notifyUpd = it; Cfg.save()
@@ -289,28 +299,33 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit) {
                 }
                 Sep(58.dp)
                 ListRow(
-                    "Kirim notifikasi uji", leading = { IconTile(G.Bolt, P.orange) },
+                    "Kirim notifikasi uji",
+                    leading = { IconTile(G.Bolt, P.orange) },
                     onClick = { UpdateNotifier.notify(ctx, UpdateInfo(0L, "Contoh pembaruan", "Ini notifikasi uji.", "", 0L)) }
                 )
             }
 
-            Group(header = "Tentang", modifier = Modifier.reveal(4)) {
+            // —— Tentang (Developer + APK digabung) ——
+            Group(
+                header = "Tentang",
+                footer = "Info developer, versi, dan detail aplikasi digabung di satu layar.",
+                modifier = Modifier.reveal(5)
+            ) {
                 ListRow(
-                    "Info Developer", sub = "$DEV_NAME · TikTok @$DEV_TIKTOK",
+                    "Tentang Aplikasi",
+                    sub = "$DEV_NAME · v$APP_VER · build $code",
                     leading = { IconTile(G.Info, P.orange) },
-                    trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) }, onClick = onAbout
+                    trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) },
+                    onClick = onAbout
                 )
-                Sep(58.dp)
-                ListRow("Versi", leading = { IconTile(G.Bolt, P.indigo) }, trailing = { T(APP_VER, 17, color = P.mute) })
             }
 
-            Box(Modifier.reveal(5)) {
+            Box(Modifier.reveal(6).padding(top = 4.dp)) {
                 EButton("Setel ulang pengaturan", kind = BK.Tinted) { Cfg.reset() }
             }
             Spacer(Modifier.navigationBarsPadding().height(28.dp))
         }
         TopBar("Pengaturan", collapsed, Modifier.align(Alignment.TopCenter), leading = { BackButton("Profil", close) })
-        if (showUpd) UpdateSheet(login) { showUpd = false }
     }
 }
 
@@ -322,7 +337,7 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit) {
 fun AboutScreen(close: () -> Unit) {
     BackHandler { close() }
     val ctx = LocalContext.current
-    val clip = LocalClipboardManager.current
+    val code = remember { runCatching { Updater.currentCode(ctx) }.getOrDefault(0L) }
     val scroll = rememberScrollState()
     val thr = with(LocalDensity.current) { 80.dp.toPx() }
     val collapsed by remember { derivedStateOf { scroll.value > thr } }
@@ -340,12 +355,13 @@ fun AboutScreen(close: () -> Unit) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(P.ink.copy(.85f)))
             Spacer(Modifier.height(18.dp))
 
+            // App + version (APK info)
             Row(Modifier.reveal(1).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 AppIcon(56.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     T("GitPush", 22, FontWeight.Bold, family = FontFamily.Serif)
-                    T("Versi $APP_VER", 14, color = P.mute)
+                    T("Versi $APP_VER · build $code", 14, color = P.mute)
                 }
             }
             Spacer(Modifier.height(14.dp))
@@ -355,7 +371,34 @@ fun AboutScreen(close: () -> Unit) {
                 modifier = Modifier.reveal(2)
             )
 
-            Spacer(Modifier.height(30.dp))
+            // Detail APK dalam satu kartu
+            Spacer(Modifier.height(22.dp))
+            Column(
+                Modifier
+                    .reveal(2)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(rad(20)))
+                    .background(P.fill)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    T("Versi", 14, color = P.mute)
+                    T(APP_VER, 14, FontWeight.SemiBold)
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(P.rule))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    T("Build", 14, color = P.mute)
+                    T("$code", 14, FontWeight.SemiBold)
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(P.rule))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    T("Paket", 14, color = P.mute)
+                    T(ctx.packageName, 13, FontWeight.Medium, family = FontFamily.Monospace, max = 1)
+                }
+            }
+
+            Spacer(Modifier.height(28.dp))
             T("DEVELOPER", 12, FontWeight.Bold, P.mute, ls = 2.4f, modifier = Modifier.padding(bottom = 10.dp))
 
             Row(
@@ -388,6 +431,6 @@ fun AboutScreen(close: () -> Unit) {
             )
             Spacer(Modifier.navigationBarsPadding().height(32.dp))
         }
-        TopBar("Info Developer", collapsed, Modifier.align(Alignment.TopCenter), leading = { BackButton("Kembali", close) })
+        TopBar("Tentang Aplikasi", collapsed, Modifier.align(Alignment.TopCenter), leading = { BackButton("Kembali", close) })
     }
 }
