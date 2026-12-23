@@ -161,7 +161,7 @@ fun RepoDetail(r0: JSONObject, back: String = "Kembali", close: () -> Unit) {
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            Modifier.fillMaxSize().rubberBand(), state = st,
+            Modifier.fillMaxSize(), state = st,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = top, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {

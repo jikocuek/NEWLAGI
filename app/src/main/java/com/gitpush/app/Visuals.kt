@@ -50,68 +50,6 @@ import kotlin.math.sin
 //  Ikon 3D isometrik: tiga lapisan melayang (dipakai ikon aplikasi, splash, login)
 // =====================================================================
 
-private class SlabSpec(val cy: Float, val t1: Color, val t2: Color, val left: Color, val right: Color)
-
-// urutan: bawah -> atas (sama dengan ic_fg.xml)
-private val Slabs = listOf(
-    SlabSpec(67f, Color(0xFF5873F0), Color(0xFF3556D6), Color(0xFF2B44AA), Color(0xFF1E3182)),
-    SlabSpec(55f, Color(0xFFA9BCFF), Color(0xFF6D8BFF), Color(0xFF4D69E0), Color(0xFF3752C0)),
-    SlabSpec(43f, Color(0xFFFFEBA8), Color(0xFFFFB52E), Color(0xFFE59A14), Color(0xFFC47A05))
-)
-
-private fun quad(a: Offset, b: Offset, c: Offset, d: Offset) = Path().apply {
-    moveTo(a.x, a.y); lineTo(b.x, b.y); lineTo(c.x, c.y); lineTo(d.x, d.y); close()
-}
-
-/** Koordinat desain 108x108 (jendela terlihat 18..90). k = skala, (ox, oy) = titik asal. */
-fun DrawScope.drawIsoStack(
-    k: Float, ox: Float, oy: Float,
-    lift: FloatArray = FloatArray(3), dx: FloatArray = FloatArray(3)
-) {
-    val th = 6f
-    drawOval(Color.Black.copy(.28f), Offset(ox + 24f * k, oy + 76f * k), Size(60f * k, 13f * k))
-    val join = Stroke(1.6f * k, join = StrokeJoin.Round)
-    Slabs.forEachIndexed { i, s ->
-        val y = s.cy - lift[i]
-        val x0 = dx[i]
-        fun q(x: Float, yy: Float) = Offset(ox + (x + x0) * k, oy + yy * k)
-        val left = quad(q(30f, y), q(54f, y + 12f), q(54f, y + 12f + th), q(30f, y + th))
-        val right = quad(q(54f, y + 12f), q(78f, y), q(78f, y + th), q(54f, y + 12f + th))
-        val top = quad(q(54f, y - 12f), q(78f, y), q(54f, y + 12f), q(30f, y))
-        drawPath(left, s.left); drawPath(left, s.left, style = join)
-        drawPath(right, s.right); drawPath(right, s.right, style = join)
-        drawPath(top, Brush.linearGradient(listOf(s.t1, s.t2), q(30f, y - 12f), q(78f, y + 12f)))
-        drawPath(top, s.t2, style = join)
-        val hl = Path().apply {
-            moveTo(q(30f, y).x, q(30f, y).y); lineTo(q(54f, y - 12f).x, q(54f, y - 12f).y); lineTo(q(78f, y).x, q(78f, y).y)
-        }
-        drawPath(hl, Color.White.copy(.6f), style = Stroke(1f * k, cap = StrokeCap.Round, join = StrokeJoin.Round))
-        if (i == Slabs.lastIndex) {
-            drawCircle(Color(0xFFB8741A).copy(.5f), 4.2f * k, q(54f, y), style = Stroke(.9f * k))
-            drawCircle(Color.White.copy(.95f), 2.6f * k, q(54f, y))
-        }
-    }
-}
-
-
-/** Latar aurora bergerak pelan, digambar di fase draw saja. */
-@Composable
-fun Aurora(modifier: Modifier = Modifier) {
-    val t by rememberInfiniteTransition(label = "au").animateFloat(
-        0f, (2 * PI).toFloat(), infiniteRepeatable(tween(16000, easing = LinearEasing)), label = "aut"
-    )
-    val a = P.accent; val b = P.indigo; val c = P.orange; val dark = P.dark; val bg = P.bg
-    Canvas(modifier) {
-        drawRect(bg)
-        fun blob(col: Color, cx: Float, cy: Float, r: Float) =
-            drawCircle(Brush.radialGradient(listOf(col, Color.Transparent), Offset(cx, cy), r), r, Offset(cx, cy))
-        val w = size.width; val h = size.height
-        blob(a.copy(if (dark) .40f else .30f), w * (.18f + .12f * cos(t)), h * (.12f + .05f * sin(t)), w * .85f)
-        blob(b.copy(if (dark) .34f else .22f), w * (.92f + .08f * sin(t * 1.3f)), h * (.40f + .06f * cos(t)), w * .75f)
-        blob(c.copy(if (dark) .20f else .16f), w * (.30f + .10f * sin(t)), h * .92f, w * .75f)
-    }
-}
-
 // =====================================================================
 //  Tombol & logo
 // =====================================================================
@@ -121,18 +59,13 @@ fun GradientButton(
     text: String, modifier: Modifier = Modifier.fillMaxWidth(), enabled: Boolean = true,
     glyph: G? = null, onClick: () -> Unit
 ) {
-    val a by animateFloatAsState(if (enabled) 1f else .45f, tween(200), label = "gb")
-    val c1 = P.accent; val c2 = P.indigo
     Row(
-        modifier.graphicsLayer { alpha = a }.pressable(enabled, onClick = onClick)
-            .clip(RoundedCornerShape(rad(18)))
-            .background(Brush.horizontalGradient(listOf(c1, c2)))
-            .background(Brush.verticalGradient(listOf(Color.White.copy(.22f), Color.Transparent)))
-            .padding(vertical = 16.dp, horizontal = 20.dp),
+        modifier.graphicsLayer { alpha = if (enabled) 1f else .45f }.pressable(enabled, onClick = onClick)
+            .clip(RoundedCornerShape(rad(12))).background(P.accent).padding(vertical = 14.dp, horizontal = 20.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
     ) {
         if (glyph != null) { Glyph(glyph, Color.White, 20.dp); Spacer(Modifier.width(8.dp)) }
-        T(text, 16, FontWeight.Bold, Color.White, max = 1)
+        T(text, 15, FontWeight.Bold, Color.White, max = 1)
     }
 }
 

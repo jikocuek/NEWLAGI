@@ -47,7 +47,7 @@ class PushService : Service() {
                 delay(700)
             }
             stopForeground(STOP_FOREGROUND_REMOVE)
-            val tail = if (vm.runState == 2 || vm.runState == 3) " · " + vm.runText else ""
+            val tail = if (vm.runState >= 2) " · " + vm.runText else ""
             val parts = mutableListOf<String>()
             if (sawPush) parts += vm.summary.ifEmpty { "Push selesai" } + tail
             if (sawDl) parts += Dl.summary

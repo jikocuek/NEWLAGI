@@ -183,6 +183,7 @@ fun FileViewer(full: String, branch: String, file: JSONObject, canEdit: Boolean 
     var editing by remember(path) { mutableStateOf(false) }
     var sha by remember(path) { mutableStateOf(file.s("sha")) }
     var crlf by remember(path) { mutableStateOf(false) }
+    var utf8 by remember(path) { mutableStateOf(true) }
     var note by remember(path) { mutableStateOf("") }
     var svgView by remember(path) { mutableStateOf(true) }
     var anim by remember(path) { mutableStateOf<ByteArray?>(null) }
@@ -212,6 +213,8 @@ fun FileViewer(full: String, branch: String, file: JSONObject, canEdit: Boolean 
                 if (bin) { err = "Ini file biner (${fmt(b.size.toLong())}), tidak bisa ditampilkan sebagai teks."; state = 3 }
                 else {
                     val raw = String(b, Charsets.UTF_8)
+                    utf8 = raw.toByteArray(Charsets.UTF_8).contentEquals(b)   // bila tidak sama, menyimpan akan merusak file
+                    if (!utf8) note = "Bukan UTF-8: hanya baca"
                     crlf = raw.contains("\r\n")
                     val t = raw.replace("\r\n", "\n").replace('\r', '\n')
                     fullText = t
@@ -260,7 +263,7 @@ fun FileViewer(full: String, branch: String, file: JSONObject, canEdit: Boolean 
                     Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 9.dp),
                     horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
                 ) {
-                    if (canEdit && fullText.length < 300_000) ELink("Edit", size = 14) { editing = true }
+                    if (canEdit && utf8 && fullText.length < 300_000) ELink("Edit", size = 14) { editing = true }
                     if (isMd) ELink(if (md) "Lihat kode" else "Lihat tampilan", size = 14) { md = !md }
                     if (isSvg) ELink(if (svgView) "Lihat kode" else "Lihat tampilan", size = 14) { svgView = !svgView }
                     if (note.isNotEmpty()) T(note, 13, FontWeight.Medium, P.green, max = 1)

@@ -33,9 +33,8 @@ object Push {
         vm.busy = false; vm.watching = false; vm.picking = false
         vm.items = emptyList(); vm.log.clear(); vm.prog = 0f; vm.done = 0; vm.total = 0
         vm.folder = ""; vm.msg = "Update via Kodex"; vm.branch = ""; vm.branchRepo = ""; vm.branches = emptyList()
-        vm.note = ""; vm.summary = ""; vm.resultUrl = ""; vm.runState = 0; vm.runText = ""; vm.runUrl = ""; vm.repo = ""
+        vm.note = ""; vm.summary = ""; vm.resultUrl = ""; vm.runState = 0; vm.runText = ""; vm.runUrl = ""; vm.runId = 0L; vm.runRepo = ""
         Incoming.uris = emptyList()
-        Celebrate.event = null
     }
 
     fun start(ctx: Context, full: String, br: String, buzz: () -> Unit) {
@@ -43,8 +42,7 @@ object Push {
         val app = ctx.applicationContext
         vm.busy = true; vm.log.clear(); vm.prog = 0f; vm.done = 0; vm.resultUrl = ""; vm.summary = ""
         vm.total = vm.items.size
-        vm.repo = full
-        vm.watch?.cancel(); vm.runState = 0
+        vm.watch?.cancel(); vm.runState = 0; vm.runId = 0L
         runCatching { ContextCompat.startForegroundService(app, Intent(app, PushService::class.java)) }
         job = scope.launch {
             try { execute(app, full, br, buzz) }
@@ -62,6 +60,14 @@ object Push {
         val failed = mutableListOf<Src>()
         val entries = LinkedHashMap<String, String>()   // path -> blob sha
         var unchanged = 0
+        // dua file menuju path yang sama akan saling menimpa: batalkan sebelum mengirim apa pun
+        val clash = snap.groupBy { effPath(it, strip, folder) }.filterValues { it.size > 1 }.keys
+        if (clash.isNotEmpty()) {
+            clash.take(20).forEach { vm.log.add(LogLine(false, "$it — ada lebih dari satu file menuju path ini")) }
+            vm.summary = "Push dibatalkan: ${clash.size} path bentrok. Matikan \"Buang folder induk ZIP\" atau kosongkan lalu pilih ulang."
+            vm.log.add(LogLine(false, vm.summary))
+            return
+        }
         // 0) baca isi branch supaya file yang identik tidak perlu diunggah lagi
         val exec = HashSet<String>()
         val existing = withContext(Dispatchers.IO) {
@@ -78,6 +84,7 @@ object Push {
                 else if (existing != null && existing[path] == Api.gitSha(bytes)) PRes(e, path, null, true, null)
                 else PRes(e, path, Api.blob(full, bytes), false, null)
             } catch (x: Exception) { PRes(e, path, null, false, x.message ?: "gagal") }
+            catch (x: OutOfMemoryError) { PRes(e, path, null, false, "memori tidak cukup untuk file ini") }
         }
         coroutineScope {
             snap.map { e ->
@@ -116,8 +123,7 @@ object Push {
         vm.items = vm.items.filter { it in failed || it !in snap }
         if (ok > 0) { vm.resultUrl = "https://github.com/$full/tree/$br"; if (Cfg.haptic) runCatching { buzz() } }
         val watchSha = newSha
-        if (watchSha != null && ok == snap.size) Celebrate.show(Win.Push, "$full ($ok file)")
-        if (watchSha != null) {
+                if (watchSha != null) {
             vm.watching = true
             vm.watch = scope.launch { try { watchRun(full, watchSha, buzz) } finally { vm.watching = false } }
         }
@@ -125,7 +131,7 @@ object Push {
 
     /** Pantau run GitHub Actions untuk commit yang baru dikirim (maks ± 5 menit). */
     private suspend fun watchRun(repo: String, sha: String, buzz: () -> Unit) {
-        vm.runState = 1; vm.runText = "Menunggu GitHub Actions…"; vm.runUrl = ""
+        vm.runState = 1; vm.runText = "Menunggu GitHub Actions…"; vm.runUrl = ""; vm.runRepo = repo; vm.runId = 0L
         var seen = false; var miss = 0
         for (i in 0 until 75) {
             delay(4000)
@@ -141,8 +147,10 @@ object Push {
                 vm.runText = active.s("name").ifEmpty { "Workflow" } + " — " + (if (active.s("status") == "queued") "mengantre" else "berjalan")
                 vm.runUrl = active.s("html_url"); continue
             }
-            val bad = runs.firstOrNull { it.s("conclusion") !in listOf("success", "skipped", "neutral") }
-            if (bad == null) { vm.runState = 2; vm.runText = "Build berhasil"; vm.runUrl = runs[0].s("html_url") }
+            val bad = runs.firstOrNull { it.s("conclusion") !in listOf("success", "skipped", "neutral", "cancelled") }
+            vm.runId = (bad ?: runs[0]).optLong("id")
+            if (bad == null && runs.any { it.s("conclusion") == "cancelled" }) { vm.runState = 4; vm.runText = "Build dibatalkan"; vm.runUrl = runs[0].s("html_url") }
+            else if (bad == null) { vm.runState = 2; vm.runText = "Build berhasil"; vm.runUrl = runs[0].s("html_url") }
             else { vm.runState = 3; vm.runText = "Build gagal (${bad.s("conclusion")})"; vm.runUrl = bad.s("html_url") }
             if (Cfg.haptic) runCatching { buzz() }
             return

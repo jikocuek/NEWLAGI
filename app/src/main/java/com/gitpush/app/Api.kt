@@ -78,12 +78,6 @@ object Api {
             else r.body?.bytes()?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
         }
     }.getOrNull()?.also { imgCache[url] = it }
-    fun lastRun(full: String): JSONObject? = JSONObject(call("GET", "$B/repos/$full/actions/runs?per_page=1"))
-        .getJSONArray("workflow_runs").optJSONObject(0)
-    fun jobs(full: String, run: Long): List<JSONObject> {
-        val j = JSONObject(call("GET", "$B/repos/$full/actions/runs/$run/jobs")).getJSONArray("jobs")
-        return (0 until j.length()).map { j.getJSONObject(it) }
-    }
     fun deleteRepo(full: String) { call("DELETE", "$B/repos/$full") }
     fun createRepo(n: String, d: String, priv: Boolean) = JSONObject(call("POST", "$B/user/repos",
         JSONObject().put("name", n).put("description", d).put("private", priv).put("auto_init", true)))
@@ -215,5 +209,26 @@ object Api {
     fun delete(full: String, path: String, sha: String, msg: String, branch: String) {
         call("DELETE", "$B/repos/$full/contents/${enc(path)}",
             JSONObject().put("message", msg).put("sha", sha).put("branch", branch))
+    }
+
+    fun latestRun(full: String): org.json.JSONObject? =
+        JSONObject(call("GET", "$B/repos/$full/actions/runs?per_page=1")).optJSONArray("workflow_runs")?.optJSONObject(0)
+
+    private fun objects(json: String, key: String): List<JSONObject> {
+        val a = JSONObject(json).optJSONArray(key) ?: return emptyList()
+        return (0 until a.length()).map { a.getJSONObject(it) }
+    }
+    fun jobs(full: String, runId: Long) = objects(call("GET", "$B/repos/$full/actions/runs/$runId/jobs?per_page=50"), "jobs")
+    fun jobLog(full: String, jobId: Long): String = call("GET", "$B/repos/$full/actions/jobs/$jobId/logs")
+    fun artifacts(full: String, runId: Long) = objects(call("GET", "$B/repos/$full/actions/runs/$runId/artifacts"), "artifacts")
+
+    /** Unduh biner ke file. OkHttp tidak meneruskan token saat redirect ke host lain. */
+    fun download(url: String, out: java.io.File) {
+        val req = Request.Builder().url(url).header("Authorization", "Bearer $token").header("Accept", ACC).build()
+        http.newCall(req).execute().use { r ->
+            if (!r.isSuccessful) throw Exception("Unduhan gagal (${r.code})")
+            val body = r.body ?: throw Exception("Unduhan kosong")
+            out.outputStream().use { body.byteStream().copyTo(it) }
+        }
     }
 }

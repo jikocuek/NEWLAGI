@@ -210,7 +210,7 @@ fun UpdateScreen(login: String, close: () -> Unit) {
         Column(
             Modifier
                 .fillMaxSize()
-                .rubberBand().verticalScroll(scroll)
+                .verticalScroll(scroll)
                 .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
