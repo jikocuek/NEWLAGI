@@ -26,7 +26,7 @@ object UpdateNotifier {
     private fun ensureChannel(ctx: Context) {
         if (Build.VERSION.SDK_INT >= 26) {
             val ch = NotificationChannel(CH, "Pembaruan aplikasi", NotificationManager.IMPORTANCE_DEFAULT)
-            ch.description = "Pemberitahuan saat versi baru GitPush tersedia"
+            ch.description = "Pemberitahuan saat versi baru Kodex tersedia"
             ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(ch)
         }
     }
@@ -42,7 +42,7 @@ object UpdateNotifier {
         val text = info.title + (if (info.size > 0) " · ${fmt(info.size)}" else "")
         val n = NotificationCompat.Builder(ctx, CH)
             .setSmallIcon(R.drawable.ic_notif)
-            .setContentTitle("Pembaruan GitPush tersedia")
+            .setContentTitle("Pembaruan Kodex tersedia")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text + "\n" + info.notes.trim().take(240) + "\n\nKetuk untuk memperbarui."))
             .setColor(0xFF3558D4.toInt())

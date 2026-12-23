@@ -63,13 +63,14 @@ const val DEV_TIKTOK = "kizyei"
 class Accent(val name: String, val light: Color, val dark: Color)
 
 val Accents = listOf(
-    Accent("Biru", Color(0xFF3558D4), Color(0xFF6C8CFF)),
+    Accent("Zamrud", Color(0xFF087A66), Color(0xFF14A085)),
     Accent("Ungu", Color(0xFF7C4DFF), Color(0xFFA98BFF)),
     Accent("Pink", Color(0xFFE0307A), Color(0xFFFF6FA5)),
     Accent("Merah", Color(0xFFE5392F), Color(0xFFFF6B61)),
     Accent("Oranye", Color(0xFFF07A00), Color(0xFFFFA038)),
     Accent("Hijau", Color(0xFF1FA05A), Color(0xFF4BDB8A)),
-    Accent("Tosca", Color(0xFF0A9EA8), Color(0xFF45D8E2))
+    Accent("Tosca", Color(0xFF0A9EA8), Color(0xFF45D8E2)),
+    Accent("Biru", Color(0xFF3558D4), Color(0xFF6C8CFF))
 )
 
 val ThemeModes = listOf("Sistem", "Terang", "Gelap", "AMOLED")
@@ -132,12 +133,12 @@ val EdDark = Pal(
 // Neo Brutalism: warna jenuh, garis hitam tebal, bayangan keras.
 val BrLight = Pal(
     bg = Color(0xFFFFF1C9), card = Color(0xFFFFFFFF), ink = Color(0xFF000000), mute = Color(0xFF4A4A4A), rule = Color(0xFF000000),
-    accent = Color(0xFF3558D4), danger = Color(0xFFFF3B30), green = Color(0xFF00A650), orange = Color(0xFFFF9100), indigo = Color(0xFF6C4DFF),
+    accent = Color(0xFF3558D4), danger = Color(0xFFFF3B30), green = Color(0xFF00A650), orange = Color(0xFFFF9100), indigo = Color(0xFF0E6E86),
     fill = Color(0x1A000000), bar = Color(0xFFFFF1C9), dark = false
 )
 val BrDark = Pal(
     bg = Color(0xFF121212), card = Color(0xFF1F1F1F), ink = Color(0xFFFFFFFF), mute = Color(0xFFBDBDBD), rule = Color(0xFFFFFFFF),
-    accent = Color(0xFF6C8CFF), danger = Color(0xFFFF5A50), green = Color(0xFF2EE887), orange = Color(0xFFFFB347), indigo = Color(0xFF9C86FF),
+    accent = Color(0xFF6C8CFF), danger = Color(0xFFFF5A50), green = Color(0xFF2EE887), orange = Color(0xFFFFB347), indigo = Color(0xFF1788A3),
     fill = Color(0x26FFFFFF), bar = Color(0xFF121212), dark = true
 )
 
@@ -224,7 +225,7 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit, onUpda
     val top = statusTop()
     Box(Modifier.fillMaxSize().background(P.bg)) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp),
+            Modifier.fillMaxSize().rubberBand().verticalScroll(scroll).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Spacer(Modifier.height(top - 20.dp))
@@ -344,7 +345,7 @@ fun AboutScreen(close: () -> Unit) {
     val collapsed by remember { derivedStateOf { scroll.value > thr } }
     val top = statusTop()
     Box(Modifier.fillMaxSize().background(P.bg)) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 24.dp)) {
+        Column(Modifier.fillMaxSize().rubberBand().verticalScroll(scroll).padding(horizontal = 24.dp)) {
             Spacer(Modifier.height(top + 6.dp))
 
             Column(Modifier.reveal(0)) {
@@ -361,7 +362,7 @@ fun AboutScreen(close: () -> Unit) {
                 AppIcon(56.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    T("GitPush", 22, FontWeight.Bold, family = FontFamily.Serif)
+                    T("Kodex", 22, FontWeight.Bold, family = FontFamily.Serif)
                     T("Versi $APP_VER · build $code", 14, color = P.mute)
                 }
             }

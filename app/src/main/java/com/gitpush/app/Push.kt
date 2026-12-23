@@ -42,7 +42,7 @@ object Push {
 
     private suspend fun execute(ctx: Context, full: String, br: String, buzz: () -> Unit) {
         val snap = vm.items; val strip = vm.strip; val folder = vm.folder
-        val msg = vm.msg.ifBlank { "Update via GitPush" }
+        val msg = vm.msg.ifBlank { "Update via Kodex" }
         val failed = mutableListOf<Src>()
         val entries = LinkedHashMap<String, String>()   // path -> blob sha
         var unchanged = 0

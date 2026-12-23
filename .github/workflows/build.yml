@@ -42,17 +42,17 @@ jobs:
           KS_PASS: ${{ secrets.KS_PASS }}
         run: gradle assembleRelease --no-daemon -PverCode=$VER_CODE
       - name: Ganti nama APK
-        run: cp app/build/outputs/apk/release/*.apk "GitPush-v${VER_NAME}-b${VER_CODE}.apk"
+        run: cp app/build/outputs/apk/release/*.apk "Kodex-v${VER_NAME}-b${VER_CODE}.apk"
       - uses: actions/upload-artifact@v4
         with:
-          name: GitPush-APK
-          path: GitPush-*.apk
+          name: Kodex-APK
+          path: Kodex-*.apk
           if-no-files-found: error
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ env.VER_CODE }}
           target_commitish: ${{ github.sha }}
-          name: GitPush v${{ env.VER_NAME }} (build ${{ env.VER_CODE }})
+          name: Kodex v${{ env.VER_NAME }} (build ${{ env.VER_CODE }})
           body: ${{ github.event.head_commit.message }}
-          files: GitPush-*.apk
+          files: Kodex-*.apk
           make_latest: true

@@ -58,7 +58,7 @@ import kotlinx.coroutines.launch
 
 private val Tau = (2 * PI).toFloat()
 
-private val WTitles = listOf("Selamat datang\ndi GitPush", "ZIP dibuka\notomatis", "Satu push,\nsatu commit", "Tema dan\npembaruan")
+private val WTitles = listOf("Selamat datang\ndi Kodex", "ZIP dibuka\notomatis", "Satu push,\nsatu commit", "Tema dan\npembaruan")
 private val WDescs = listOf(
     "Unggah file, folder, atau ZIP ke GitHub langsung dari ponselmu, tanpa terminal.",
     "Struktur folder dikirim apa adanya. Tinggal pilih, lalu push.",
@@ -79,7 +79,7 @@ fun Welcome(onDone: () -> Unit) {
             Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
                 AppIcon(30.dp)
                 Spacer(Modifier.width(8.dp))
-                T("GitPush", 18, FontWeight.Bold, modifier = Modifier.weight(1f))
+                T("Kodex", 18, FontWeight.Bold, modifier = Modifier.weight(1f))
                 AnimatedVisibility(!last, enter = fadeIn(tween(250)), exit = fadeOut(tween(200))) {
                     ELink("Lewati", size = 16) { onDone() }
                 }

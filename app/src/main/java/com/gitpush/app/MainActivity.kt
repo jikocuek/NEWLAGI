@@ -2,6 +2,13 @@
 
 package com.gitpush.app
 
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.LocalOverscrollConfiguration
+import androidx.compose.foundation.ExperimentalFoundationApi
 import android.Manifest
 import android.app.Activity
 import android.os.Build
@@ -236,14 +243,14 @@ class Pal(
 
 // Liquid Glass: permukaan translusen di atas latar berwarna, tepi spekular, kontras tinggi untuk teks.
 val LightPal = Pal(
-    bg = Color(0xFFF1F2F4), card = Color(0xFFFFFFFF), ink = Color(0xFF0B0B12), mute = Color(0xFF6B6F7B),
-    rule = Color(0x1F3C3C43), accent = Color(0xFF3558D4), danger = Color(0xFFFF3B30), green = Color(0xFF34C759),
-    orange = Color(0xFFFF9500), indigo = Color(0xFF5856D6), fill = Color(0x1F767680), bar = Color(0xEBF1F2F4), dark = false
+    bg = Color(0xFFEFF4F2), card = Color(0xFFFFFFFF), ink = Color(0xFF0A1F1C), mute = Color(0xFF5A6E69),
+    rule = Color(0x1F3C3C43), accent = Color(0xFF087A66), danger = Color(0xFFFF3B30), green = Color(0xFF34C759),
+    orange = Color(0xFFFF9500), indigo = Color(0xFF0E6E86), fill = Color(0x1F767680), bar = Color(0xEBEFF4F2), dark = false
 )
 val DarkPal = Pal(
-    bg = Color(0xFF15181E), card = Color(0xFF1E222B), ink = Color(0xFFFFFFFF), mute = Color(0xFF9EA0AD),
-    rule = Color(0x29FFFFFF), accent = Color(0xFF6C8CFF), danger = Color(0xFFFF453A), green = Color(0xFF30D158),
-    orange = Color(0xFFFF9F0A), indigo = Color(0xFF5E5CE6), fill = Color(0x33767680), bar = Color(0xEB1E222B), dark = true
+    bg = Color(0xFF081715), card = Color(0xFF102421), ink = Color(0xFFFFFFFF), mute = Color(0xFF8FA8A2),
+    rule = Color(0x29FFFFFF), accent = Color(0xFF14A085), danger = Color(0xFFFF453A), green = Color(0xFF30D158),
+    orange = Color(0xFFFF9F0A), indigo = Color(0xFF1788A3), fill = Color(0x33767680), bar = Color(0xEB102421), dark = true
 )
 val LocalPal = staticCompositionLocalOf { LightPal }
 val P: Pal @Composable @ReadOnlyComposable get() = LocalPal.current
@@ -301,8 +308,8 @@ const val MAX_FILE = 40L * 1024 * 1024
 // Animasi soft & buttery: damping tinggi = tidak goyang, stiffness sedang = tidak kaku
 private val Ease = FastOutSlowInEasing
 private val SoftEase = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)          // ease-out yang sangat halus
-private val SoftSpring = spring<Float>(dampingRatio = 0.86f, stiffness = 280f)
-private val PressSpring = spring<Float>(dampingRatio = 0.78f, stiffness = 480f)
+private val SoftSpring = spring<Float>(dampingRatio = 1f, stiffness = 260f)
+private val PressSpring = spring<Float>(dampingRatio = 1f, stiffness = 600f)
 private val SwitchSpring = spring<Float>(dampingRatio = 0.82f, stiffness = 380f)
 
 val Palette = listOf(
@@ -335,18 +342,16 @@ fun T(
 @Composable
 fun Modifier.reveal(i: Int = 0): Modifier {
     if (!Cfg.anim) return this
-    var shown by remember { mutableStateOf(false) }
+    var shown by rememberSaveable { mutableStateOf(false) }   // animasi masuk cukup sekali
     LaunchedEffect(Unit) {
-        if (i < 8) delay(i * 42L)   // stagger lebih rapat → terasa satu aliran
+        if (!shown && i < 8) delay(i * 42L)   // stagger lebih rapat → terasa satu aliran
         shown = true
     }
     val a = animateFloatAsState(if (shown) 1f else 0f, SoftSpring, label = "reveal")
     return this.graphicsLayer {
         val v = a.value
         alpha = v.coerceIn(0f, 1f)
-        translationY = (1f - v) * 18.dp.toPx()   // naik lebih pendek → tidak berat
-        scaleX = .97f + .03f * v
-        scaleY = .97f + .03f * v
+        translationY = (1f - v) * 10.dp.toPx()
     }
 }
 
@@ -745,27 +750,37 @@ fun EDialog(onDismiss: () -> Unit, sheet: Boolean = false, content: @Composable 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         var vis by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) { vis = true }
+        val scope = rememberCoroutineScope()
+        val drag = remember { Animatable(0f) }
+        val dismiss: () -> Unit = { scope.launch { vis = false; delay(280); onDismiss() } }
         val outer = remember { MutableInteractionSource() }
         val inner = remember { MutableInteractionSource() }
         Box(
-            Modifier.fillMaxSize().clickable(interactionSource = outer, indication = null) { onDismiss() }
+            Modifier.fillMaxSize().clickable(interactionSource = outer, indication = null) { dismiss() }
                 .imePadding().then(if (sheet) Modifier else Modifier.padding(horizontal = 40.dp)),
             contentAlignment = if (sheet) Alignment.BottomCenter else Alignment.Center
         ) {
             AnimatedVisibility(
                 vis,
-                enter = if (sheet)
-                    slideInVertically(spring(dampingRatio = .88f, stiffness = 300f)) { it / 3 } + fadeIn(tween(200, easing = SoftEase))
-                else
-                    fadeIn(tween(200, easing = SoftEase)) + scaleIn(spring(dampingRatio = .86f, stiffness = 340f), initialScale = .94f)
+                enter = if (sheet) slideInVertically(tween(IOS_MS, easing = IosEase)) { it }
+                    else fadeIn(tween(220, easing = IosEase)) + scaleIn(tween(300, easing = IosEase), initialScale = 1.08f),
+                exit = if (sheet) slideOutVertically(tween(280, easing = IosEase)) { it } else fadeOut(tween(180))
             ) {
                 if (sheet) Column(
-                    Modifier.fillMaxWidth().clickable(interactionSource = inner, indication = null) {}
+                    Modifier.fillMaxWidth().graphicsLayer { translationY = drag.value }
+                        .clickable(interactionSource = inner, indication = null) {}
                         .glass(RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp), 16.dp, strong = true)
                         .navigationBarsPadding().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Box(Modifier.align(Alignment.CenterHorizontally).width(36.dp).height(5.dp).clip(CircleShape).background(P.mute.copy(.4f)))
+                    // Geser gagang ke bawah untuk menutup, seperti sheet iOS
+                    Box(Modifier.fillMaxWidth().height(24.dp).draggable(
+                        rememberDraggableState { d -> scope.launch { drag.snapTo((drag.value + d).coerceAtLeast(0f)) } },
+                        Orientation.Vertical,
+                        onDragStopped = { v -> if (drag.value > 180f || v > 1200f) dismiss() else drag.animateTo(0f, spring(dampingRatio = 1f, stiffness = 400f)) }
+                    ), contentAlignment = Alignment.Center) {
+                        Box(Modifier.width(36.dp).height(5.dp).clip(CircleShape).background(P.mute.copy(.4f)))
+                    }
                     content()
                 }
                 else Column(
@@ -796,7 +811,7 @@ fun fmt(b: Long): String = when {
 }
 
 fun openUrl(ctx: Context, url: String) = ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-const val TOKEN_URL = "https://github.com/settings/tokens/new?scopes=repo,workflow,delete_repo&description=GitPush"
+const val TOKEN_URL = "https://github.com/settings/tokens/new?scopes=repo,workflow,delete_repo&description=Kodex"
 
 // =====================================================================
 //  Push models & helpers (logika tidak berubah)
@@ -808,7 +823,7 @@ class Src(val path: String, val uri: Uri? = null, val bytes: ByteArray? = null, 
 class PushVM {
     var items by mutableStateOf(listOf<Src>())
     var folder by mutableStateOf("")
-    var msg by mutableStateOf("Update via GitPush")
+    var msg by mutableStateOf("Update via Kodex")
     var branch by mutableStateOf("")
     var branchRepo by mutableStateOf("")
     var branches by mutableStateOf(listOf<String>())
@@ -891,6 +906,7 @@ fun effPath(e: Src, strip: Boolean, folder: String): String {
 //  App shell
 // =====================================================================
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun App() {
     val ctx = LocalContext.current
@@ -915,7 +931,9 @@ fun App() {
         LocalTextSelectionColors provides TextSelectionColors(pal.accent, pal.accent.copy(.25f))
     ) {
         MaterialTheme(colorScheme = scheme) {
-            Box(Modifier.fillMaxSize()) { Backdrop(); Root() }
+            CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
+                Box(Modifier.fillMaxSize()) { Backdrop(); Root() }
+            }
         }
     }
 }
@@ -1060,57 +1078,40 @@ fun Main(u: JSONObject, logout: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize()) {
+    val holder = rememberSaveableStateHolder()
+    val behind = animateFloatAsState(if (screen != 0) 1f else 0f, tween(IOS_MS, easing = IosEase), label = "behind")
+    Box(Modifier.fillMaxSize().graphicsLayer { translationX = -size.width * .3f * behind.value }) {
     AnimatedContent(
         browse,
-        transitionSpec = {
-            // Navigasi detail: slide pendek + fade, SoftEase biar tidak kaku
-            if (targetState != null)
-                (slideInHorizontally(tween(320, easing = SoftEase)) { it / 5 } + fadeIn(tween(220, easing = SoftEase))) togetherWith
-                    (slideOutHorizontally(tween(260, easing = SoftEase)) { -it / 8 } + fadeOut(tween(160)))
-            else
-                (slideInHorizontally(tween(300, easing = SoftEase)) { -it / 8 } + fadeIn(tween(240, easing = SoftEase))) togetherWith
-                    (slideOutHorizontally(tween(280, easing = SoftEase)) { it / 5 } + fadeOut(tween(160)))
-        },
+        transitionSpec = { iosNav(targetState != null, if (targetState != null) 1f else 0f) },
         label = "browse"
     ) { b ->
-        if (b != null) RepoDetail(b, "Repositori") { browse = null }
+        if (b != null) Box(Modifier.fillMaxSize()) { Backdrop(); RepoDetail(b, "Repositori") { browse = null } }
         else Box(Modifier.fillMaxSize()) {
+            Backdrop()
             AnimatedContent(
                 tab, Modifier.fillMaxSize(),
-                transitionSpec = {
-                    // Tab switch: crossfade + scale sangat subtle, tanpa slide jauh
-                    val dir = if (targetState > initialState) 1 else -1
-                    (fadeIn(tween(220, easing = SoftEase)) +
-                        scaleIn(tween(260, easing = SoftEase), initialScale = .985f) +
-                        slideInHorizontally(tween(260, easing = SoftEase)) { dir * it / 18 }) togetherWith
-                        (fadeOut(tween(140)) +
-                            scaleOut(tween(200, easing = SoftEase), targetScale = .985f) +
-                            slideOutHorizontally(tween(200, easing = SoftEase)) { -dir * it / 22 })
-                },
+                transitionSpec = { fadeIn(tween(220, easing = IosEase)) togetherWith fadeOut(tween(150)) },
                 label = "tab"
             ) { t ->
-                when (t) {
+                holder.SaveableStateProvider(t) { when (t) {
                     0 -> ReposTab(me, rev, repos, loading, err, synced, ::reload, onBrowse = { browse = it },
                         onPush = { sel = it; tab = 1 }, onDelete = { delRepo = it })
                     1 -> PushTab(repos, sel, { sel = it }, vm, scope)
                     else -> ProfileTab(me, rev, repos.size, synced, logout,
                         onSettings = { screen = 1 }, onAbout = { aboutBack = 0; screen = 2 },
                         upd = newVer, onUpdate = { updateBack = 0; screen = 3 })
-                }
+                } }
             }
             TabBar(tab, { tab = it }, Modifier.align(Alignment.BottomCenter))
         }
     }
+    }
     AnimatedContent(
         screen, Modifier.fillMaxSize(),
         transitionSpec = {
-            // Overlay (Settings / About / Update): soft slide + fade
-            if (targetState != 0)
-                (slideInHorizontally(tween(340, easing = SoftEase)) { it / 4 } + fadeIn(tween(220, easing = SoftEase))) togetherWith
-                    (slideOutHorizontally(tween(260, easing = SoftEase)) { -it / 10 } + fadeOut(tween(150)))
-            else
-                (slideInHorizontally(tween(300, easing = SoftEase)) { -it / 10 } + fadeIn(tween(240, easing = SoftEase))) togetherWith
-                    (slideOutHorizontally(tween(300, easing = SoftEase)) { it / 4 } + fadeOut(tween(160)))
+            fun depth(x: Int) = if (x == 0) 0 else if (x == 1) 1 else 2
+            iosNav(depth(targetState) > depth(initialState), depth(targetState).toFloat())
         },
         label = "overlay"
     ) { sc ->
@@ -1123,7 +1124,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
             )
             2 -> AboutScreen(close = { screen = aboutBack })
             3 -> UpdateScreen(login = me.s("login"), close = { screen = updateBack })
-            else -> Box(Modifier.size(0.dp))
+            else -> Box(Modifier.fillMaxSize())
         }
     }
     }
@@ -1246,8 +1247,8 @@ fun RepoCard(r: JSONObject, onBrowse: () -> Unit, onPush: () -> Unit, onDelete: 
             listOf(Triple("Buka", P.accent, onBrowse), Triple("Push", P.accent, onPush), Triple("Hapus", P.danger, onDelete)).forEach { (label, c, act) ->
                 val main = label == "Push"
                 Box(Modifier.weight(1f).pressable(scale = .92f, onClick = act).clip(CircleShape)
-                    .background(if (main) c else c.copy(.13f)).padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                    T(label, 14, FontWeight.Bold, if (main) Color.White else c, max = 1)
+                    .background(if (main) c.copy(.15f) else P.fill).padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
+                    T(label, 14, FontWeight.SemiBold, if (label == "Buka") P.ink else c, max = 1)
                 }
             }
         }
@@ -1278,7 +1279,7 @@ fun ReposTab(
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            Modifier.fillMaxSize(), state = st,
+            Modifier.fillMaxSize().rubberBand(), state = st,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = top, bottom = 120.dp)
         ) {
             item { LargeTitle("Repositori", "${repos.size} repository dalam koleksimu") }
@@ -1523,40 +1524,18 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
 
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp),
+            Modifier.fillMaxSize().rubberBand().verticalScroll(scroll).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp)
         ) {
             Spacer(Modifier.height(top - 22.dp))
-            LargeTitle("Push ke GitHub", "File, folder, atau ZIP — struktur dipertahankan")
+            LargeTitle("Push", "Tiga langkah sampai jadi satu commit")
 
-            Group(header = "Tujuan", footer = "Folder kosong berarti langsung ke root repository.", modifier = Modifier.reveal(1)) {
-                Selector("Repository", full ?: "Pilih", repos.map { it.s("full_name") }) { n ->
-                    repos.firstOrNull { it.s("full_name") == n }?.let(onSel)
+            PushStep(1, "Pilih file", vm.items.isNotEmpty(), Modifier.reveal(1)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    SourceTile(G.Doc, "File / ZIP", "Bisa pilih banyak", Modifier.weight(1f)) { if (!vm.busy) pickFiles.launch(arrayOf("*/*")) }
+                    SourceTile(G.Folder, "Folder", "Seluruh isinya", Modifier.weight(1f)) { if (!vm.busy) pickDir.launch(null) }
                 }
-                if (sel != null) { Sep(); Selector("Branch", vm.branch.ifEmpty { defBranch }, vm.branches) { vm.branch = it } }
-                Sep()
-                FieldRow("Folder", vm.folder, { vm.folder = it }, "root", mono = true)
-                Sep()
-                FieldRow("Pesan", vm.msg, { vm.msg = it }, "Update via GitPush")
-            }
-
-            Group(header = "Sumber", modifier = Modifier.reveal(2)) {
-                ListRow("File atau ZIP", "Pilih beberapa sekaligus", leading = { IconTile(G.Doc, P.accent) }, trailing = chev,
-                    onClick = { if (!vm.busy) pickFiles.launch(arrayOf("*/*")) })
-                Sep(58.dp)
-                ListRow("Folder", "Unggah seluruh isi folder", leading = { IconTile(G.Folder, P.orange) }, trailing = chev,
-                    onClick = { if (!vm.busy) pickDir.launch(null) })
-                Sep()
-                ToggleRow("Ekstrak ZIP otomatis", "ZIP dibuka, isinya dikirim sesuai struktur", vm.autoZip) { vm.autoZip = it }
-                AnimatedVisibility(vm.items.any { it.root != null }, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                    Column {
-                        Sep()
-                        ToggleRow("Buang folder induk ZIP", "Isi ZIP langsung ke tujuan, tanpa folder pembungkus", vm.strip) { vm.strip = it }
-                    }
-                }
-            }
-
-            Group(header = "File", footer = vm.note.ifEmpty { null }, modifier = Modifier.reveal(3)) {
+            Group(footer = vm.note.ifEmpty { null }) {
                 if (vm.items.isEmpty()) {
                     Column(Modifier.fillMaxWidth().padding(vertical = 28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Glyph(G.Doc, P.mute.copy(.45f), 36.dp)
@@ -1588,7 +1567,32 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
                 }
             }
 
-            Column(Modifier.reveal(4), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Group {
+                ToggleRow("Ekstrak ZIP otomatis", "ZIP dibuka, isinya dikirim sesuai struktur", vm.autoZip) { vm.autoZip = it }
+                AnimatedVisibility(vm.items.any { it.root != null }, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+                    Column {
+                        Sep()
+                        ToggleRow("Buang folder induk ZIP", "Isi ZIP langsung ke tujuan, tanpa folder pembungkus", vm.strip) { vm.strip = it }
+                    }
+                }
+                }
+            }
+
+            PushStep(2, "Tentukan tujuan", full != null, Modifier.reveal(2)) {
+            Group(footer = "Folder kosong berarti langsung ke root repository.") {
+                Selector("Repository", full ?: "Pilih", repos.map { it.s("full_name") }) { n ->
+                    repos.firstOrNull { it.s("full_name") == n }?.let(onSel)
+                }
+                if (sel != null) { Sep(); Selector("Branch", vm.branch.ifEmpty { defBranch }, vm.branches) { vm.branch = it } }
+                Sep()
+                FieldRow("Folder", vm.folder, { vm.folder = it }, "root", mono = true)
+                Sep()
+                FieldRow("Pesan", vm.msg, { vm.msg = it }, "Update via Kodex")
+            }
+
+            }
+
+            PushStep(3, "Kirim", vm.resultUrl.isNotEmpty() && !vm.busy, Modifier.reveal(3), last = true) {
                 EButton(
                     if (vm.busy) "Mengirim ${vm.done}/${vm.items.size}…"
                     else if (full == null) "Pilih repository dulu"
@@ -1629,7 +1633,7 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
                 if (vm.resultUrl.isNotEmpty() && !vm.busy) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     ELink("Lihat di GitHub ↗") { openUrl(ctx, vm.resultUrl) }
                 }
-            }
+                        }
             Spacer(Modifier.height(110.dp))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime))
         }
@@ -1681,7 +1685,7 @@ fun Browse(repo: JSONObject, close: () -> Unit) {
                 EButton(if (busy) "Menghapus…" else "Hapus", Modifier.weight(1f), BK.Danger, enabled = !busy) {
                     scope.launch {
                         busy = true
-                        try { withContext(Dispatchers.IO) { Api.delete(full, f.s("path"), f.s("sha"), "Delete via GitPush", br) }; tick++ }
+                        try { withContext(Dispatchers.IO) { Api.delete(full, f.s("path"), f.s("sha"), "Delete via Kodex", br) }; tick++ }
                         catch (e: Exception) { err = e.message ?: "Gagal" }
                         del = null
                     }
@@ -1692,7 +1696,7 @@ fun Browse(repo: JSONObject, close: () -> Unit) {
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            Modifier.fillMaxSize(), state = st,
+            Modifier.fillMaxSize().rubberBand(), state = st,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = top, bottom = 40.dp)
         ) {
             item {
@@ -1764,7 +1768,7 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
     val top = statusTop()
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp),
+            Modifier.fillMaxSize().rubberBand().verticalScroll(scroll).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             Spacer(Modifier.height(top - 20.dp))
@@ -1828,7 +1832,7 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
                     trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) }, onClick = onAbout
                 )
             }
-            Group(footer = "GitPush $APP_VER · Token tersimpan terenkripsi di perangkat ini.", modifier = Modifier.reveal(5)) {
+            Group(footer = "Kodex $APP_VER · Token tersimpan terenkripsi di perangkat ini.", modifier = Modifier.reveal(5)) {
                 Box(Modifier.fillMaxWidth().pressable(hl = true) { logout() }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
                     T("Keluar", 17, FontWeight.Medium, P.danger)
                 }

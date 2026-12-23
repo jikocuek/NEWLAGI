@@ -100,7 +100,7 @@ object Updater {
     /** Unduh ke cache dengan nama berbeda tiap build; file .part baru dipakai bila lengkap. */
     fun download(ctx: Context, info: UpdateInfo, onProgress: (Float) -> Unit): File {
         val dir = File(ctx.cacheDir, "updates").apply { mkdirs() }
-        val out = File(dir, "GitPush-b${info.code}.apk")
+        val out = File(dir, "Kodex-b${info.code}.apk")
         dir.listFiles()?.forEach { if (it.name != out.name) it.delete() }
         if (out.exists() && out.length() > 100_000 && (info.size <= 0 || out.length() == info.size)) {
             onProgress(1f); return out
@@ -195,7 +195,7 @@ fun UpdateScreen(login: String, close: () -> Unit) {
                 val f = withContext(Dispatchers.IO) { Updater.download(ctx, i) { prog = it } }
                 file = f; st = 4
                 if (!Updater.install(ctx, f)) {
-                    msg = "Izinkan GitPush memasang aplikasi, kembali ke sini, lalu tekan Pasang."
+                    msg = "Izinkan Kodex memasang aplikasi, kembali ke sini, lalu tekan Pasang."
                 }
             } catch (e: Exception) {
                 msg = e.message ?: "Gagal mengunduh"
@@ -210,7 +210,7 @@ fun UpdateScreen(login: String, close: () -> Unit) {
         Column(
             Modifier
                 .fillMaxSize()
-                .verticalScroll(scroll)
+                .rubberBand().verticalScroll(scroll)
                 .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
@@ -355,7 +355,7 @@ fun UpdateScreen(login: String, close: () -> Unit) {
                             GradientButton("Pasang sekarang", glyph = G.Check) {
                                 val f = file
                                 if (f != null && !Updater.install(ctx, f)) {
-                                    msg = "Izinkan GitPush memasang aplikasi, kembali ke sini, lalu tekan Pasang."
+                                    msg = "Izinkan Kodex memasang aplikasi, kembali ke sini, lalu tekan Pasang."
                                 }
                             }
                         }

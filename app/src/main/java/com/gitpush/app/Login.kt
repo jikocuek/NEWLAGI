@@ -66,24 +66,21 @@ fun Login(loading: Boolean, err: String, onLogin: (String) -> Unit) {
         Aurora(Modifier.fillMaxSize())
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
-                .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
+                .rubberBand().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            IsoStack(Modifier.size(230.dp).reveal(0))
-            T("GitPush", 40, FontWeight.ExtraBold, ls = -1f, modifier = Modifier.reveal(1))
-            Spacer(Modifier.height(4.dp))
-            T(
-                "Push file dan folder ke GitHub,\ndari ponsel, mulus.", 16, color = P.mute,
-                align = TextAlign.Center, lh = 22f, modifier = Modifier.reveal(2)
-            )
-            Spacer(Modifier.height(18.dp))
-            Row(Modifier.reveal(3), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                LoginChip(G.Doc, "Pilih file")
-                LoginChip(G.Bolt, "1 commit")
-                LoginChip(G.Up, "Push")
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp).reveal(0), verticalAlignment = Alignment.CenterVertically) {
+                AppIcon(44.dp)
+                Spacer(Modifier.width(12.dp))
+                T("Kodex", 22, FontWeight.ExtraBold, ls = -0.5f)
             }
-            Spacer(Modifier.height(22.dp))
-
+            Spacer(Modifier.height(28.dp))
+            T("File di HP,\nlangsung jadi commit.", 32, FontWeight.ExtraBold, ls = -1f, lh = 39f,
+                modifier = Modifier.fillMaxWidth().reveal(1))
+            Spacer(Modifier.height(10.dp))
+            T("Masuk dengan token GitHub untuk mulai push file, folder, atau ZIP.", 15, color = P.mute, lh = 21f,
+                modifier = Modifier.fillMaxWidth().reveal(2))
+            CommitGraph(Modifier.fillMaxWidth().height(120.dp).reveal(3))
             Column(
                 Modifier.reveal(4).fillMaxWidth().glass(RoundedCornerShape(rad(28))).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -126,14 +123,3 @@ fun Login(loading: Boolean, err: String, onLogin: (String) -> Unit) {
         }
     }
 }
-
-@Composable
-private fun LoginChip(g: G, label: String) =
-    Row(
-        Modifier.clip(CircleShape).background(P.fill).padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Glyph(g, P.accent, 14.dp)
-        Spacer(Modifier.width(6.dp))
-        T(label, 12, FontWeight.SemiBold, max = 1)
-    }

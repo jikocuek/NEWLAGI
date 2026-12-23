@@ -406,7 +406,7 @@ fun FileEditor(
                             val p = path.trim().trim('/')
                             if (p.isEmpty() || p.endsWith("/")) throw Exception("Isi nama file dulu (contoh: docs/catatan.md).")
                             val out = if (crlf) text.replace("\r\n", "\n").replace("\n", "\r\n") else text
-                            val m = msg.ifBlank { (if (isNew) "Add " else "Update ") + p.substringAfterLast('/') + " via GitPush" }
+                            val m = msg.ifBlank { (if (isNew) "Add " else "Update ") + p.substringAfterLast('/') + " via Kodex" }
                             val ns = withContext(Dispatchers.IO) { Api.putSha(full, p, out.toByteArray(Charsets.UTF_8), m, branch, if (isNew) null else sha) }
                             onSaved(p, text, ns)
                         } catch (e: Exception) {
@@ -424,7 +424,7 @@ fun FileEditor(
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (isNew) EField(path, { path = it }, "Nama file (boleh pakai folder)", "docs/catatan.md", mono = true)
                 else T("$path · $branch", 12, color = P.mute, family = Mono, max = 1)
-                EField(msg, { msg = it }, "Pesan commit (opsional)", "Update $name via GitPush")
+                EField(msg, { msg = it }, "Pesan commit (opsional)", "Update $name via Kodex")
                 if (err.isNotEmpty()) T(err, 13, color = P.danger, lh = 18f)
             }
             Sep(0.dp)

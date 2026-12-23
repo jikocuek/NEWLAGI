@@ -63,7 +63,7 @@ class PushService : Service() {
         val pi = PendingIntent.getActivity(this, 1, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val b = NotificationCompat.Builder(this, CH)
             .setSmallIcon(R.drawable.ic_notif)
-            .setContentTitle(if (finished) "GitPush selesai" else "GitPush sedang bekerja")
+            .setContentTitle(if (finished) "Kodex selesai" else "Kodex sedang bekerja")
             .setContentText(text)
             .setColor(0xFF3558D4.toInt())
             .setContentIntent(pi)

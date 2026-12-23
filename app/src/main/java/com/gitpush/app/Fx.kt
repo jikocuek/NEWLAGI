@@ -35,28 +35,32 @@ import kotlin.math.sin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private val MarkBg = listOf(Color(0xFF7C5CFF), Color(0xFF2F6BFF), Color(0xFF0B1B4D))
-private val Amber = Color(0xFFFFC24B)
+private val MarkBg = listOf(Color(0xFF12705F), Color(0xFF0B3F39), Color(0xFF06191C))
+private val Amber = Color(0xFFC8F56A)   // hijau limau, warna penanda logo
 
-/** Logo baru: panah push + cabang commit. Koordinat 108x108, p = progres gambar 0..1. */
+/** Logo: dua branch menyatu lalu naik jadi panah push. Koordinat 108x108, p = progres gambar 0..1. */
 private fun DrawScope.drawMark(k: Float, ox: Float, oy: Float, p: Float = 1f) {
     fun o(x: Float, y: Float) = Offset(ox + x * k, oy + y * k)
     fun part(a: Float, b: Float) = ((p - a) / (b - a)).coerceIn(0f, 1f)
-    val w = 8f * k
-    val br = part(.6f, .9f)
-    if (br > 0f) {
-        val full = Path().apply { val s = o(54f, 63f); moveTo(s.x, s.y); val c = o(70f, 63f); val e = o(70f, 53f); quadraticBezierTo(c.x, c.y, e.x, e.y) }
+    val w = 6.5f * k
+    val br = part(.12f, .5f)
+    if (br > 0f) listOf(40f, 68f).forEach { x ->
+        val full = Path().apply {
+            val s = o(x, 73f); moveTo(s.x, s.y)
+            val c1 = o(x, 62f); val c2 = o(54f, 66f); val e = o(54f, 54f)
+            cubicTo(c1.x, c1.y, c2.x, c2.y, e.x, e.y)
+        }
         val seg = Path(); val m = PathMeasure(); m.setPath(full, false); m.getSegment(0f, m.length * br, seg, true)
-        drawPath(seg, Amber, style = Stroke(5f * k, cap = StrokeCap.Round))
+        drawPath(seg, Color.White, style = Stroke(w, cap = StrokeCap.Round))
     }
-    drawCircle(Amber, 5.5f * k * part(.85f, 1f), o(70f, 52f))
-    val st = part(.1f, .55f)
-    if (st > 0f) drawLine(Color.White, o(54f, 68f), o(54f, 68f - 31f * st), w, StrokeCap.Round)
-    val ch = part(.45f, .75f)
+    val st = part(.45f, .75f)
+    if (st > 0f) drawLine(Color.White, o(54f, 54f), o(54f, 54f - 21f * st), w, StrokeCap.Round)
+    val ch = part(.68f, .95f)
     if (ch > 0f) listOf(-1f, 1f).forEach { d ->
-        drawLine(Color.White, o(54f, 36f), o(54f + d * 14f * ch, 36f + 14f * ch), w, StrokeCap.Round)
+        drawLine(Amber, o(54f, 31f), o(54f + d * 14f * ch, 31f + 14f * ch), 7.5f * k, StrokeCap.Round)
     }
-    drawCircle(Color.White, 6f * k * part(0f, .2f), o(54f, 73f), style = Stroke(4f * k))
+    val n = part(0f, .2f)
+    listOf(40f, 68f).forEach { x -> drawCircle(Amber, 6f * k * n, o(x, 75f)) }
 }
 
 @Composable
@@ -198,7 +202,7 @@ fun Splash(onDone: () -> Unit) {
         launch { delay(1400); tx.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
         delay(2650); onDone()
     }
-    val name = "GitPush"
+    val name = "Kodex"
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         Aurora(Modifier.fillMaxSize())
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -232,7 +236,7 @@ fun Splash(onDone: () -> Unit) {
                 }
             }
             Box(Modifier.graphicsLayer { alpha = ((tx.value - .55f) / .45f).coerceIn(0f, 1f) }) {
-                T("Push ke GitHub, mulus.", 16, color = P.mute)
+                T("Dari HP langsung ke GitHub.", 16, color = P.mute)
             }
         }
     }
@@ -252,8 +256,8 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
     SideEffect { prev = tab }
     var drag by remember { mutableStateOf(false) }
     val tr = updateTransition(tab, label = "nav")
-    val l by tr.animateFloat({ spring(dampingRatio = .72f, stiffness = if (right) 230f else 520f) }, label = "l") { it.toFloat() }
-    val r by tr.animateFloat({ spring(dampingRatio = .72f, stiffness = if (right) 520f else 230f) }, label = "r") { it + 1f }
+    val l by tr.animateFloat({ spring(dampingRatio = .86f, stiffness = if (right) 230f else 520f) }, label = "l") { it.toFloat() }
+    val r by tr.animateFloat({ spring(dampingRatio = .86f, stiffness = if (right) 520f else 230f) }, label = "r") { it + 1f }
     val lens by animateFloatAsState(if (drag) 1f else 0f, spring(dampingRatio = .6f, stiffness = 380f), label = "lens")
     val a = P.accent; val dark = P.dark
     val cur by rememberUpdatedState(tab)
@@ -281,7 +285,7 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
                 labels.forEachIndexed { i, label ->
                     val on = tab == i
                     val fg by animateColorAsState(if (on) a else P.mute, tween(220), label = "fg")
-                    val pop by animateFloatAsState(if (on) 1.1f else 1f, spring(dampingRatio = .5f, stiffness = 380f), label = "pop")
+                    val pop by animateFloatAsState(if (on) 1.1f else 1f, spring(dampingRatio = .75f, stiffness = 380f), label = "pop")
                     val rise by animateFloatAsState(if (on) -1f else 0f, spring(dampingRatio = .6f, stiffness = 380f), label = "rise")
                     Column(Modifier.weight(1f).height(54.dp).pressable(scale = .92f) {
                         if (!on && Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

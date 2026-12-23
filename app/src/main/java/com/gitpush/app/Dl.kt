@@ -21,7 +21,7 @@ import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 /**
- * Unduh project (ZIP kode sumber) dari GitHub ke folder Download/GitPush.
+ * Unduh project (ZIP kode sumber) dari GitHub ke folder Download/Kodex.
  * Berjalan di scope proses + PushService (foreground), jadi lanjut walau aplikasi ditutup.
  */
 object Dl {
@@ -76,7 +76,7 @@ object Dl {
                 val cv = ContentValues().apply {
                     put(MediaStore.Downloads.DISPLAY_NAME, fname)
                     put(MediaStore.Downloads.MIME_TYPE, "application/zip")
-                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/GitPush")
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/Kodex")
                     put(MediaStore.Downloads.IS_PENDING, 1)
                 }
                 val uri = ctx.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv) ?: throw Exception("tidak bisa membuat file di Download")
@@ -84,9 +84,9 @@ object Dl {
                     ctx.contentResolver.openOutputStream(uri)!!.use { copy(it) }
                     ctx.contentResolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
                 } catch (e: Exception) { runCatching { ctx.contentResolver.delete(uri, null, null) }; throw e }
-                where = "Download/GitPush/$fname"
+                where = "Download/Kodex/$fname"
             } else {
-                val dir = File(ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "GitPush").apply { mkdirs() }
+                val dir = File(ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Kodex").apply { mkdirs() }
                 val f = File(dir, fname)
                 f.outputStream().use { copy(it) }
                 where = f.absolutePath
