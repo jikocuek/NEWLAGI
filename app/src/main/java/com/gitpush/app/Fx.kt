@@ -18,10 +18,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
-import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.foundation.border
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -32,46 +29,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.sin
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
-private val MarkBg = listOf(Color(0xFF12705F), Color(0xFF0B3F39), Color(0xFF06191C))
 private val Amber = Color(0xFFC8F56A)   // hijau limau, warna penanda logo
-
-/** Logo: dua branch menyatu lalu naik jadi panah push. Koordinat 108x108, p = progres gambar 0..1. */
-private fun DrawScope.drawMark(k: Float, ox: Float, oy: Float, p: Float = 1f) {
-    fun o(x: Float, y: Float) = Offset(ox + x * k, oy + y * k)
-    fun part(a: Float, b: Float) = ((p - a) / (b - a)).coerceIn(0f, 1f)
-    val w = 6.5f * k
-    val br = part(.12f, .5f)
-    if (br > 0f) listOf(40f, 68f).forEach { x ->
-        val full = Path().apply {
-            val s = o(x, 73f); moveTo(s.x, s.y)
-            val c1 = o(x, 62f); val c2 = o(54f, 66f); val e = o(54f, 54f)
-            cubicTo(c1.x, c1.y, c2.x, c2.y, e.x, e.y)
-        }
-        val seg = Path(); val m = PathMeasure(); m.setPath(full, false); m.getSegment(0f, m.length * br, seg, true)
-        drawPath(seg, Color.White, style = Stroke(w, cap = StrokeCap.Round))
-    }
-    val st = part(.45f, .75f)
-    if (st > 0f) drawLine(Color.White, o(54f, 54f), o(54f, 54f - 21f * st), w, StrokeCap.Round)
-    val ch = part(.68f, .95f)
-    if (ch > 0f) listOf(-1f, 1f).forEach { d ->
-        drawLine(Amber, o(54f, 31f), o(54f + d * 14f * ch, 31f + 14f * ch), 7.5f * k, StrokeCap.Round)
-    }
-    val n = part(0f, .2f)
-    listOf(40f, 68f).forEach { x -> drawCircle(Amber, 6f * k * n, o(x, 75f)) }
-}
-
-@Composable
-fun AppIcon(sz: Dp, modifier: Modifier = Modifier, progress: () -> Float = { 1f }) {
-    Canvas(modifier.size(sz).clip(RoundedCornerShape(sz * .28f))) {
-        drawRect(Brush.linearGradient(MarkBg, Offset.Zero, Offset(size.width, size.height)))
-        drawCircle(Brush.radialGradient(listOf(Color.White.copy(.28f), Color.Transparent), Offset(size.width * .25f, 0f), size.width), size.width, Offset(size.width * .25f, 0f))
-        val k = size.width / 72f
-        drawMark(k, -18f * k, -18f * k, progress())
-    }
-}
 
 /** Logo melayang dengan cincin orbit; bisa digeser. */
 @Composable
@@ -140,108 +99,6 @@ fun Skeleton(modifier: Modifier = Modifier) {
     }
 }
 
-private fun fl(a: Float, b: Float, t: Float) = a + (b - a) * t
-
-/**
- * Ikon yang "terbentuk": lingkaran kecil membesar jadi ubin membulat (sudut berubah dari bulat ke squircle),
- * logo tergambar goresan demi goresan, lalu kilau menyapu sekali. Semua state dibaca di fase draw.
- */
-@Composable
-fun FormingIcon(sz: Dp, modifier: Modifier = Modifier, form: () -> Float, draw: () -> Float, shine: () -> Float = { 0f }) {
-    Canvas(modifier.size(sz)) {
-        val f = form()
-        val s = size.width * fl(.38f, 1f, f.coerceIn(0f, 1.2f))
-        val off = (size.width - s) / 2f
-        val cr = s * fl(.5f, .28f, f.coerceIn(0f, 1f))
-        val clip = Path().apply { addRoundRect(RoundRect(off, off, off + s, off + s, CornerRadius(cr))) }
-        clipPath(clip) {
-            drawRect(Brush.linearGradient(MarkBg, Offset(off, off), Offset(off + s, off + s)))
-            drawCircle(Brush.radialGradient(listOf(Color.White.copy(.28f), Color.Transparent), Offset(off + s * .25f, off), s), s, Offset(off + s * .25f, off))
-            val k = s / 72f
-            drawMark(k, off - 18f * k, off - 18f * k, draw())
-            val sh = shine()
-            if (sh > 0f && sh < 1f) {
-                val x = fl(-.5f, 1.5f, sh) * s + off
-                drawRect(Brush.linearGradient(
-                    listOf(Color.Transparent, Color.White.copy(.38f), Color.Transparent),
-                    Offset(x - s * .25f, off), Offset(x + s * .25f, off + s * .5f)
-                ))
-            }
-        }
-    }
-}
-
-/** Pemuat berupa logo: goresan tergambar, tertahan sebentar, lalu memudar. Tanpa bar atau persen. */
-@Composable
-fun LogoLoader(sz: Dp = 44.dp, modifier: Modifier = Modifier) {
-    val v = rememberInfiniteTransition(label = "ll").animateFloat(0f, 1f, infiniteRepeatable(tween(2000, easing = LinearEasing)), label = "llv")
-    Box(modifier.size(sz).graphicsLayer {
-        val x = v.value
-        alpha = if (x > .85f) ((1f - x) / .15f).coerceIn(0f, 1f) else 1f
-    }) {
-        FormingIcon(sz, form = { 1f }, draw = { FastOutSlowInEasing.transform((v.value / .6f).coerceIn(0f, 1f)) })
-    }
-}
-
-/** Intro: ubin terbentuk, logo tergambar, kilau, lalu nama muncul huruf demi huruf. Tanpa progress bar. */
-@Composable
-fun Splash(onDone: () -> Unit) {
-    val form = remember { Animatable(0f) }
-    val ring = remember { Animatable(0f) }
-    val draw = remember { Animatable(0f) }
-    val shine = remember { Animatable(0f) }
-    val halo = remember { Animatable(0f) }
-    val tx = remember { Animatable(0f) }
-    val a = P.accent; val amber = Amber
-    LaunchedEffect(Unit) {
-        launch { halo.animateTo(1f, tween(1600, easing = FastOutSlowInEasing)) }
-        launch { ring.animateTo(1f, tween(950, easing = FastOutSlowInEasing)) }
-        launch { delay(200); form.animateTo(1f, spring(dampingRatio = .7f, stiffness = 150f)) }
-        launch { delay(560); draw.animateTo(1f, tween(1050, easing = CubicBezierEasing(.4f, 0f, .2f, 1f))) }
-        launch { delay(1450); shine.animateTo(1f, tween(800, easing = FastOutSlowInEasing)) }
-        launch { delay(1400); tx.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) }
-        delay(2650); onDone()
-    }
-    val name = "Kodex"
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Aurora(Modifier.fillMaxSize())
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(200.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val s = size.minDimension
-                    val h = halo.value
-                    drawCircle(Brush.radialGradient(listOf(a.copy(.34f * h), Color.Transparent), center, s * .5f), s * .5f, center)
-                    val f = form.value.coerceIn(0f, 1f)
-                    val al = (1f - ((f - .25f) / .75f).coerceIn(0f, 1f)) * .95f
-                    if (al > 0f) {
-                        val r = s * fl(.46f, .30f, f)
-                        val sweep = 360f * ring.value
-                        drawArc(
-                            Brush.linearGradient(listOf(a.copy(al), amber.copy(al)), Offset(center.x - r, center.y - r), Offset(center.x + r, center.y + r)),
-                            -90f, sweep, false, Offset(center.x - r, center.y - r), Size(r * 2, r * 2),
-                            style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round)
-                        )
-                    }
-                }
-                FormingIcon(112.dp, Modifier.graphicsLayer { alpha = (form.value * 3f).coerceIn(0f, 1f) },
-                    form = { form.value }, draw = { draw.value }, shine = { shine.value })
-            }
-            Spacer(Modifier.height(22.dp))
-            Row {
-                name.forEachIndexed { i, c ->
-                    Box(Modifier.graphicsLayer {
-                        val p = ((tx.value * (name.length + 4) - i) / 4f).coerceIn(0f, 1f)
-                        alpha = p; translationY = (1f - p) * 18.dp.toPx()
-                    }) { T(c.toString(), 38, FontWeight.ExtraBold, ls = -0.8f) }
-                }
-            }
-            Box(Modifier.graphicsLayer { alpha = ((tx.value - .55f) / .45f).coerceIn(0f, 1f) }) {
-                T("Dari HP langsung ke GitHub.", 16, color = P.mute)
-            }
-        }
-    }
-}
-
 /**
  * Navbar bawah gaya iOS terbaru: kapsul kaca melayang, lensa aktif meluncur & melar,
  * dan bisa digeser dengan jari untuk berpindah tab (ikon + label ikut membesar).
@@ -267,7 +124,7 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
     }
     Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 26.dp, vertical = 10.dp)) {
         BoxWithConstraints(
-            Modifier.fillMaxWidth().glass(RoundedCornerShape(rad(34)), strong = true).padding(6.dp)
+            Modifier.fillMaxWidth().background(P.card, RoundedCornerShape(rad(34))).glass(RoundedCornerShape(rad(34)), strong = true).padding(6.dp)
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
                         onDragStart = { drag = true; pick(it.x, size.width) },

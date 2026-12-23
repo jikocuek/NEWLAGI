@@ -86,11 +86,11 @@ object Api {
         return (0 until a.length()).map { a.getJSONObject(it).getString("name") }
     }
     fun list(full: String, path: String, branch: String): List<JSONObject> {
-        val a = JSONArray(call("GET", "$B/repos/$full/contents/${enc(path)}?ref=$branch"))
+        val a = JSONArray(call("GET", "$B/repos/$full/contents/${enc(path)}?ref=${enc(branch)}"))
         return (0 until a.length()).map { a.getJSONObject(it) }
     }
     fun put(full: String, path: String, bytes: ByteArray, msg: String, branch: String) {
-        val sha = runCatching { JSONObject(call("GET", "$B/repos/$full/contents/${enc(path)}?ref=$branch")).optString("sha") }.getOrNull()
+        val sha = runCatching { JSONObject(call("GET", "$B/repos/$full/contents/${enc(path)}?ref=${enc(branch)}")).optString("sha") }.getOrNull()
         val body = JSONObject().put("message", msg).put("branch", branch)
             .put("content", Base64.encodeToString(bytes, Base64.NO_WRAP))
         if (!sha.isNullOrEmpty()) body.put("sha", sha)
@@ -106,7 +106,7 @@ object Api {
      * Hasilnya hanya satu push event → hanya satu run GitHub Actions.
      * Mengembalikan SHA commit baru, atau null bila tidak ada perubahan sama sekali.
      */
-    fun commitTree(full: String, branch: String, msg: String, entries: List<Pair<String, String>>): String? {
+    fun commitTree(full: String, branch: String, msg: String, entries: List<Pair<String, String>>, exec: Set<String> = emptySet()): String? {
         var last: Exception? = null
         val ref = "$B/repos/$full/git/refs/heads/${enc(branch)}"
         repeat(2) {
@@ -115,7 +115,7 @@ object Api {
                 val baseTree = JSONObject(call("GET", "$B/repos/$full/git/commits/$parent")).getJSONObject("tree").getString("sha")
                 val arr = JSONArray()
                 entries.forEach { (path, sha) ->
-                    arr.put(JSONObject().put("path", path).put("mode", "100644").put("type", "blob").put("sha", sha))
+                    arr.put(JSONObject().put("path", path).put("mode", if (path in exec) "100755" else "100644").put("type", "blob").put("sha", sha))
                 }
                 val tree = JSONObject(call("POST", "$B/repos/$full/git/trees",
                     JSONObject().put("base_tree", baseTree).put("tree", arr))).getString("sha")
@@ -127,6 +127,17 @@ object Api {
             } catch (e: Exception) { last = e; Thread.sleep(800) }
         }
         throw last ?: Exception("commit gagal")
+    }
+
+    /** Repo tanpa commit menolak Git Data API, jadi buat commit awal (README) dulu. */
+    fun initIfEmpty(full: String) {
+        try { call("GET", "$B/repos/$full/commits?per_page=1") }
+        catch (e: ApiErr) {
+            if (e.code != 409) throw e
+            val text = "# " + full.substringAfter('/') + "\n"
+            call("PUT", "$B/repos/$full/contents/README.md", JSONObject().put("message", "Initial commit")
+                .put("content", Base64.encodeToString(text.toByteArray(), Base64.NO_WRAP)))
+        }
     }
 
     /** README mentah (teks). Kosong bila repo tidak punya README. */
@@ -151,14 +162,14 @@ object Api {
     }
 
     /** path -> sha blob untuk seluruh isi branch; null bila tidak bisa dibaca / terpotong (repo terlalu besar). */
-    fun treeShas(full: String, branch: String): Map<String, String>? {
+    fun treeShas(full: String, branch: String, exec: MutableSet<String>? = null): Map<String, String>? {
         val j = JSONObject(call("GET", "$B/repos/$full/git/trees/${enc(branch)}?recursive=1"))
         if (j.optBoolean("truncated")) return null
         val a = j.getJSONArray("tree")
         val m = HashMap<String, String>()
         for (i in 0 until a.length()) {
             val o = a.getJSONObject(i)
-            if (o.s("type") == "blob") m[o.s("path")] = o.s("sha")
+            if (o.s("type") == "blob") { m[o.s("path")] = o.s("sha"); if (o.s("mode") == "100755") exec?.add(o.s("path")) }
         }
         return m
     }

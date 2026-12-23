@@ -53,7 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 @Composable
-fun Login(loading: Boolean, err: String, onLogin: (String) -> Unit) {
+fun Login(loading: Boolean, err: String, onRetry: (() -> Unit)? = null, onLogin: (String) -> Unit) {
     var t by remember { mutableStateOf("") }
     var show by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
@@ -112,6 +112,7 @@ fun Login(loading: Boolean, err: String, onLogin: (String) -> Unit) {
                 AnimatedVisibility(err.isNotEmpty(), enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                     T(err, 13, color = P.danger)
                 }
+                if (onRetry != null && !loading) ELink("Coba lagi dengan token tersimpan") { onRetry() }
                 if (loading) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LogoLoader(40.dp) }
                 GradientButton(if (loading) "Memeriksa…" else "Masuk", enabled = !loading && t.isNotBlank(), glyph = G.Next) { onLogin(t) }
             }

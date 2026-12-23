@@ -2,6 +2,8 @@
 
 package com.gitpush.app
 
+import androidx.lifecycle.Lifecycle
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -351,7 +353,9 @@ fun Modifier.reveal(i: Int = 0): Modifier {
     return this.graphicsLayer {
         val v = a.value
         alpha = v.coerceIn(0f, 1f)
-        translationY = (1f - v) * 10.dp.toPx()
+        translationY = (1f - v) * 24.dp.toPx()
+        scaleX = .95f + .05f * v
+        scaleY = .95f + .05f * v
     }
 }
 
@@ -479,7 +483,6 @@ fun LargeTitle(title: String, sub: String? = null, modifier: Modifier = Modifier
             2 -> T(title.uppercase(), 32, FontWeight.ExtraBold, ls = -0.2f, max = 1, family = P.head)
             else -> {
                 T(title, 36, FontWeight.ExtraBold, ls = -0.9f, max = 1)
-                Box(Modifier.padding(top = 4.dp, bottom = 2.dp).width(36.dp).height(5.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(P.accent, P.indigo))))
             }
         }
         if (sub != null) T(sub, 15, color = P.mute, modifier = Modifier.padding(top = 2.dp))
@@ -746,13 +749,14 @@ fun LivePill(synced: String, onDark: Boolean = false) {
 
 /** Centered alert (sheet = false) or bottom sheet (sheet = true). */
 @Composable
-fun EDialog(onDismiss: () -> Unit, sheet: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
-    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        var vis by remember { mutableStateOf(false) }
+fun EDialog(onDismiss: () -> Unit, sheet: Boolean = false, locked: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    var vis by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    // locked = proses sedang berjalan, dialog tidak boleh ditutup
+    val dismiss: () -> Unit = { if (!locked) scope.launch { vis = false; delay(280); onDismiss() } }
+    Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         LaunchedEffect(Unit) { vis = true }
-        val scope = rememberCoroutineScope()
         val drag = remember { Animatable(0f) }
-        val dismiss: () -> Unit = { scope.launch { vis = false; delay(280); onDismiss() } }
         val outer = remember { MutableInteractionSource() }
         val inner = remember { MutableInteractionSource() }
         Box(
@@ -870,7 +874,11 @@ fun walk(d: DocumentFile, prefix: String, out: MutableList<Src>): Int {
 }
 
 /** Extracts a ZIP in memory, keeping its directory structure. Returns entries + count of skipped (unsafe/too big). */
-fun extractZip(ctx: Context, uri: Uri): Pair<List<Src>, Int> {
+/** Batas total isi file yang ditampung di memori, supaya tidak force close. */
+val MAX_TOTAL: Long get() = minOf(150L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 3)
+
+fun extractZip(ctx: Context, uri: Uri, budget: Long = MAX_TOTAL): Pair<List<Src>, Int> {
+    var used = 0L
     val raw = mutableListOf<Pair<String, ByteArray>>()
     var skipped = 0
     val ins = ctx.contentResolver.openInputStream(uri) ?: return emptyList<Src>() to 1
@@ -882,13 +890,14 @@ fun extractZip(ctx: Context, uri: Uri): Pair<List<Src>, Int> {
             val name = ze.name.replace('\\', '/').trimStart('/')
             val segs = name.split('/')
             if (name.isEmpty() || segs[0] == "__MACOSX" || segs.last() == ".DS_Store" || segs.last() == "Thumbs.db") continue
+            if (segs.any { it == ".git" }) continue
             if (segs.any { it == ".." }) { skipped++; continue }
             val bos = ByteArrayOutputStream(); var over = false
             while (true) {
                 val n = z.read(buf); if (n < 0) break
-                if (!over) { bos.write(buf, 0, n); if (bos.size() > MAX_FILE) { over = true; bos.reset() } }
+                if (!over) { bos.write(buf, 0, n); if (bos.size() > MAX_FILE || used + bos.size() > budget) { over = true; bos.reset() } }
             }
-            if (over) skipped++ else raw.add(name to bos.toByteArray())
+            if (over) skipped++ else { used += bos.size(); raw.add(name to bos.toByteArray()) }
         }
     }
     val tops = raw.map { it.first.substringBefore('/') }.distinct()
@@ -919,6 +928,7 @@ fun App() {
     SideEffect {
         val w = (ctx as? Activity)?.window
         if (w != null) {
+            w.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(pal.bg.toArgb()))
             val c = WindowCompat.getInsetsController(w, view)
             c.isAppearanceLightStatusBars = !dark
             c.isAppearanceLightNavigationBars = !dark
@@ -963,8 +973,11 @@ fun Root() {
         if (t != null) login(t) else { if (Vault.has(prefs)) Vault.clear(prefs); loading = false }
     }
     val welcomed = remember { prefs.getBoolean("w", false) }
-    var stage by remember { mutableIntStateOf(0) }   // 0 splash, 1 welcome, 2 app
-    AnimatedContent(
+    var stage by remember { mutableIntStateOf(if (welcomed || Vault.has(prefs)) 2 else 1) }   // 1 welcome, 2 app
+    var booting by remember { mutableStateOf(true) }
+    var reveal by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize()) {
+    if (reveal) AnimatedContent(
         stage, Modifier.fillMaxSize(),
         transitionSpec = {
             (fadeIn(tween(420, easing = SoftEase)) + scaleIn(tween(420, easing = SoftEase), initialScale = .97f)) togetherWith
@@ -973,13 +986,14 @@ fun Root() {
         label = "stage"
     ) { st ->
         when (st) {
-            0 -> Splash { stage = if (welcomed || Vault.has(prefs)) 2 else 1 }
             1 -> Welcome { prefs.edit().putBoolean("w", true).apply(); stage = 2 }
             else -> AnimatedContent(user, transitionSpec = { fadeIn(tween(420, easing = Ease)) togetherWith fadeOut(tween(240)) }, label = "root") { u ->
-                if (u == null) Login(loading, err) { login(it) }
-                else Main(u) { Vault.clear(prefs); Api.token = ""; user = null; err = "" }
+                if (u == null) Login(loading, err, onRetry = if (err.isNotEmpty() && Vault.has(prefs)) ({ Vault.load(prefs)?.let { login(it) }; Unit }) else null) { login(it) }
+                else Main(u) { Push.reset(); Vault.clear(prefs); Api.token = ""; user = null; err = "" }
             }
         }
+    }
+    if (booting) Splash(ready = !loading, onReveal = { reveal = true }, onDone = { booting = false })
     }
 }
 
@@ -1046,6 +1060,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
         while (true) {
             delay(20_000); n++
             if (!Cfg.autoSync) continue
+            if ((ctx as? ComponentActivity)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == false) continue
             runCatching { withContext(Dispatchers.IO) { Api.me() } }.onSuccess { me = it; rev++ }
             if (n % 2 == 0) runCatching { withContext(Dispatchers.IO) { Api.repos() } }
                 .onSuccess { repos = it; synced = clock.format(Date()) }
@@ -1134,122 +1149,109 @@ fun Main(u: JSONObject, logout: () -> Unit) {
 //  Dashboard (Repositori)
 // =====================================================================
 
+/** Satu kartu ringkas: identitas, angka utama, dan komposisi bahasa. */
 @Composable
-fun HeroCard(u: JSONObject, rev: Int, total: Int, pub: Int, priv: Int, synced: String, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(rad(30))
-    val a = P.accent; val b = P.indigo
+fun ProfileCard(
+    u: JSONObject, rev: Int, total: Int, pub: Int, size: String, synced: String,
+    langs: List<Map.Entry<String, Int>>, modifier: Modifier = Modifier
+) {
     val shown = u.s("name").ifEmpty { u.s("login") }
-    Column(
-        modifier.fillMaxWidth().clip(shape)
-            .background(Brush.linearGradient(listOf(a, b)))
-            .drawBehind {
-                val o = Offset(size.width, 0f)
-                listOf(.28f, .46f, .64f).forEach { drawCircle(Color.White.copy(.13f), size.width * it, o, style = androidx.compose.ui.graphics.drawscope.Stroke(1.5.dp.toPx())) }
-            }
-            .padding(20.dp)
-    ) {
+    Column(modifier.fillMaxWidth().glass(RoundedCornerShape(rad(22))).padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Avatar(u.s("avatar_url"), rev, shown, 56.dp, border = Color.White.copy(.85f))
-            Spacer(Modifier.width(14.dp))
+            SpinRing(56.dp) { Avatar(u.s("avatar_url"), rev, shown, 48.dp) }
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                T("Selamat datang,", 13, color = Color.White.copy(.75f), max = 1)
-                T(shown, 22, FontWeight.Bold, Color.White, ls = -0.3f, max = 1)
+                T(shown, 18, FontWeight.Bold, max = 1)
+                T("@${u.s("login")}", 13, color = P.mute, max = 1)
+            }
+            LivePill(synced)
+        }
+        Spacer(Modifier.height(16.dp))
+        Sep(0.dp)
+        Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
+            CardStat("${countUp(total)}", "Repo", Modifier.weight(1f))
+            CardStat("${countUp(pub)}", "Publik", Modifier.weight(1f))
+            CardStat("${countUp(total - pub)}", "Privat", Modifier.weight(1f))
+            CardStat(size, "Ukuran", Modifier.weight(1.4f))
+        }
+        val sum = langs.sumOf { it.value }
+        if (sum > 0) {
+            val top = langs.take(3)
+            val rest = sum - top.sumOf { it.value }
+            val other = P.mute.copy(.35f)
+            val grow = countUp(1000)
+            Row(Modifier.fillMaxWidth().height(8.dp).graphicsLayer { scaleX = grow / 1000f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, .5f) }
+                .clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                top.forEach { Box(Modifier.weight(it.value.toFloat()).fillMaxHeight().background(langColor(it.key))) }
+                if (rest > 0) Box(Modifier.weight(rest.toFloat()).fillMaxHeight().background(other))
+            }
+            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                top.forEach {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(langColor(it.key)))
+                        Spacer(Modifier.width(5.dp))
+                        T("${it.key} ${it.value * 100 / sum}%", 12, color = P.mute, max = 1)
+                    }
+                }
             }
         }
-        Spacer(Modifier.height(14.dp))
-        LivePill(synced, onDark = true)
-        Spacer(Modifier.height(20.dp))
-        Row(Modifier.fillMaxWidth()) {
-            HeroStat(total, "Total", Modifier.weight(1f))
-            HeroStat(pub, "Publik", Modifier.weight(1f))
-            HeroStat(priv, "Privat", Modifier.weight(1f))
-        }
     }
 }
 
 @Composable
-fun HeroStat(n: Int, label: String, modifier: Modifier = Modifier) {
-    val v by animateIntAsState(n, tween(900, easing = Ease), label = "cnt")
+private fun CardStat(value: String, label: String, modifier: Modifier) =
     Column(modifier) {
-        T("$v", 32, FontWeight.Bold, Color.White, ls = -0.5f, max = 1)
-        T(label, 13, color = Color.White.copy(.75f), max = 1)
-    }
-}
-
-@Composable
-fun StatTile(g: G, tint: Color, value: String, label: String, modifier: Modifier = Modifier) =
-    Column(modifier.glass(RoundedCornerShape(rad(24))).padding(14.dp)) {
-        IconTile(g, tint, 30.dp)
-        Spacer(Modifier.height(12.dp))
-        T(value, 22, FontWeight.Bold, ls = -0.3f, max = 1)
+        T(value, 20, FontWeight.Bold, ls = -0.4f, max = 1)
         T(label, 12, color = P.mute, max = 1)
     }
 
-@Composable
-fun LangCard(langs: List<Map.Entry<String, Int>>, modifier: Modifier = Modifier) {
-    val total = langs.sumOf { it.value }.coerceAtLeast(1)
-    val shown = langs.take(5)
-    Column(modifier.fillMaxWidth().glass(RoundedCornerShape(rad(24))).padding(16.dp)) {
-        T("Bahasa pemrograman", 15, FontWeight.SemiBold)
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape)) {
-            shown.forEach { Box(Modifier.weight(it.value.toFloat()).fillMaxHeight().background(langColor(it.key))) }
-        }
-        Spacer(Modifier.height(12.dp))
-        shown.forEach { e ->
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(9.dp).clip(CircleShape).background(langColor(e.key)))
-                Spacer(Modifier.width(10.dp))
-                T(e.key, 14, max = 1, modifier = Modifier.weight(1f))
-                T("${e.value} repo · ${e.value * 100 / total}%", 13, color = P.mute, max = 1)
-            }
-        }
+/** "2 jam lalu" dari waktu ISO GitHub; kosong bila tidak terbaca. */
+private fun ago(iso: String): String = runCatching {
+    val m = (System.currentTimeMillis() - java.time.Instant.parse(iso).toEpochMilli()) / 60_000
+    when {
+        m < 1 -> "baru saja"
+        m < 60 -> "$m menit lalu"
+        m < 1440 -> "${m / 60} jam lalu"
+        m < 43_200 -> "${m / 1440} hari lalu"
+        m < 525_600 -> "${m / 43_200} bulan lalu"
+        else -> "${m / 525_600} tahun lalu"
     }
-}
-
-@Composable
-fun CardAction(text: String, color: Color, modifier: Modifier = Modifier, onClick: () -> Unit) =
-    Box(modifier.height(46.dp).pressable(hl = true, onClick = onClick), contentAlignment = Alignment.Center) {
-        T(text, 16, FontWeight.Medium, color, max = 1)
-    }
+}.getOrDefault("")
 
 @Composable
 fun RepoCard(r: JSONObject, onBrowse: () -> Unit, onPush: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
     val priv = r.optBoolean("private")
     val lang = r.s("language")
-    val tint = if (priv) P.orange else P.accent
-    Column(modifier.fillMaxWidth().glass(RoundedCornerShape(rad(24)))) {
-        Row(Modifier.fillMaxWidth().pressable(hl = true) { onBrowse() }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconTile(if (priv) G.Lock else G.Folder, tint, 44.dp)
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                T(r.s("name"), 17, FontWeight.SemiBold, ls = -0.2f, max = 1)
-                if (r.s("description").isNotEmpty()) T(r.s("description"), 14, color = P.mute, lh = 19f, max = 2)
-                Row(Modifier.padding(top = 5.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    T(if (priv) "Privat" else "Publik", 11, FontWeight.SemiBold, tint, max = 1,
-                        modifier = Modifier.clip(CircleShape).background(tint.copy(.14f)).padding(horizontal = 8.dp, vertical = 3.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Glyph(G.Star, P.orange, 12.dp, filled = true)
-                        Spacer(Modifier.width(3.dp))
-                        T("${r.optInt("stargazers_count")}", 12, color = P.mute, max = 1)
-                    }
-                    if (lang.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(langColor(lang)))
-                        Spacer(Modifier.width(5.dp))
-                        T(lang, 12, color = P.mute, max = 1)
-                    }
-                }
-            }
-            Spacer(Modifier.width(8.dp))
-            Glyph(G.Next, P.mute.copy(.6f), 14.dp)
+    val stars = r.optInt("stargazers_count")
+    Column(modifier.fillMaxWidth().glass(RoundedCornerShape(rad(18))).pressable(hl = true) { onBrowse() }.padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Glyph(if (priv) G.Lock else G.Folder, P.accent, 18.dp)
+            Spacer(Modifier.width(9.dp))
+            T(r.s("name"), 16, FontWeight.Bold, ls = -0.2f, max = 1, modifier = Modifier.weight(1f))
+            if (priv) T("Privat", 11, FontWeight.SemiBold, P.mute, max = 1,
+                modifier = Modifier.clip(CircleShape).background(P.fill).padding(horizontal = 8.dp, vertical = 3.dp))
         }
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(Triple("Buka", P.accent, onBrowse), Triple("Push", P.accent, onPush), Triple("Hapus", P.danger, onDelete)).forEach { (label, c, act) ->
-                val main = label == "Push"
-                Box(Modifier.weight(1f).pressable(scale = .92f, onClick = act).clip(CircleShape)
-                    .background(if (main) c.copy(.15f) else P.fill).padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
-                    T(label, 14, FontWeight.SemiBold, if (label == "Buka") P.ink else c, max = 1)
+        if (r.s("description").isNotEmpty()) T(r.s("description"), 13, color = P.mute, lh = 18f, max = 2, modifier = Modifier.padding(top = 6.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (lang.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(langColor(lang)))
+                    Spacer(Modifier.width(5.dp))
+                    T(lang, 12, color = P.mute, max = 1)
                 }
+                if (stars > 0) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Glyph(G.Star, P.orange, 12.dp, filled = true)
+                    Spacer(Modifier.width(3.dp))
+                    T("$stars", 12, color = P.mute, max = 1)
+                }
+                T(ago(r.s("pushed_at")), 12, color = P.mute, max = 1)
+            }
+            Box(Modifier.size(34.dp).pressable(scale = .9f, onClick = onDelete).clip(CircleShape), contentAlignment = Alignment.Center) {
+                Glyph(G.Trash, P.mute, 17.dp)
+            }
+            Spacer(Modifier.width(6.dp))
+            Box(Modifier.pressable(scale = .93f, onClick = onPush).clip(CircleShape).background(P.accent).padding(horizontal = 18.dp, vertical = 8.dp)) {
+                T("Push", 13, FontWeight.Bold, Color.White, max = 1)
             }
         }
     }
@@ -1270,7 +1272,6 @@ fun ReposTab(
     if (dlg) CreateRepoDialog({ dlg = false }, { reload() })
 
     val pub = remember(repos) { repos.count { !it.optBoolean("private") } }
-    val stars = remember(repos) { repos.sumOf { it.optInt("stargazers_count") } }
     val kb = remember(repos) { repos.sumOf { it.optLong("size") } }
     val langs = remember(repos) {
         repos.map { it.s("language") }.filter { it.isNotEmpty() }
@@ -1282,22 +1283,13 @@ fun ReposTab(
             Modifier.fillMaxSize().rubberBand(), state = st,
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = top, bottom = 120.dp)
         ) {
-            item { LargeTitle("Repositori", "${repos.size} repository dalam koleksimu") }
-            item { HeroCard(u, rev, repos.size, pub, repos.size - pub, synced, Modifier.padding(top = 10.dp).reveal(1)) }
+            item { LargeTitle("Repositori") }
             item {
-                Row(Modifier.padding(top = 12.dp).reveal(2), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StatTile(G.Star, P.orange, "$stars", "Bintang", Modifier.weight(1f))
-                    StatTile(G.Globe, P.indigo, "${langs.size}", "Bahasa", Modifier.weight(1f))
-                    StatTile(G.Folder, P.green, fmt(kb * 1024), "Ukuran", Modifier.weight(1f))
-                }
+                ProfileCard(u, rev, repos.size, pub, fmt(kb * 1024), synced, langs, Modifier.padding(top = 6.dp).reveal(1))
             }
-            if (langs.isNotEmpty()) item { LangCard(langs, Modifier.padding(top = 12.dp).reveal(3)) }
             item {
                 Column(Modifier.fillMaxWidth()) {
-                    Row(Modifier.padding(top = 26.dp, bottom = 12.dp), verticalAlignment = Alignment.Bottom) {
-                        T("Repository", 22, FontWeight.Bold, ls = -0.3f, modifier = Modifier.weight(1f))
-                        T("${list.size}", 15, color = P.mute)
-                    }
+                    Spacer(Modifier.height(16.dp))
                     SearchBar(q, { q = it })
                     Spacer(Modifier.height(6.dp))
                     AnimatedVisibility(loading, enter = fadeIn(), exit = fadeOut()) {
@@ -1358,7 +1350,7 @@ fun CreateRepoDialog(close: () -> Unit, done: () -> Unit) {
             catch (e: Exception) { err = e.message ?: "Gagal"; busy = false }
         }
     }
-    EDialog(close, sheet = true) {
+    EDialog(close, sheet = true, locked = busy) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Box(
                 Modifier.size(52.dp).clip(RoundedCornerShape(rad(16)))
@@ -1371,7 +1363,7 @@ fun CreateRepoDialog(close: () -> Unit, done: () -> Unit) {
                 T("Tempat baru untuk kodemu", 14, color = P.mute, max = 1)
             }
             Box(
-                Modifier.size(34.dp).clip(CircleShape).background(P.fill).pressable(scale = .9f) { close() },
+                Modifier.size(34.dp).clip(CircleShape).background(P.fill).pressable(scale = .9f) { if (!busy) close() },
                 contentAlignment = Alignment.Center
             ) { Glyph(G.Plus, P.mute, 16.dp, modifier = Modifier.graphicsLayer { rotationZ = 45f }) }
         }
@@ -1402,7 +1394,7 @@ fun DeleteRepoDialog(repo: JSONObject, onDismiss: () -> Unit, onDone: () -> Unit
     var typed by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf("") }
-    EDialog(onDismiss) {
+    EDialog(onDismiss, locked = busy) {
         T("Hapus $name?", 20, FontWeight.Bold, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         T("$full beserta seluruh file, issue, dan riwayat commit akan dihapus permanen. Tindakan ini tidak bisa dibatalkan.",
             14, color = P.mute, lh = 20f, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
@@ -1417,7 +1409,7 @@ fun DeleteRepoDialog(repo: JSONObject, onDismiss: () -> Unit, onDone: () -> Unit
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            EButton("Batal", Modifier.weight(1f), BK.Tinted) { onDismiss() }
+            EButton("Batal", Modifier.weight(1f), BK.Tinted, enabled = !busy) { onDismiss() }
             EButton(if (busy) "Menghapus…" else "Hapus", Modifier.weight(1f), BK.Danger, enabled = typed == name && !busy) {
                 scope.launch {
                     busy = true; err = ""
@@ -1452,7 +1444,7 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
         vm.items = (vm.items + add).distinctBy { (it.root ?: "") + "|" + it.path }
         vm.note = buildString {
             if (zips > 0) append("$zips ZIP diekstrak. ")
-            if (skipped > 0) append("$skipped file dilewati (tidak aman / > ${fmt(MAX_FILE)}).")
+            if (skipped > 0) append("$skipped file dilewati (tidak aman, > ${fmt(MAX_FILE)}, atau total terlalu besar).")
         }.trim()
     }
 
@@ -1464,18 +1456,20 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
             val auto = vm.autoZip
             val res = withContext(Dispatchers.IO) {
                 val out = mutableListOf<Src>(); var sk = 0; var zips = 0
+                var held = vm.items.sumOf { it.bytes?.size?.toLong() ?: 0L }
                 us.forEach { u ->
                     if (!readNow) runCatching { ctx.contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
                     val (n, sz) = fileInfo(ctx, u)
                     if (isJunk(n)) return@forEach
                     if (auto && n.endsWith(".zip", true)) {
-                        try { val r = extractZip(ctx, u); out += r.first; sk += r.second; zips++ } catch (e: Exception) { sk++ }
+                        try { val r = extractZip(ctx, u, (MAX_TOTAL - held).coerceAtLeast(0L)); out += r.first; held += r.first.sumOf { it.size }; sk += r.second; zips++ }
+                        catch (e: Exception) { sk++ } catch (e: OutOfMemoryError) { sk++ }
                     } else if (sz > MAX_FILE) { sk++ }
                     else if (readNow) {
                         try {
                             val b = ctx.contentResolver.openInputStream(u)!!.use { it.readBytes() }
-                            if (b.size > MAX_FILE) sk++ else out += Src(n, bytes = b, size = b.size.toLong())
-                        } catch (e: Exception) { sk++ }
+                            if (b.size > MAX_FILE || held + b.size > MAX_TOTAL) sk++ else { held += b.size; out += Src(n, bytes = b, size = b.size.toLong()) }
+                        } catch (e: Exception) { sk++ } catch (e: OutOfMemoryError) { sk++ }
                     } else { out += Src(n, u, size = sz) }
                 }
                 Triple(out, sk, zips)
@@ -1593,11 +1587,16 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
             }
 
             PushStep(3, "Kirim", vm.resultUrl.isNotEmpty() && !vm.busy, Modifier.reveal(3), last = true) {
+                val finished = vm.resultUrl.isNotEmpty() && !vm.busy
+                AnimatedVisibility(vm.busy || finished, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                    PushFlight(vm.busy, finished, vm.prog)
+                }
                 EButton(
                     if (vm.busy) "Mengirim ${vm.done}/${vm.items.size}…"
                     else if (full == null) "Pilih repository dulu"
                     else if (vm.items.isEmpty()) "Pilih file dulu"
                     else "Push ${vm.items.size} file",
+                    modifier = Modifier.fillMaxWidth().then(if (Cfg.style == 2) Modifier else Modifier.clip(RoundedCornerShape(rad(14))).shimmer(ready)),
                     enabled = ready
                 ) { start() }
                 AnimatedVisibility(vm.busy || vm.prog > 0f, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {

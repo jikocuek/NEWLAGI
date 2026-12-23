@@ -1,5 +1,6 @@
 package com.gitpush.app
 
+import kotlinx.coroutines.Job
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
@@ -24,6 +25,18 @@ object Push {
     val vm = PushVM()
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    private var job: Job? = null
+
+    /** Dipanggil saat keluar akun: hentikan proses dan kosongkan semua sisa data. */
+    fun reset() {
+        job?.cancel(); vm.watch?.cancel()
+        vm.busy = false; vm.watching = false; vm.picking = false
+        vm.items = emptyList(); vm.log.clear(); vm.prog = 0f; vm.done = 0; vm.total = 0
+        vm.folder = ""; vm.msg = "Update via Kodex"; vm.branch = ""; vm.branchRepo = ""; vm.branches = emptyList()
+        vm.note = ""; vm.summary = ""; vm.resultUrl = ""; vm.runState = 0; vm.runText = ""; vm.runUrl = ""
+        Incoming.uris = emptyList()
+    }
+
     fun start(ctx: Context, full: String, br: String, buzz: () -> Unit) {
         if (vm.busy || vm.items.isEmpty()) return
         val app = ctx.applicationContext
@@ -31,8 +44,9 @@ object Push {
         vm.total = vm.items.size
         vm.watch?.cancel(); vm.runState = 0
         runCatching { ContextCompat.startForegroundService(app, Intent(app, PushService::class.java)) }
-        scope.launch {
+        job = scope.launch {
             try { execute(app, full, br, buzz) }
+            catch (c: kotlin.coroutines.cancellation.CancellationException) { throw c }
             catch (x: Exception) {
                 vm.log.add(LogLine(false, "Push berhenti — ${x.message ?: "gagal"}"))
                 vm.summary = "Push gagal: ${x.message ?: "kesalahan tak dikenal"}"
@@ -47,7 +61,11 @@ object Push {
         val entries = LinkedHashMap<String, String>()   // path -> blob sha
         var unchanged = 0
         // 0) baca isi branch supaya file yang identik tidak perlu diunggah lagi
-        val existing = withContext(Dispatchers.IO) { runCatching { Api.treeShas(full, br) }.getOrNull() }
+        val exec = HashSet<String>()
+        val existing = withContext(Dispatchers.IO) {
+            Api.initIfEmpty(full)
+            runCatching { Api.treeShas(full, br, exec) }.getOrNull()
+        }
         // 1) unggah blob paralel (maks 4; file besar satu-satu agar memori aman). Belum ada commit → belum memicu Actions
         val sem = Semaphore(4); val big = Semaphore(1)
         class PRes(val e: Src, val path: String, val sha: String?, val same: Boolean, val err: String?)
@@ -80,7 +98,7 @@ object Push {
         var newSha: String? = null
         if (entries.isNotEmpty()) {
             try {
-                newSha = withContext(Dispatchers.IO) { Api.commitTree(full, br, msg, entries.toList()) }
+                newSha = withContext(Dispatchers.IO) { Api.commitTree(full, br, msg, entries.toList(), exec) }
                 val c = newSha
                 vm.log.add(LogLine(true, if (c == null) "Tidak ada perubahan — commit dilewati" else "1 commit untuk ${entries.size} file (${c.take(7)})"))
             } catch (x: Exception) {
@@ -93,7 +111,7 @@ object Push {
         val ok = if (commitOk) snap.size - failed.size else 0
         vm.summary = "Selesai — $ok dari ${snap.size} file berhasil"
         vm.log.add(LogLine(ok == snap.size, vm.summary))
-        vm.items = failed
+        vm.items = vm.items.filter { it in failed || it !in snap }
         if (ok > 0) { vm.resultUrl = "https://github.com/$full/tree/$br"; if (Cfg.haptic) runCatching { buzz() } }
         val watchSha = newSha
         if (watchSha != null) {

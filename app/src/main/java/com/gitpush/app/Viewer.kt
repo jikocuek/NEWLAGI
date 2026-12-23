@@ -393,10 +393,22 @@ fun FileEditor(
     val changed = isNew || text != initial
     val name = path.trimEnd('/').substringAfterLast('/').ifEmpty { "file" }
 
-    Dialog(onDismissRequest = { if (!saving) onClose() }, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    var ask by remember { mutableStateOf(false) }
+    val dirty = text != initial || (isNew && path != startPath)
+    val tryClose: () -> Unit = { if (!saving) { if (dirty) ask = true else onClose() } }
+
+    Dialog(onDismissRequest = tryClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        if (ask) EDialog({ ask = false }) {
+            T("Buang perubahan?", 20, FontWeight.Bold, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            T("Teks yang belum disimpan akan hilang.", 14, color = P.mute, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                EButton("Lanjut edit", Modifier.weight(1f), BK.Tinted) { ask = false }
+                EButton("Buang", Modifier.weight(1f), BK.Danger) { ask = false; onClose() }
+            }
+        }
         Column(Modifier.fillMaxSize().background(P.bg).systemBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                ELink("Batal", size = 16) { if (!saving) onClose() }
+                ELink("Batal", size = 16) { tryClose() }
                 T(if (isNew) "File baru" else "Edit $name", 16, FontWeight.Bold, max = 1, align = TextAlign.Center, modifier = Modifier.weight(1f))
                 ELink(if (saving) "Menyimpan…" else "Simpan", size = 16, color = if (changed && !saving) P.accent else P.mute) {
                     if (!changed || saving) return@ELink

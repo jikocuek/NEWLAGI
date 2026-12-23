@@ -45,7 +45,7 @@ object UpdateNotifier {
             .setContentTitle("Pembaruan Kodex tersedia")
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text + "\n" + info.notes.trim().take(240) + "\n\nKetuk untuk memperbarui."))
-            .setColor(0xFF3558D4.toInt())
+            .setColor(0xFF087A66.toInt())
             .setAutoCancel(true)
             .setContentIntent(pi)
             .build()

@@ -70,7 +70,7 @@ fun PushStep(n: Int, title: String, done: Boolean, modifier: Modifier = Modifier
 @Composable
 fun SourceTile(g: G, title: String, sub: String, modifier: Modifier = Modifier, onClick: () -> Unit) =
     Column(modifier.pressable(scale = .95f, onClick = onClick).glass(androidx.compose.foundation.shape.RoundedCornerShape(rad(20))).padding(14.dp)) {
-        IconTile(g, P.accent, 38.dp)
+        Box(Modifier.bob(if (g == G.Folder) 500 else 0)) { IconTile(g, P.accent, 38.dp) }
         Spacer(Modifier.height(12.dp))
         T(title, 16, FontWeight.Bold, max = 1)
         T(sub, 12, color = P.mute, max = 2, lh = 16f)

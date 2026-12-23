@@ -65,7 +65,7 @@ class PushService : Service() {
             .setSmallIcon(R.drawable.ic_notif)
             .setContentTitle(if (finished) "Kodex selesai" else "Kodex sedang bekerja")
             .setContentText(text)
-            .setColor(0xFF3558D4.toInt())
+            .setColor(0xFF087A66.toInt())
             .setContentIntent(pi)
             .setOnlyAlertOnce(true)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))

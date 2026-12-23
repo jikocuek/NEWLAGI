@@ -1,5 +1,7 @@
 package com.gitpush.app
 
+import androidx.activity.ComponentActivity
+import androidx.lifecycle.Lifecycle
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -95,7 +97,10 @@ fun RepoDetail(r0: JSONObject, back: String = "Kembali", close: () -> Unit) {
     BackHandler { up() }
 
     // Sinkron live
-    LaunchedEffect(full) { while (true) { delay(20_000); tick++ } }
+    val host = LocalContext.current as? ComponentActivity
+    LaunchedEffect(full) {
+        while (true) { delay(20_000); if (host?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) != false) tick++ }
+    }
     LaunchedEffect(full, tick) {
         runCatching { withContext(Dispatchers.IO) { Api.repoInfo(full) } }.onSuccess { info = it; synced = clockFmt.format(Date()) }
         runCatching { withContext(Dispatchers.IO) { Api.releases(full) } }.onSuccess { rels = it }
@@ -131,11 +136,11 @@ fun RepoDetail(r0: JSONObject, back: String = "Kembali", close: () -> Unit) {
     )
     del?.let { f ->
         var busy by remember(f.s("path")) { mutableStateOf(false) }
-        EDialog({ del = null }) {
+        EDialog({ del = null }, locked = busy) {
             T("Hapus file ini?", 20, FontWeight.Bold, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             T(f.s("path"), 13, color = P.mute, family = Mono, lh = 18f, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                EButton("Batal", Modifier.weight(1f), BK.Tinted) { del = null }
+                EButton("Batal", Modifier.weight(1f), BK.Tinted, enabled = !busy) { del = null }
                 EButton(if (busy) "Menghapus…" else "Hapus", Modifier.weight(1f), BK.Danger, enabled = !busy) {
                     scope.launch {
                         busy = true
