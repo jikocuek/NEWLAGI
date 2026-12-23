@@ -84,6 +84,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -335,14 +336,35 @@ fun T(
     textAlign = align, maxLines = max, overflow = TextOverflow.Ellipsis
 )
 
-/** Target ketuk: hanya sorotan tipis saat ditekan, tanpa animasi. */
+/** Staggered fade + gentle rise — soft, no bounce, no lag. */
 @Composable
-fun Modifier.pressable(enabled: Boolean = true, scale: Float = 1f, hl: Boolean = false, onClick: () -> Unit): Modifier {
+fun Modifier.reveal(i: Int = 0): Modifier {
+    if (!Cfg.anim) return this
+    var shown by rememberSaveable { mutableStateOf(false) }   // animasi masuk cukup sekali
+    LaunchedEffect(Unit) {
+        if (!shown && i in 1..6) delay(i * 16L)   // stagger lebih rapat → terasa satu aliran
+        shown = true
+    }
+    val a = animateFloatAsState(if (shown) 1f else 0f, spring(dampingRatio = .72f, stiffness = 420f), label = "reveal")
+    return this.graphicsLayer {
+        val v = a.value
+        alpha = v.coerceIn(0f, 1f)
+        translationY = (1f - v) * 24.dp.toPx()
+        scaleX = .95f + .05f * v
+        scaleY = .95f + .05f * v
+    }
+}
+
+/** Tap target: soft spring scale (buttons) atau highlight abu-abu (list rows). */
+@Composable
+fun Modifier.pressable(enabled: Boolean = true, scale: Float = .97f, hl: Boolean = false, onClick: () -> Unit): Modifier {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
+    val s = animateFloatAsState(if (pressed) (if (hl) .975f else scale) else 1f, spring(dampingRatio = .45f, stiffness = 600f), label = "press")
     val ink = P.ink
-    return this.drawBehind { if (pressed && hl) drawRect(ink.copy(.07f)) }
-        .graphicsLayer { alpha = if (pressed && !hl) .7f else 1f }
+    val hc = animateFloatAsState(if (pressed && hl) 1f else 0f, tween(120, easing = SoftEase), label = "hl")
+    return this.graphicsLayer { scaleX = s.value; scaleY = s.value }
+        .drawBehind { if (hc.value > 0f) drawRect(ink.copy(.07f * hc.value)) }
         .clickable(interactionSource = src, indication = null, enabled = enabled, onClick = onClick)
 }
 
@@ -426,7 +448,7 @@ fun Group(
         if (header != null) T(header, 13, FontWeight.SemiBold, P.mute, max = 1,
             modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
         Column(
-            Modifier.fillMaxWidth().glass(RoundedCornerShape(rad(14))),
+            Modifier.fillMaxWidth().animateContentSize(spring(dampingRatio = .9f, stiffness = 500f)).glass(RoundedCornerShape(rad(14))),
             content = content
         )
         if (footer != null) T(footer, 13, color = P.mute, lh = 18f, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 7.dp))
@@ -523,14 +545,16 @@ fun FieldRow(label: String, v: String, on: (String) -> Unit, hint: String = "", 
 @Composable
 fun ESwitch(on: Boolean, onChange: (Boolean) -> Unit) {
     val haptic = LocalHapticFeedback.current
-    val x = if (on) 20.dp else 0.dp
-    val track = if (on) P.accent else P.mute.copy(.3f)
+    val x by animateDpAsState(if (on) 20.dp else 0.dp, spring(dampingRatio = .82f, stiffness = 380f), label = "sw")
+    val track by animateColorAsState(if (on) P.green else P.mute.copy(.3f), tween(200, easing = SoftEase), label = "st")
     Box(
         Modifier.width(51.dp).height(31.dp).clip(CircleShape).background(track)
             .pressable(scale = 1f) { if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onChange(!on) }
             .padding(2.dp)
     ) {
-        Box(Modifier.offset(x = x).size(27.dp).background(Color.White, CircleShape))
+        Box(Modifier.offset(x = x).size(27.dp).shadow(3.dp, CircleShape).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+            AnimatedVisibility(on, enter = scaleIn(spring(dampingRatio = .5f)) + fadeIn(), exit = scaleOut() + fadeOut()) { Glyph(G.Check, P.green, 14.dp) }
+        }
     }
 }
 
@@ -619,7 +643,7 @@ fun Avatar(url: String, rev: Int, name: String, size: Dp, border: Color? = null,
             .then(if (border != null) Modifier.border(2.dp, border, CircleShape) else Modifier),
         contentAlignment = Alignment.Center
     ) {
-        raw.let { b ->
+        Crossfade(raw, animationSpec = tween(500), label = "avatar") { b ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (b != null) {
                     val ib = remember(b) { b.asImageBitmap() }
@@ -631,8 +655,18 @@ fun Avatar(url: String, rev: Int, name: String, size: Dp, border: Color? = null,
 }
 
 @Composable
-fun LivePill(synced: String, onDark: Boolean = false) =
-    T(if (synced.isEmpty()) "Menyinkronkan…" else "Sinkron $synced", 12, color = if (onDark) Color.White else P.mute, max = 1)
+fun LivePill(synced: String, onDark: Boolean = false) {
+    val t = rememberInfiniteTransition(label = "live")
+    val a by t.animateFloat(.35f, 1f, infiniteRepeatable(tween(900, easing = Ease), RepeatMode.Reverse), label = "la")
+    Row(
+        Modifier.clip(CircleShape).background(if (onDark) Color.White.copy(.18f) else P.fill).padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(7.dp).graphicsLayer { alpha = a }.clip(CircleShape).background(P.green))
+        Spacer(Modifier.width(6.dp))
+        T(if (synced.isEmpty()) "Menyinkronkan…" else "Live · $synced", 12, FontWeight.Medium, if (onDark) Color.White else P.mute, max = 1)
+    }
+}
 
 /** Centered alert (sheet = false) or bottom sheet (sheet = true). */
 @Composable
@@ -653,9 +687,9 @@ fun EDialog(onDismiss: () -> Unit, sheet: Boolean = false, locked: Boolean = fal
         ) {
             AnimatedVisibility(
                 vis,
-                enter = if (sheet) slideInVertically(tween(200)) { it }
-                    else fadeIn(tween(150)),
-                exit = if (sheet) slideOutVertically(tween(180)) { it } else fadeOut(tween(180))
+                enter = if (sheet) slideInVertically(tween(IOS_MS, easing = IosEase)) { it }
+                    else fadeIn(tween(220, easing = IosEase)) + scaleIn(tween(300, easing = IosEase), initialScale = 1.08f),
+                exit = if (sheet) slideOutVertically(tween(280, easing = IosEase)) { it } else fadeOut(tween(180))
             ) {
                 if (sheet) Column(
                     Modifier.fillMaxWidth().graphicsLayer { translationY = drag.value }
@@ -833,7 +867,7 @@ fun App() {
     ) {
         MaterialTheme(colorScheme = scheme) {
             CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
-                Box(Modifier.fillMaxSize()) { Backdrop(); Root() }
+                Box(Modifier.fillMaxSize()) { Backdrop(); Root(); CelebrateOverlay() }
             }
         }
     }
@@ -870,12 +904,15 @@ fun Root() {
     Box(Modifier.fillMaxSize()) {
     if (reveal) AnimatedContent(
         stage, Modifier.fillMaxSize(),
-        transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(100)) },
+        transitionSpec = {
+            (fadeIn(tween(420, easing = SoftEase)) + scaleIn(tween(420, easing = SoftEase), initialScale = .97f)) togetherWith
+                (fadeOut(tween(220)) + scaleOut(tween(280, easing = SoftEase), targetScale = 1.02f))
+        },
         label = "stage"
     ) { st ->
         when (st) {
             1 -> Welcome { prefs.edit().putBoolean("w", true).apply(); stage = 2 }
-            else -> AnimatedContent(user, transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(100)) }, label = "root") { u ->
+            else -> AnimatedContent(user, transitionSpec = { fadeIn(tween(420, easing = Ease)) togetherWith fadeOut(tween(240)) }, label = "root") { u ->
                 if (u == null) Login(loading, err, onRetry = if (err.isNotEmpty() && Vault.has(prefs)) ({ Vault.load(prefs)?.let { login(it) }; Unit }) else null) { login(it) }
                 else Main(u) { Push.reset(); Vault.clear(prefs); Api.token = ""; user = null; err = "" }
             }
@@ -985,12 +1022,21 @@ fun Main(u: JSONObject, logout: () -> Unit) {
 
     val holder = rememberSaveableStateHolder()
     Box(Modifier.fillMaxSize().background(P.bg)) {
-        AnimatedContent(browse, transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(100)) }, label = "browse") { b ->
+        AnimatedContent(browse, transitionSpec = { iosNav(targetState != null, if (targetState != null) 1f else 0f) }, label = "browse") { b ->
             if (b != null) Box(Modifier.fillMaxSize().background(P.bg)) { RepoDetail(b, "Kembali") { browse = null } }
             else Column(Modifier.fillMaxSize()) {
                 Box(Modifier.weight(1f).fillMaxWidth()) {
-                    holder.SaveableStateProvider(tab) {
-                        when (tab) {
+                    AnimatedContent(
+                        tab, Modifier.fillMaxSize(),
+                        transitionSpec = {
+                            val dir = if (targetState > initialState) 1 else -1
+                            (slideInHorizontally(spring(dampingRatio = .86f, stiffness = 380f)) { it / 4 * dir } + fadeIn(tween(200)) + scaleIn(initialScale = .96f)) togetherWith
+                                (slideOutHorizontally(spring(dampingRatio = 1f, stiffness = 380f)) { -it / 4 * dir } + fadeOut(tween(140)))
+                        },
+                        label = "tab"
+                    ) { t ->
+                    holder.SaveableStateProvider(t) {
+                        when (t) {
                             0 -> HomeTab(me, rev, repos, loading, err, synced, ::reload,
                                 onBrowse = { browse = it }, onPush = { if (it != null) sel = it; tab = 2 },
                                 onCreate = { createDlg = true }, onRepos = { tab = 1 },
@@ -1003,21 +1049,32 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                                 upd = newVer, onUpdate = { updateBack = 0; screen = 3 })
                         }
                     }
+                    }
                 }
                 TabBar(tab) { tab = it }
             }
         }
         BackHandler(enabled = screen == 0 && browse == null && tab != 0) { tab = 0 }
-        if (screen != 0) Box(Modifier.fillMaxSize().background(P.bg).pointerInput(Unit) { detectTapGestures { } }) {
-            when (screen) {
-                1 -> SettingsScreen(
-                    login = me.s("login"),
-                    close = { screen = 0 },
-                    onAbout = { aboutBack = 1; screen = 2 },
-                    onUpdate = { updateBack = 1; screen = 3 }
-                )
-                2 -> AboutScreen(close = { screen = aboutBack })
-                else -> UpdateScreen(login = me.s("login"), close = { screen = updateBack })
+        AnimatedContent(
+            screen, Modifier.fillMaxSize(),
+            transitionSpec = {
+                fun depth(x: Int) = if (x == 0) 0 else if (x == 1) 1 else 2
+                iosNav(depth(targetState) > depth(initialState), depth(targetState).toFloat())
+            },
+            label = "overlay"
+        ) { sc ->
+            if (sc == 0) Box(Modifier.fillMaxSize())
+            else Box(Modifier.fillMaxSize().background(P.bg).pointerInput(Unit) { detectTapGestures { } }) {
+                when (sc) {
+                    1 -> SettingsScreen(
+                        login = me.s("login"),
+                        close = { screen = 0 },
+                        onAbout = { aboutBack = 1; screen = 2 },
+                        onUpdate = { updateBack = 1; screen = 3 }
+                    )
+                    2 -> AboutScreen(close = { screen = aboutBack })
+                    else -> UpdateScreen(login = me.s("login"), close = { screen = updateBack })
+                }
             }
         }
     }
@@ -1071,7 +1128,7 @@ fun ReposTab(
         repos.filter { it.s("name").contains(q, true) && (filter == 0 || it.optBoolean("private") == (filter == 2)) }.sortedByDescending { it.s("pushed_at") }
     }
     LazyColumn(
-        Modifier.fillMaxSize().statusBarsPadding(),
+        Modifier.fillMaxSize().statusBarsPadding().rubberBand(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)
     ) {
         item {
@@ -1092,8 +1149,9 @@ fun ReposTab(
             T(if (repos.isEmpty()) "Belum ada repo. Ketuk + untuk membuat." else "Tidak ada hasil.", 14, color = P.mute,
                 align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp))
         }
-        itemsIndexed(list, key = { _, r -> r.optLong("id") }) { _, r ->
-            RepoCard(r, { onBrowse(r) }, { onPush(r) }, { onDelete(r) })
+        if (loading && repos.isEmpty()) items(3) { Box(Modifier.padding(bottom = 10.dp)) { Skeleton(Modifier.fillMaxWidth().height(108.dp)) } }
+        itemsIndexed(list, key = { _, r -> r.optLong("id") }) { i, r ->
+            RepoCard(r, { onBrowse(r) }, { onPush(r) }, { onDelete(r) }, Modifier.animateItem().reveal(i))
         }
     }
 }
@@ -1124,7 +1182,7 @@ fun CreateRepoDialog(close: () -> Unit, done: () -> Unit) {
         if (!valid || busy) return
         scope.launch {
             busy = true; err = ""
-            try { withContext(Dispatchers.IO) { Api.createRepo(nm, d.trim(), p) }; done(); close(); toast(ctx, "Repo $nm dibuat") }
+            try { withContext(Dispatchers.IO) { Api.createRepo(nm, d.trim(), p) }; done(); close(); Celebrate.show(Win.Create, nm) }
             catch (e: Exception) { err = e.message ?: "Gagal"; busy = false }
         }
     }
@@ -1190,7 +1248,7 @@ fun DeleteRepoDialog(repo: JSONObject, onDismiss: () -> Unit, onDone: () -> Unit
             EButton(if (busy) "Menghapus…" else "Hapus", Modifier.weight(1f), BK.Danger, enabled = typed == name && !busy) {
                 scope.launch {
                     busy = true; err = ""
-                    try { withContext(Dispatchers.IO) { Api.deleteRepo(full) }; onDone(); toast(ctx, "$full dihapus") }
+                    try { withContext(Dispatchers.IO) { Api.deleteRepo(full) }; onDone(); Celebrate.show(Win.Delete, full) }
                     catch (e: Exception) { err = e.message ?: "Gagal"; busy = false }
                 }
             }
@@ -1289,9 +1347,9 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
 
     val total = vm.items.sumOf { it.size }
     val ready = full != null && vm.items.isNotEmpty() && !vm.busy && !vm.picking
-    val progA = vm.prog
+    val progA by animateFloatAsState(vm.prog, tween(400, easing = Ease), label = "prog")
     val logScroll = rememberScrollState()
-    LaunchedEffect(vm.log.size) { logScroll.scrollTo(logScroll.maxValue) }
+    LaunchedEffect(vm.log.size) { logScroll.animateScrollTo(logScroll.maxValue) }
 
     val scroll = rememberScrollState()
     val thr = with(LocalDensity.current) { 36.dp.toPx() }
@@ -1301,13 +1359,13 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
 
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp),
+            Modifier.fillMaxSize().rubberBand().verticalScroll(scroll).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(22.dp)
         ) {
             Spacer(Modifier.height(top - 22.dp))
             LargeTitle("Push", "Tiga langkah sampai jadi satu commit")
 
-            PushStep(1, "Pilih file", vm.items.isNotEmpty(), Modifier) {
+            PushStep(1, "Pilih file", vm.items.isNotEmpty(), Modifier.reveal(1)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     SourceTile(G.Doc, "File / ZIP", "Bisa pilih banyak", Modifier.weight(1f)) { if (!vm.busy) pickFiles.launch(arrayOf("*/*")) }
                     SourceTile(G.Folder, "Folder", "Seluruh isinya", Modifier.weight(1f)) { if (!vm.busy) pickDir.launch(null) }
@@ -1355,7 +1413,7 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
                 }
             }
 
-            PushStep(2, "Tentukan tujuan", full != null, Modifier) {
+            PushStep(2, "Tentukan tujuan", full != null, Modifier.reveal(2)) {
             Group(footer = "Folder kosong berarti langsung ke root repository.") {
                 Selector("Repository", full ?: "Pilih", repos.map { it.s("full_name") }) { n ->
                     repos.firstOrNull { it.s("full_name") == n }?.let(onSel)
@@ -1369,13 +1427,17 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
 
             }
 
-            PushStep(3, "Kirim", vm.resultUrl.isNotEmpty() && !vm.busy, Modifier) {
-                                EButton(
+            PushStep(3, "Kirim", vm.resultUrl.isNotEmpty() && !vm.busy, Modifier.reveal(3), last = true) {
+                                val finished = vm.resultUrl.isNotEmpty() && !vm.busy
+                AnimatedVisibility(vm.busy || finished, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+                    PushFlight(vm.busy, finished, vm.prog)
+                }
+                EButton(
                     if (vm.busy) "Mengirim ${vm.done}/${vm.items.size}…"
                     else if (full == null) "Pilih repository dulu"
                     else if (vm.items.isEmpty()) "Pilih file dulu"
                     else "Push ${vm.items.size} file",
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().then(if (Cfg.style == 2) Modifier else Modifier.clip(RoundedCornerShape(rad(12))).shimmer(ready)),
                     enabled = ready
                 ) { start() }
                 AnimatedVisibility(vm.busy || vm.prog > 0f, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
@@ -1441,7 +1503,7 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
     val top = statusTop()
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp),
+            Modifier.fillMaxSize().rubberBand().verticalScroll(scroll).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             Spacer(Modifier.height(top - 20.dp))
@@ -1463,7 +1525,7 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
                     Glyph(G.Next, Color.White, 16.dp)
                 }
             }
-            Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(rad(14))).padding(16.dp)) {
+            Column(Modifier.fillMaxWidth().reveal(1).glass(RoundedCornerShape(rad(14))).padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Avatar(u.s("avatar_url"), rev, shown, 64.dp)
                     Spacer(Modifier.width(14.dp))
@@ -1480,13 +1542,13 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
                     Stat(u.optInt("following"), "mengikuti", Modifier.weight(1f))
                 }
             }
-            Group(modifier = Modifier) {
+            Group(modifier = Modifier.reveal(3)) {
                 ListRow(
                     "Buka profil GitHub", leading = { IconTile(G.Globe, P.accent) },
                     trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) }, onClick = { openUrl(ctx, u.s("html_url")) }
                 )
             }
-            Group(modifier = Modifier) {
+            Group(modifier = Modifier.reveal(4)) {
                 ListRow(
                     "Pengaturan", leading = { IconTile(G.Gear, P.indigo) },
                     trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) }, onClick = onSettings

@@ -28,7 +28,7 @@ jobs:
           # Upload ZIP ke GitHub hanya menambah/menimpa berkas, tidak menghapus.
           # Profile.kt dihapus sejak v6.3 tetapi masih tersisa di repo dan membuat build gagal.
           rm -fv app/src/main/java/com/gitpush/app/Profile.kt
-          rm -fv app/src/main/java/com/gitpush/app/{Live,Office3D,Fpp,Anim,Ios,Celebrate,Motion}.kt
+          rm -fv app/src/main/java/com/gitpush/app/{Live,Office3D,Fpp,Motion}.kt
       - name: Pulihkan keystore dari secret (opsional)
         env:
           KS_B64: ${{ secrets.KS_B64 }}

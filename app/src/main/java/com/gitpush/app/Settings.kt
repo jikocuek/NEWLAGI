@@ -52,7 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-const val APP_VER = "8.1"
+const val APP_VER = "8.2"
 const val DEV_NAME = "zychocuwek"
 const val DEV_TIKTOK = "kizyei"
 
@@ -81,6 +81,7 @@ object Cfg {
     var style by mutableIntStateOf(0)         // 0 iOS, 1 Editorial, 2 Neo Brutalism
     var haptic by mutableStateOf(true)
     var autoSync by mutableStateOf(true)
+    var anim by mutableStateOf(true)
     var autoUpdate by mutableStateOf(true)
     var updateRepo by mutableStateOf("")
     var notifyUpd by mutableStateOf(true)
@@ -96,6 +97,7 @@ object Cfg {
         style = p.getInt("sty", 0).coerceIn(0, 2)
         haptic = p.getBoolean("hap", true)
         autoSync = p.getBoolean("sync", true)
+        anim = p.getBoolean("anim", true)
         autoUpdate = p.getBoolean("aupd", true)
         updateRepo = p.getString("urepo", "") ?: ""
         notifyUpd = p.getBoolean("nupd", true)
@@ -104,13 +106,13 @@ object Cfg {
     fun save() {
         sp?.edit()
             ?.putInt("mode", mode)?.putInt("acc", accent)?.putInt("sty", style)
-            ?.putBoolean("hap", haptic)?.putBoolean("sync", autoSync)
+            ?.putBoolean("hap", haptic)?.putBoolean("sync", autoSync)?.putBoolean("anim", anim)
             ?.putBoolean("aupd", autoUpdate)?.putString("urepo", updateRepo)?.putBoolean("nupd", notifyUpd)
             ?.apply()
     }
 
     fun reset() {
-        mode = 0; accent = 0; style = 0; haptic = true; autoSync = true; autoUpdate = true; updateRepo = ""; notifyUpd = true
+        mode = 0; accent = 0; style = 0; haptic = true; autoSync = true; anim = true; autoUpdate = true; updateRepo = ""; notifyUpd = true
         save()
     }
 }
@@ -175,7 +177,7 @@ fun Segmented(options: List<String>, sel: Int, onSel: (Int) -> Unit) {
             val on = i == sel
             val bg by animateColorAsState(
                 if (on) (if (P.dark) Color(0xFF3A3F4B) else Color.White) else Color.Transparent,
-                androidx.compose.animation.core.snap(), label = "sg"
+                tween(180, easing = FastOutSlowInEasing), label = "sg"
             )
             Box(
                 Modifier.weight(1f).height(34.dp).clip(RoundedCornerShape(rad(10))).background(bg)
@@ -196,7 +198,7 @@ fun AccentPicker() {
     ) {
         Accents.forEachIndexed { i, a ->
             val on = Cfg.accent == i
-            val sc by animateFloatAsState(if (on) 1f else .86f, androidx.compose.animation.core.snap(), label = "ac")
+            val sc by animateFloatAsState(if (on) 1f else .86f, spring(dampingRatio = .82f, stiffness = 360f), label = "ac")
             Box(
                 Modifier.size(34.dp).graphicsLayer { scaleX = sc; scaleY = sc }
                     .clip(CircleShape).background(if (P.dark) a.dark else a.light)
@@ -225,7 +227,7 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit, onUpda
     val top = statusTop()
     Box(Modifier.fillMaxSize().background(P.bg)) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp),
+            Modifier.fillMaxSize().rubberBand().verticalScroll(scroll).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Spacer(Modifier.height(top - 20.dp))
@@ -235,7 +237,7 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit, onUpda
             Group(
                 header = "Tema",
                 footer = "AMOLED memakai hitam pekat, hemat baterai di layar OLED.",
-                modifier = Modifier
+                modifier = Modifier.reveal(1)
             ) {
                 Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Segmented(ThemeModes, Cfg.mode) { Cfg.mode = it; Cfg.save() }
@@ -257,9 +259,9 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit, onUpda
                 footer = when (Cfg.style) {
                     1 -> "Editorial: kertas krem, huruf serif, garis tipis ala majalah."
                     2 -> "Neo Brutalism: warna tegas, garis hitam tebal, bayangan keras."
-                    else -> "iOS: bersih, datar, sudut membulat."
+                    else -> "iOS: bersih dan lembut dengan sudut membulat."
                 },
-                modifier = Modifier
+                modifier = Modifier.reveal(2)
             ) {
                 Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
                     Segmented(StyleNames, Cfg.style) { Cfg.style = it; Cfg.save() }
@@ -267,8 +269,10 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit, onUpda
             }
 
             // —— Umum ——
-            Group(header = "Umum", modifier = Modifier) {
+            Group(header = "Umum", modifier = Modifier.reveal(3)) {
                 ToggleRow("Getaran haptik", "Getar halus saat menekan tombol", Cfg.haptic) { Cfg.haptic = it; Cfg.save() }
+                Sep()
+                ToggleRow("Animasi masuk", "Elemen muncul dengan efek bertahap", Cfg.anim) { Cfg.anim = it; Cfg.save() }
                 Sep()
                 ToggleRow("Sinkron otomatis", "Perbarui profil dan repo di latar belakang", Cfg.autoSync) { Cfg.autoSync = it; Cfg.save() }
             }
@@ -277,7 +281,7 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit, onUpda
             Group(
                 header = "Pembaruan",
                 footer = "APK baru menimpa yang lama di tempat (paket & tanda tangan sama). Data dan login tetap aman.",
-                modifier = Modifier
+                modifier = Modifier.reveal(4)
             ) {
                 ListRow(
                     "Periksa pembaruan",
@@ -309,7 +313,7 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit, onUpda
             Group(
                 header = "Tentang",
                 footer = "Info developer, versi, dan detail aplikasi digabung di satu layar.",
-                modifier = Modifier
+                modifier = Modifier.reveal(5)
             ) {
                 ListRow(
                     "Tentang Aplikasi",
@@ -320,7 +324,7 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit, onUpda
                 )
             }
 
-            Box(Modifier.padding(top = 4.dp)) {
+            Box(Modifier.reveal(6).padding(top = 4.dp)) {
                 EButton("Setel ulang pengaturan", kind = BK.Tinted) { Cfg.reset() }
             }
             Spacer(Modifier.navigationBarsPadding().height(28.dp))
@@ -343,10 +347,10 @@ fun AboutScreen(close: () -> Unit) {
     val collapsed by remember { derivedStateOf { scroll.value > thr } }
     val top = statusTop()
     Box(Modifier.fillMaxSize().background(P.bg)) {
-        Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 24.dp)) {
+        Column(Modifier.fillMaxSize().rubberBand().verticalScroll(scroll).padding(horizontal = 24.dp)) {
             Spacer(Modifier.height(top + 6.dp))
 
-            Column(Modifier) {
+            Column(Modifier.reveal(0)) {
                 T("TENTANG", 12, FontWeight.Bold, P.accent, ls = 2.4f)
                 Spacer(Modifier.height(10.dp))
                 T("Dibuat oleh\nsatu orang,\nuntuk kamu.", 40, FontWeight.Bold, family = FontFamily.Serif, ls = -0.6f, lh = 45f)
@@ -356,7 +360,7 @@ fun AboutScreen(close: () -> Unit) {
             Spacer(Modifier.height(18.dp))
 
             // App + version (APK info)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.reveal(1).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 AppIcon(56.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
@@ -368,14 +372,14 @@ fun AboutScreen(close: () -> Unit) {
             T(
                 "Push file dan folder ke GitHub langsung dari ponsel. Tanpa terminal, tanpa ribet.",
                 18, FontWeight.Medium, P.ink.copy(.8f), family = FontFamily.Serif, lh = 26f,
-                modifier = Modifier
+                modifier = Modifier.reveal(2)
             )
 
             // Detail APK dalam satu kartu
             Spacer(Modifier.height(22.dp))
             Column(
                 Modifier
-                    
+                    .reveal(2)
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(rad(20)))
                     .background(P.fill)
@@ -402,7 +406,7 @@ fun AboutScreen(close: () -> Unit) {
             T("DEVELOPER", 12, FontWeight.Bold, P.mute, ls = 2.4f, modifier = Modifier.padding(bottom = 10.dp))
 
             Row(
-                Modifier.fillMaxWidth().glass(RoundedCornerShape(rad(26))).padding(20.dp),
+                Modifier.reveal(3).fillMaxWidth().glass(RoundedCornerShape(rad(26))).padding(20.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -422,7 +426,7 @@ fun AboutScreen(close: () -> Unit) {
             }
 
             Spacer(Modifier.height(20.dp))
-            Box(Modifier) { TikTokButton(DEV_TIKTOK) { openUrl(ctx, "https://www.tiktok.com/@$DEV_TIKTOK") } }
+            Box(Modifier.reveal(4)) { TikTokButton(DEV_TIKTOK) { openUrl(ctx, "https://www.tiktok.com/@$DEV_TIKTOK") } }
 
             Spacer(Modifier.height(26.dp))
             T(

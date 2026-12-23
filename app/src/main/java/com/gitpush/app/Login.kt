@@ -63,25 +63,26 @@ fun Login(loading: Boolean, err: String, onRetry: (() -> Unit)? = null, onLogin:
     val line by animateColorAsState(if (focused) P.accent else P.rule, tween(200), label = "lf")
 
     Box(Modifier.fillMaxSize()) {
+        Aurora(Modifier.fillMaxSize())
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
-                .verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
+                .rubberBand().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp).reveal(0), verticalAlignment = Alignment.CenterVertically) {
                 AppIcon(44.dp)
                 Spacer(Modifier.width(12.dp))
                 T("Kodex", 22, FontWeight.ExtraBold, ls = -0.5f)
             }
             Spacer(Modifier.height(28.dp))
             T("File di HP,\nlangsung jadi commit.", 32, FontWeight.ExtraBold, ls = -1f, lh = 39f,
-                modifier = Modifier.fillMaxWidth())
+                modifier = Modifier.fillMaxWidth().reveal(1))
             Spacer(Modifier.height(10.dp))
             T("Masuk dengan token GitHub untuk mulai push file, folder, atau ZIP.", 15, color = P.mute, lh = 21f,
-                modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(20.dp))
+                modifier = Modifier.fillMaxWidth().reveal(2))
+            CommitGraph(Modifier.fillMaxWidth().height(120.dp).reveal(3))
             Column(
-                Modifier.fillMaxWidth().glass(RoundedCornerShape(rad(28))).padding(20.dp),
+                Modifier.reveal(4).fillMaxWidth().glass(RoundedCornerShape(rad(28))).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -112,7 +113,7 @@ fun Login(loading: Boolean, err: String, onRetry: (() -> Unit)? = null, onLogin:
                     T(err, 13, color = P.danger)
                 }
                 if (onRetry != null && !loading) ELink("Coba lagi dengan token tersimpan") { onRetry() }
-                if (loading) Loader(Modifier.fillMaxWidth())
+                if (loading) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LogoLoader(40.dp) }
                 GradientButton(if (loading) "Memeriksa…" else "Masuk", enabled = !loading && t.isNotBlank(), glyph = G.Next) { onLogin(t) }
             }
 
