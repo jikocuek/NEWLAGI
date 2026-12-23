@@ -108,15 +108,13 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit, onAdd: () -> Unit, onSettings: () -> 
     val a = P.accent
     val surface = lerp(P.card, a, if (P.dark) .08f else .04f)
     val edge = a.copy(if (P.dark) .20f else .14f)
-    val sh = RoundedCornerShape(rad(38))
+    val sh = sig(20)
     var prev by remember { mutableIntStateOf(tab) }
     val right = tab >= prev
     SideEffect { prev = tab }
     val tr = updateTransition(if (tab == 2) 3 else tab, label = "nav")
     val l by tr.animateFloat({ spring(dampingRatio = .74f, stiffness = if (right) 260f else 650f) }, label = "l") { it.toFloat() }
     val r by tr.animateFloat({ spring(dampingRatio = .74f, stiffness = if (right) 650f else 260f) }, label = "r") { it + 1f }
-    val live = rememberInfiniteTransition(label = "live")
-    val pulse = live.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearOutSlowInEasing)), label = "pulse")
     var spin by remember { mutableIntStateOf(0) }
     val turn by animateFloatAsState(spin * 90f, spring(dampingRatio = .5f, stiffness = 260f), label = "turn")
 
@@ -139,19 +137,16 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit, onAdd: () -> Unit, onSettings: () -> 
 
     Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
         BoxWithConstraints(Modifier.widthIn(max = 440.dp).fillMaxWidth()
-            .shadow(22.dp, sh, ambientColor = Color.Black.copy(.35f), spotColor = a.copy(.45f))
+            .shadow(16.dp, sh)
             .clip(sh).background(surface).border(1.dp, edge, sh).padding(7.dp)) {
             val cell = maxWidth / 5
-            Box(Modifier.offset(x = cell * l).width(cell * (r - l).coerceAtLeast(.7f)).height(60.dp).padding(horizontal = 2.dp)
-                .clip(RoundedCornerShape(rad(30))).background(a.copy(if (P.dark) .17f else .11f)))
+            Box(Modifier.offset(x = cell * l).width(cell * (r - l).coerceAtLeast(.7f)).height(60.dp).padding(horizontal = 18.dp).padding(top = 56.dp).background(a))
             Row(Modifier.fillMaxWidth()) {
                 Item("Repo", G.Folder, tab == 0) { onTab(0) }
                 Item("Push", G.Up, tab == 1) { onTab(1) }
                 Box(Modifier.weight(1f).height(60.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(52.dp).graphicsLayer { val s = 1f + pulse.value * .35f; scaleX = s; scaleY = s; alpha = 1f - pulse.value }
-                        .clip(CircleShape).background(a.copy(.45f)))
-                    Box(Modifier.size(52.dp).pressable(scale = .78f) { buzz(); spin++; onAdd() }.clip(CircleShape).background(a),
-                        contentAlignment = Alignment.Center) { Glyph(G.Plus, Color.White, 26.dp, modifier = Modifier.graphicsLayer { rotationZ = turn }) }
+                    Box(Modifier.size(52.dp).pressable(scale = .78f) { buzz(); spin++; onAdd() }.clip(sig(16)).background(P.ink),
+                        contentAlignment = Alignment.Center) { Glyph(G.Plus, P.bg, 22.dp, filled = true, modifier = Modifier.graphicsLayer { rotationZ = turn }) }
                 }
                 Item("Profil", G.Person, tab == 2) { onTab(2) }
                 Item("Atur", G.Gear, false) { onSettings() }

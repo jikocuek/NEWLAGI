@@ -2,6 +2,8 @@
 
 package com.gitpush.app
 
+import androidx.compose.ui.graphics.lerp
+
 import androidx.lifecycle.Lifecycle
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
@@ -245,14 +247,14 @@ class Pal(
 
 // Liquid Glass: permukaan translusen di atas latar berwarna, tepi spekular, kontras tinggi untuk teks.
 val LightPal = Pal(
-    bg = Color(0xFFF2F4F9), card = Color(0xFFFFFFFF), ink = Color(0xFF0D1321), mute = Color(0xFF626A7D),
+    bg = Color(0xFFF3F4EF), card = Color(0xFFFFFFFF), ink = Color(0xFF101613), mute = Color(0xFF626D68),
     rule = Color(0x1F3C3C43), accent = Color(0xFF087A66), danger = Color(0xFFFF3B30), green = Color(0xFF34C759),
-    orange = Color(0xFFFF9500), indigo = Color(0xFF0E6E86), fill = Color(0x1F767680), bar = Color(0xEBF2F4F9), dark = false
+    orange = Color(0xFFFF9500), indigo = Color(0xFF0E6E86), fill = Color(0x1F767680), bar = Color(0xEBF3F4EF), dark = false
 )
 val DarkPal = Pal(
-    bg = Color(0xFF070A12), card = Color(0xFF121826), ink = Color(0xFFFFFFFF), mute = Color(0xFF8D96AD),
+    bg = Color(0xFF0A0F0E), card = Color(0xFF121A18), ink = Color(0xFFFFFFFF), mute = Color(0xFF8A9A95),
     rule = Color(0x29FFFFFF), accent = Color(0xFF14A085), danger = Color(0xFFFF453A), green = Color(0xFF30D158),
-    orange = Color(0xFFFF9F0A), indigo = Color(0xFF1788A3), fill = Color(0x33767680), bar = Color(0xEB121826), dark = true
+    orange = Color(0xFFFF9F0A), indigo = Color(0xFF1788A3), fill = Color(0x33767680), bar = Color(0xEB121A18), dark = true
 )
 val LocalPal = staticCompositionLocalOf { LightPal }
 val P: Pal @Composable @ReadOnlyComposable get() = LocalPal.current
@@ -269,10 +271,12 @@ fun Modifier.glass(shape: Shape, elevation: Dp = 0.dp, strong: Boolean = false):
         2 -> { val sh = RoundedCornerShape(rad(6)); this.hardShadow(6.dp, P.ink, 4.dp).clip(sh).background(if (strong) P.card else fill).border(2.5.dp, P.ink, sh) }
         // Editorial: kertas datar, sudut nyaris tajam, garis tipis
         1 -> { val sh = RoundedCornerShape(rad(2)); this.clip(sh).background(fill).border(1.dp, P.rule, sh) }
-        else -> this.clip(shape).background(fill)
-            .border(1.dp, if (P.dark) Color.White.copy(.06f) else Color.Black.copy(.04f), shape)
+        else -> { val sh = sig(14); this.clip(sh).background(fill).border(1.dp, P.ink.copy(.10f), sh) }
     }
 }
+
+/** Bentuk khas Kodex: tiga sudut lembut, satu sudut runcing. */
+fun sig(r: Int = 14): Shape = RoundedCornerShape(topStart = rad(r), topEnd = rad(r), bottomEnd = rad(3), bottomStart = rad(r))
 
 /** Bayangan keras (tanpa blur) bergeser ke kanan-bawah, ciri Neo Brutalism. */
 fun Modifier.hardShadow(radius: Dp, color: Color, off: Dp): Modifier = this.drawBehind {
@@ -289,7 +293,7 @@ fun ruleW(): Dp = if (Cfg.style == 2) 2.dp else 0.5.dp
 /** Latar polos: konten yang jadi pusat perhatian. */
 @Composable
 fun Backdrop(modifier: Modifier = Modifier) {
-    val a = P.accent; val b = P.indigo; val bg = P.bg; val glow = if (Cfg.style == 0) .16f else 0f
+    val a = P.accent; val b = P.indigo; val bg = P.bg; val glow = 0f
     val drift = if (Cfg.anim) rememberInfiniteTransition(label = "bg").animateFloat(0f, 1f,
         infiniteRepeatable(tween(9000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bgv") else null
     Box(modifier.fillMaxSize().drawBehind {
@@ -380,23 +384,22 @@ fun Modifier.pressable(enabled: Boolean = true, scale: Float = .97f, hl: Boolean
 enum class G { Folder, Doc, Lock, Globe, Star, Up, Person, Trash, Search, Next, Check, Plus, Bolt, Gear, Info }
 
 private val IconPaths: Map<G, String> = mapOf(
-    G.Folder to "M3 7.5C3 5.8 4.3 4.5 6 4.5H9L11.5 7H18C19.7 7 21 8.3 21 10V16.5C21 18.2 19.7 19.5 18 19.5H6C4.3 19.5 3 18.2 3 16.5Z",
-    G.Doc to "M7 3H14L19 8V18.5C19 19.9 17.9 21 16.5 21H7.5C6.1 21 5 19.9 5 18.5V5C5 3.9 5.9 3 7 3ZM14 3V8H19M9 13H15M9 17H13",
-    G.Lock to "M8 10.5H16C17.7 10.5 19 11.8 19 13.5V17.5C19 19.2 17.7 20.5 16 20.5H8C6.3 20.5 5 19.2 5 17.5V13.5C5 11.8 6.3 10.5 8 10.5ZM8 10.5V7.5C8 5.3 9.8 3.5 12 3.5C14.2 3.5 16 5.3 16 7.5V10.5",
-    G.Globe to "M12 3C17 3 21 7 21 12C21 17 17 21 12 21C7 21 3 17 3 12C3 7 7 3 12 3ZM3.5 12H20.5M12 3C9.5 5.5 8.5 8.5 8.5 12C8.5 15.5 9.5 18.5 12 21C14.5 18.5 15.5 15.5 15.5 12C15.5 8.5 14.5 5.5 12 3",
-    G.Star to "M12 3.5L14.6 8.9L20.5 9.7L16.2 13.8L17.3 19.7L12 16.8L6.7 19.7L7.8 13.8L3.5 9.7L9.4 8.9Z",
-    G.Up to "M12 15.5V3.5M7 8.5L12 3.5L17 8.5M4 14.5V17C4 18.9 5.6 20.5 7.5 20.5H16.5C18.4 20.5 20 18.9 20 17V14.5",
-    G.Person to "M12 3.5C14.2 3.5 16 5.3 16 7.5C16 9.7 14.2 11.5 12 11.5C9.8 11.5 8 9.7 8 7.5C8 5.3 9.8 3.5 12 3.5ZM4.5 20.5C5 16.5 8 14.5 12 14.5C16 14.5 19 16.5 19.5 20.5Z",
-    G.Trash to "M4 6.5H20M9 6.5V4.8C9 4 9.6 3.5 10.3 3.5H13.7C14.4 3.5 15 4 15 4.8V6.5M6 6.5L7 18.7C7.1 19.7 8 20.5 9 20.5H15C16 20.5 16.9 19.7 17 18.7L18 6.5M10 10.5V16M14 10.5V16",
-    G.Search to "M11 4C14.9 4 18 7.1 18 11C18 14.9 14.9 18 11 18C7.1 18 4 14.9 4 11C4 7.1 7.1 4 11 4ZM16 16L20.5 20.5",
+    G.Folder to "M5 3H19V21H7L5 19ZM5 17H19M9 3V11L11.5 9L14 11V3",
+    G.Doc to "M5 3H14L19 8V21H5ZM14 3V8H19M9 12H15M9 16H13",
+    G.Lock to "M5 11H19V21H5ZM8 11V6L10 3.5H14L16 6V11M12 14.5V17.5",
+    G.Globe to "M8 3H16L21 8V16L16 21H8L3 16V8ZM3 12H21M12 3L8.5 8V16L12 21L15.5 16V8Z",
+    G.Star to "M12 3L14.5 9.5L21 12L14.5 14.5L12 21L9.5 14.5L3 12L9.5 9.5Z",
+    G.Up to "M12 14V3M6.5 8.5L12 3L17.5 8.5M9.5 18.5H3M14.5 18.5H21M12 16L14.5 18.5L12 21L9.5 18.5Z",
+    G.Person to "M9 3H15L17 5V10L15 12H9L7 10V5ZM3 21V18L6 15H18L21 18V21",
+    G.Trash to "M3 6H21M9 6V3H15V6M5.5 6L7 21H17L18.5 6M9.5 10L14.5 16M14.5 10L9.5 16",
+    G.Search to "M7.5 3H13.5L17 6.5V13.5L13.5 17H7.5L4 13.5V6.5ZM15.5 15.5L21 21",
     G.Next to "M9 5L16 12L9 19",
-    G.Check to "M4.5 12.5L9.5 17.5L19.5 7",
-    G.Plus to "M12 5V19M5 12H19",
-    G.Bolt to "M13 2.5L4.5 13.5H11L10 21.5L19.5 10H13Z",
-    G.Gear to "M4 7H10M16 7H20M13 4C14.7 4 16 5.3 16 7C16 8.7 14.7 10 13 10C11.3 10 10 8.7 10 7C10 5.3 11.3 4 13 4ZM4 17H8M14 17H20M11 14C12.7 14 14 15.3 14 17C14 18.7 12.7 20 11 20C9.3 20 8 18.7 8 17C8 15.3 9.3 14 11 14Z",
-    G.Info to "M12 3C17 3 21 7 21 12C21 17 17 21 12 21C7 21 3 17 3 12C3 7 7 3 12 3ZM12 11V16.5M12 7.5V7.6"
+    G.Check to "M4 12L10 18L20 6",
+    G.Plus to "M12 4V20M4 12H20",
+    G.Bolt to "M14 2L5 14H11L10 22L19 10H13Z",
+    G.Gear to "M3 7H13M19 7H21M13 4H19V10H13ZM3 17H5M11 17H21M5 14H11V20H5Z",
+    G.Info to "M8 3H16L21 8V16L16 21H8L3 16V8ZM12 11V17M12 7V8"
 )
-private val ClosedIcons = setOf(G.Folder, G.Doc, G.Lock, G.Globe, G.Star, G.Person, G.Bolt, G.Info)
 
 @Composable
 fun Glyph(g: G, color: Color, sz: Dp = 22.dp, filled: Boolean = false, modifier: Modifier = Modifier) {
@@ -404,10 +407,9 @@ fun Glyph(g: G, color: Color, sz: Dp = 22.dp, filled: Boolean = false, modifier:
     androidx.compose.foundation.Canvas(modifier.size(sz)) {
         val k = size.minDimension / 24f
         drawContext.transform.scale(k, k, Offset.Zero)
-        // duotone: isi tipis saat aktif, garis tetap tegas
-        if (filled && g in ClosedIcons) drawPath(path, color, alpha = .22f)
         drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(
-            width = 1.9f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            width = if (filled) 2.3f else 1.7f, cap = androidx.compose.ui.graphics.StrokeCap.Square,
+            join = androidx.compose.ui.graphics.StrokeJoin.Miter))
         drawContext.transform.scale(1f / k, 1f / k, Offset.Zero)
     }
 }
@@ -495,29 +497,21 @@ fun ListRow(
 
 @Composable
 fun EButton(text: String, modifier: Modifier = Modifier.fillMaxWidth(), kind: BK = BK.Primary, enabled: Boolean = true, onClick: () -> Unit) {
-    val st = Cfg.style
-    val sh = RoundedCornerShape(rad(28))
-    val bg = when (kind) {
-        BK.Primary -> if (st == 1) P.ink else P.accent
-        BK.Danger -> P.danger
-        BK.Tinted -> if (st == 0) P.accent.copy(.14f) else if (st == 1) Color.Transparent else P.card
-    }
-    val fg = when (kind) {
-        BK.Primary -> if (st == 1) P.bg else Color.White
-        BK.Danger -> Color.White
-        BK.Tinted -> if (st == 0) P.accent else P.ink
-    }
-    val bw = if (st == 2) 2.5.dp else if (st == 1 && kind == BK.Tinted) 1.dp else 0.dp
+    val src = remember { MutableInteractionSource() }
+    val down by src.collectIsPressedAsState()
+    val y by animateDpAsState(if (down) 4.dp else 0.dp, spring(dampingRatio = .55f, stiffness = 900f), label = "key")
     val a by animateFloatAsState(if (enabled) 1f else .4f, tween(200), label = "ba")
-    Box(
-        modifier.graphicsLayer { alpha = a }.pressable(enabled, onClick = onClick)
-            .then(if (st == 2) Modifier.hardShadow(6.dp, P.ink, 4.dp) else Modifier)
-            .clip(sh).background(bg)
-            .then(if (st == 0 && kind == BK.Primary) Modifier.border(1.dp, Color.White.copy(.16f), sh) else Modifier)
-            .then(if (bw > 0.dp) Modifier.border(bw, P.ink, sh) else Modifier)
-            .padding(vertical = 15.dp, horizontal = 20.dp),
-        contentAlignment = Alignment.Center
-    ) { T(if (st == 2) text.uppercase() else text, 16, if (st == 2) FontWeight.ExtraBold else FontWeight.SemiBold, fg, max = 1) }
+    val sh = sig(14)
+    val face = when (kind) { BK.Primary -> P.ink; BK.Danger -> P.danger; BK.Tinted -> P.card }
+    val base = when (kind) { BK.Primary -> P.accent; BK.Danger -> lerp(P.danger, Color.Black, .4f); BK.Tinted -> P.ink.copy(.22f) }
+    val fg = when (kind) { BK.Primary -> P.bg; BK.Danger -> Color.White; BK.Tinted -> P.ink }
+    Box(modifier.graphicsLayer { alpha = a }.clickable(interactionSource = src, indication = null, enabled = enabled, onClick = onClick)) {
+        Box(Modifier.matchParentSize().padding(top = 4.dp).clip(sh).background(base))
+        Box(Modifier.fillMaxWidth().padding(bottom = 4.dp).offset(y = y).clip(sh).background(face)
+            .border(1.dp, P.ink.copy(.14f), sh).padding(vertical = 14.dp, horizontal = 20.dp), contentAlignment = Alignment.Center) {
+            T(text, 15, FontWeight.ExtraBold, fg, max = 1)
+        }
+    }
 }
 
 enum class BK { Primary, Tinted, Danger }
@@ -1129,57 +1123,43 @@ private fun ago(iso: String): String = runCatching {
 }.getOrDefault("")
 
 @Composable
+private fun RailKey(g: G, label: String?, onClick: () -> Unit) {
+    val sh = sig(10)
+    Row(Modifier.height(38.dp).pressable(scale = .86f, onClick = onClick).clip(sh).border(1.dp, P.ink.copy(.18f), sh)
+        .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Glyph(g, P.ink, 15.dp)
+        if (label != null) { Spacer(Modifier.width(8.dp)); T(label, 13, FontWeight.ExtraBold, max = 1) }
+    }
+}
+
+/** Satu repo = satu node di jalur commit, urut dari yang terbaru di-push. */
+@Composable
 fun RepoCard(r: JSONObject, onBrowse: () -> Unit, onPush: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
     val priv = r.optBoolean("private")
     val lang = r.s("language")
     val stars = r.optInt("stargazers_count")
     val tint = if (lang.isNotEmpty()) langColor(lang) else P.accent
-    Column(modifier.fillMaxWidth().glass(RoundedCornerShape(rad(28))).pressable(hl = true) { onBrowse() }.padding(18.dp)) {
+    val line = P.ink.copy(.14f); val bg = P.bg
+    Column(modifier.fillMaxWidth().pressable(hl = true, onClick = onBrowse).drawBehind {
+        val x = 8.dp.toPx(); val y = 27.dp.toPx()
+        drawLine(line, Offset(x, 0f), Offset(x, size.height), 2.dp.toPx())
+        drawCircle(bg, 7.dp.toPx(), Offset(x, y))
+        drawCircle(tint, 6.dp.toPx(), Offset(x, y), style = androidx.compose.ui.graphics.drawscope.Stroke(2.5.dp.toPx()))
+    }.padding(start = 30.dp, top = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(50.dp).clip(RoundedCornerShape(rad(17))).background(tint.copy(.18f)), contentAlignment = Alignment.Center) {
-                T(r.s("name").take(1).uppercase(), 22, FontWeight.ExtraBold, tint, max = 1)
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                T(r.s("name"), 18, FontWeight.ExtraBold, ls = -0.3f, max = 1)
-                T((if (priv) "Privat" else "Publik") + ", " + ago(r.s("pushed_at")), 12, color = P.mute, max = 1)
-            }
-            if (priv) Glyph(G.Lock, P.mute, 16.dp)
+            T(r.s("name"), 19, FontWeight.ExtraBold, ls = -0.4f, max = 1, modifier = Modifier.weight(1f))
+            if (priv) Glyph(G.Lock, P.mute, 15.dp)
         }
-        if (r.s("description").isNotEmpty()) T(r.s("description"), 14, color = P.mute, lh = 20f, max = 2, modifier = Modifier.padding(top = 12.dp))
-        Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (lang.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(9.dp).clip(CircleShape).background(tint))
-                    Spacer(Modifier.width(6.dp))
-                    T(lang, 12, FontWeight.SemiBold, max = 1)
-                }
-                if (stars > 0) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Glyph(G.Star, P.orange, 13.dp, filled = true)
-                    Spacer(Modifier.width(4.dp))
-                    T("$stars", 12, color = P.mute, max = 1)
-                }
-            }
-            Box(Modifier.size(42.dp).pressable(scale = .9f, onClick = onDelete).clip(CircleShape).background(P.fill), contentAlignment = Alignment.Center) {
-                Glyph(G.Trash, P.mute, 17.dp)
-            }
-            Spacer(Modifier.width(8.dp))
-            Row(Modifier.height(42.dp).pressable(scale = .93f, onClick = onPush).clip(CircleShape).background(P.accent).padding(horizontal = 20.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Glyph(G.Up, Color.White, 15.dp)
-                Spacer(Modifier.width(6.dp))
-                T("Push", 14, FontWeight.ExtraBold, Color.White, max = 1)
-            }
+        if (r.s("description").isNotEmpty()) T(r.s("description"), 14, color = P.mute, lh = 20f, max = 2, modifier = Modifier.padding(top = 4.dp))
+        T(listOf(lang, if (stars > 0) "$stars bintang" else "", ago(r.s("pushed_at"))).filter { it.isNotEmpty() }.joinToString(",  "),
+            12, color = P.mute, max = 1, modifier = Modifier.padding(top = 6.dp))
+        Row(Modifier.padding(top = 10.dp, bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            RailKey(G.Up, "Push", onPush)
+            RailKey(G.Trash, null, onDelete)
         }
+        Sep(0.dp)
     }
 }
-
-@Composable
-private fun StatTile(value: String, label: String, modifier: Modifier) =
-    Column(modifier.glass(RoundedCornerShape(rad(24))).padding(horizontal = 18.dp, vertical = 12.dp)) {
-        T(value, 24, FontWeight.ExtraBold, ls = -0.5f, max = 1)
-        T(label, 12, color = P.mute, max = 1)
-    }
 
 @Composable
 fun ReposTab(
@@ -1189,7 +1169,7 @@ fun ReposTab(
     var q by remember { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) }   // 0 semua, 1 publik, 2 privat
     val list = remember(repos, q, filter) {
-        repos.filter { it.s("name").contains(q, true) && (filter == 0 || it.optBoolean("private") == (filter == 2)) }
+        repos.filter { it.s("name").contains(q, true) && (filter == 0 || it.optBoolean("private") == (filter == 2)) }.sortedByDescending { it.s("pushed_at") }
     }
     val st = rememberLazyListState()
     val thr = with(LocalDensity.current) { 36.dp.toPx() }
@@ -1214,17 +1194,13 @@ fun ReposTab(
                 }
             }
             item {
-                Row(Modifier.fillMaxWidth().height(156.dp).reveal(1), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Column(Modifier.weight(1.15f).fillMaxHeight().clip(RoundedCornerShape(rad(30)))
-                        .background(P.accent).padding(18.dp)) {
-                        T("Total repo", 13, FontWeight.SemiBold, Color.White.copy(.85f), max = 1)
-                        T("${countUp(repos.size)}", 58, FontWeight.ExtraBold, Color.White, ls = -2f, max = 1, modifier = Modifier.weight(1f))
-                        T(fmt(kb * 1024) + if (synced.isEmpty()) "" else ", sinkron $synced", 11, color = Color.White.copy(.8f), max = 1)
+                Column(Modifier.fillMaxWidth().reveal(1)) {
+                    T("${countUp(repos.size)} repo, $pub publik, ${repos.size - pub} privat, ${fmt(kb * 1024)}", 14, FontWeight.SemiBold, max = 2)
+                    val langs = remember(repos) { repos.map { it.s("language") }.filter { it.isNotEmpty() }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value } }
+                    if (langs.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(top = 10.dp).height(5.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                        langs.take(6).forEach { Box(Modifier.weight(it.value.toFloat()).fillMaxHeight().background(langColor(it.key))) }
                     }
-                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StatTile("${countUp(pub)}", "Publik", Modifier.fillMaxWidth().weight(1f))
-                        StatTile("${countUp(repos.size - pub)}", "Privat", Modifier.fillMaxWidth().weight(1f))
-                    }
+                    if (synced.isNotEmpty()) T("Sinkron $synced", 11, color = P.mute, modifier = Modifier.padding(top = 6.dp))
                 }
             }
             item {
@@ -1236,7 +1212,7 @@ fun ReposTab(
                             val cb by animateColorAsState(if (filter == i) P.ink else P.fill, tween(220), label = "cb")
                             val cf by animateColorAsState(if (filter == i) P.bg else P.mute, tween(220), label = "cf")
                             val cs by animateFloatAsState(if (filter == i) 1.07f else 1f, spring(dampingRatio = .4f, stiffness = 400f), label = "cs")
-                            Box(Modifier.graphicsLayer { scaleX = cs; scaleY = cs }.pressable(scale = .9f) { filter = i }.clip(CircleShape)
+                            Box(Modifier.graphicsLayer { scaleX = cs; scaleY = cs }.pressable(scale = .9f) { filter = i }.clip(sig(10))
                                 .background(cb).padding(horizontal = 18.dp, vertical = 9.dp)) {
                                 T(label, 13, FontWeight.Bold, cf, max = 1)
                             }
@@ -1265,7 +1241,7 @@ fun ReposTab(
             itemsIndexed(list, key = { _, r -> r.optLong("id") }) { i, r ->
                 RepoCard(
                     r, { onBrowse(r) }, { onPush(r) }, { onDelete(r) },
-                    Modifier.animateItem().reveal(i).padding(bottom = 12.dp)
+                    Modifier.animateItem().reveal(i)
                 )
             }
         }

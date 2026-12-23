@@ -17,14 +17,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
-import kotlin.random.Random
 
 enum class Win { Create, Delete, Push }
 
@@ -35,90 +31,68 @@ object Celebrate {
     fun show(kind: Win, name: String) { event = Ev(kind, name) }
 }
 
-private class Bit(val angle: Float, val speed: Float, val size: Float, val color: Int, val spin: Float)
-
 @Composable
 fun CelebrateOverlay() {
     val ev = Celebrate.event ?: return
     val p = remember(ev) { Animatable(0f) }
     LaunchedEffect(ev) {
-        p.animateTo(1f, tween(2400, easing = LinearEasing))
+        p.animateTo(1f, tween(2200, easing = LinearEasing))
         if (Celebrate.event === ev) Celebrate.event = null
     }
-    val bits = remember(ev) {
-        val r = Random(System.nanoTime())
-        List(56) { Bit(r.nextFloat() * 2f * PI.toFloat(), .35f + r.nextFloat() * .65f, 3f + r.nextFloat() * 5f, r.nextInt(5), r.nextFloat() * 720f - 360f) }
-    }
-    val main = when (ev.kind) { Win.Create -> P.accent; Win.Delete -> P.danger; Win.Push -> P.accent }
-    val colors = listOf(main, main.copy(.7f), lerp(main, Color.White, .45f), P.ink.copy(.55f), main)
-    val title = when (ev.kind) { Win.Create -> "Repo berhasil dibuat"; Win.Delete -> "Repo terhapus"; Win.Push -> "Push berhasil" }
     val t = p.value
-    val fade = if (t > .85f) (1f - t) / .15f else (t / .08f).coerceAtMost(1f)
-    // ikon muncul dengan pantulan
-    val x = (t / .3f).coerceAtMost(1f) - 1f
-    val pop = 1f + x * x * (2.7f * x + 1.7f)
+    val main = if (ev.kind == Win.Delete) P.danger else P.accent
+    val ink = P.ink; val bg = P.bg
+    val title = when (ev.kind) { Win.Create -> "Repo berhasil dibuat"; Win.Delete -> "Repo terhapus"; Win.Push -> "Push berhasil" }
+    fun seg(a: Float, b: Float) = FastOutSlowInEasing.transform(((t - a) / (b - a)).coerceIn(0f, 1f))
 
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade.coerceIn(0f, 1f) }.background(P.bg.copy(.95f))
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = if (t > .88f) (1f - t) / .12f else (t / .06f).coerceAtMost(1f) }.background(bg)
         .clickable(remember { MutableInteractionSource() }, indication = null) { Celebrate.event = null },
         contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val c = Offset(center.x, center.y - 40.dp.toPx())
-            val reach = size.width * .75f
-            // gelombang kejut
-            repeat(3) { i ->
-                val w = ((t - i * .1f) / .55f).coerceIn(0f, 1f)
-                if (w > 0f && w < 1f) drawCircle(main.copy((1f - w) * .7f), 40.dp.toPx() + w * reach, c, style = Stroke((1f - w) * 8.dp.toPx()))
-            }
-            drawCircle(Brush.radialGradient(listOf(main.copy(.5f), Color.Transparent), c, 150.dp.toPx()), 150.dp.toPx(), c)
-            val k = ((t - .08f) / .92f).coerceIn(0f, 1f)
-            val out = 1f - (1f - k) * (1f - k) * (1f - k)
-            bits.forEach { b ->
-                val dir = Offset(cos(b.angle), sin(b.angle))
-                val s = b.size.dp.toPx()
+        Column(Modifier.padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Canvas(Modifier.size(220.dp, 200.dp)) {
+                val w = 5.dp.toPx(); val x0 = size.width * .32f; val x1 = size.width * .68f
+                fun node(at: Offset, s: Float, c: Color) {
+                    if (s <= 0f) return
+                    drawCircle(bg, 13.dp.toPx() * s, at); drawCircle(c, 13.dp.toPx() * s, at, style = Stroke(w))
+                }
+                fun trace(path: Path, f: Float, c: Color) {
+                    if (f <= 0f) return
+                    val part = Path()
+                    PathMeasure().apply { setPath(path, false); getSegment(0f, length * f, part, true) }
+                    drawPath(part, c, style = Stroke(w, cap = StrokeCap.Round))
+                }
+                val trunk = Path().apply { moveTo(x0, size.height); lineTo(x0, 0f) }
+                trace(trunk, seg(0f, .25f), ink.copy(.25f))
+                val fork = Offset(x0, size.height * .75f); val tip = Offset(x1, size.height * .28f)
+                val branch = Path().apply { moveTo(fork.x, fork.y); cubicTo(x0, size.height * .5f, x1, size.height * .58f, tip.x, tip.y) }
+                node(fork, seg(.1f, .2f), ink)
                 when (ev.kind) {
-                    // konfeti meledak lalu jatuh
-                    Win.Create -> {
-                        val at = c + dir * (out * b.speed * reach) + Offset(0f, k * k * size.height * .35f)
-                        rotate(b.spin * k, at) { drawRoundRect(colors[b.color], at - Offset(s / 2, s / 5), Size(s, s * .4f), CornerRadius(s), alpha = 1f - k * k) }
-                    }
-                    // serpihan pecah, berputar, dan rontok
+                    // branch baru tumbuh
+                    Win.Create -> { trace(branch, seg(.2f, .5f), main); node(tip, seg(.48f, .6f), main) }
+                    // branch terpotong lalu lepas
                     Win.Delete -> {
-                        val at = c + dir * (out * b.speed * reach * .65f) + Offset(0f, k * k * size.height * .55f)
-                        rotate(b.spin * k, at) {
-                            val tri = Path().apply { moveTo(at.x, at.y - s); lineTo(at.x + s * .8f, at.y + s * .5f); lineTo(at.x - s * .7f, at.y + s * .3f); close() }
-                            drawPath(tri, colors[b.color].copy(1f - k))
+                        val fall = seg(.45f, .8f)
+                        translate(fall * 30.dp.toPx(), fall * fall * 90.dp.toPx()) {
+                            trace(branch, 1f, main.copy(1f - fall)); node(tip, 1f - fall, main)
                         }
+                        val cutAt = Offset(size.width * .5f, size.height * .54f); val r = 20.dp.toPx() * seg(.3f, .45f)
+                        if (r > 0f) drawLine(ink, cutAt + Offset(-r, -r), cutAt + Offset(r, r), w, StrokeCap.Round)
                     }
-                    // garis cahaya melesat ke atas
+                    // commit naik lalu merge ke jalur utama
                     Win.Push -> {
-                        val px = size.width * (b.angle / (2f * PI.toFloat()))
-                        val py = size.height * (1.15f + b.speed * .6f) - k * size.height * (1.1f + b.speed * 1.2f)
-                        drawLine(Brush.verticalGradient(listOf(colors[b.color], Color.Transparent), py, py + s * 7f),
-                            Offset(px, py), Offset(px, py + s * 7f), s * .35f, StrokeCap.Round)
+                        trace(branch, 1f, main.copy(.35f))
+                        val top = Offset(x0, size.height * .08f)
+                        val merge = Path().apply { moveTo(tip.x, tip.y); cubicTo(x1, size.height * .1f, x0, size.height * .22f, top.x, top.y) }
+                        trace(merge, seg(.4f, .65f), main); node(tip, 1f, main)
+                        val m = PathMeasure().apply { setPath(branch, false) }
+                        val f = seg(.15f, .45f)
+                        if (f < 1f) drawCircle(main, 8.dp.toPx(), m.getPosition(m.length * f))
+                        node(top, seg(.62f, .74f), main)
                     }
                 }
             }
-        }
-        Column(Modifier.offset(y = (-40).dp).padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            val shake = if (ev.kind == Win.Delete && t < .45f) sin(t * 90f) * (.45f - t) * 40f else 0f
-            val lift = if (ev.kind == Win.Push) ((t - .5f) / .2f).coerceIn(0f, 1f) else 0f
-            Box(Modifier.size(112.dp).graphicsLayer { scaleX = pop; scaleY = pop; rotationZ = shake }
-                .clip(CircleShape).background(main), contentAlignment = Alignment.Center) {
-                val glyph = when (ev.kind) { Win.Create -> G.Check; Win.Delete -> G.Trash; Win.Push -> if (lift < 1f) G.Up else G.Check }
-                if (glyph == G.Check) Canvas(Modifier.size(56.dp)) {
-                    // centang digambar seperti goresan pena
-                    val from = if (ev.kind == Win.Push) .7f else .14f
-                    val d = FastOutSlowInEasing.transform(((t - from) / .24f).coerceIn(0f, 1f))
-                    val full = Path().apply { moveTo(size.width * .14f, size.height * .54f); lineTo(size.width * .40f, size.height * .78f); lineTo(size.width * .86f, size.height * .26f) }
-                    val part = Path()
-                    PathMeasure().apply { setPath(full, false); getSegment(0f, length * d, part, true) }
-                    if (d > 0f) drawPath(part, Color.White, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
-                } else Glyph(glyph, Color.White, 54.dp, modifier = Modifier.graphicsLayer {
-                    if (lift > 0f) { translationY = -lift * 70.dp.toPx(); alpha = 1f - lift }
-                })
-            }
             Spacer(Modifier.height(28.dp))
-            T(title, 26, FontWeight.ExtraBold, P.ink, align = TextAlign.Center)
+            T(title, 26, FontWeight.ExtraBold, ink, align = TextAlign.Center, modifier = Modifier.graphicsLayer { alpha = seg(.35f, .55f); translationY = (1f - alpha) * 30f })
             Spacer(Modifier.height(6.dp))
             T(ev.name, 15, color = P.mute, max = 2, align = TextAlign.Center)
         }
