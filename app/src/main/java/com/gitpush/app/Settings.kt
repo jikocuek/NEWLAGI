@@ -52,7 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-const val APP_VER = "7.0"
+const val APP_VER = "7.1"
 const val DEV_NAME = "zychocuwek"
 const val DEV_TIKTOK = "kizyei"
 

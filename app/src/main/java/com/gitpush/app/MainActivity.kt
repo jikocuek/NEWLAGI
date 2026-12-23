@@ -245,14 +245,14 @@ class Pal(
 
 // Liquid Glass: permukaan translusen di atas latar berwarna, tepi spekular, kontras tinggi untuk teks.
 val LightPal = Pal(
-    bg = Color(0xFFEFF4F2), card = Color(0xFFFFFFFF), ink = Color(0xFF0A1F1C), mute = Color(0xFF5A6E69),
+    bg = Color(0xFFF2F4F9), card = Color(0xFFFFFFFF), ink = Color(0xFF0D1321), mute = Color(0xFF626A7D),
     rule = Color(0x1F3C3C43), accent = Color(0xFF087A66), danger = Color(0xFFFF3B30), green = Color(0xFF34C759),
-    orange = Color(0xFFFF9500), indigo = Color(0xFF0E6E86), fill = Color(0x1F767680), bar = Color(0xEBEFF4F2), dark = false
+    orange = Color(0xFFFF9500), indigo = Color(0xFF0E6E86), fill = Color(0x1F767680), bar = Color(0xEBF2F4F9), dark = false
 )
 val DarkPal = Pal(
-    bg = Color(0xFF081715), card = Color(0xFF102421), ink = Color(0xFFFFFFFF), mute = Color(0xFF8FA8A2),
+    bg = Color(0xFF070A12), card = Color(0xFF121826), ink = Color(0xFFFFFFFF), mute = Color(0xFF8D96AD),
     rule = Color(0x29FFFFFF), accent = Color(0xFF14A085), danger = Color(0xFFFF453A), green = Color(0xFF30D158),
-    orange = Color(0xFFFF9F0A), indigo = Color(0xFF1788A3), fill = Color(0x33767680), bar = Color(0xEB102421), dark = true
+    orange = Color(0xFFFF9F0A), indigo = Color(0xFF1788A3), fill = Color(0x33767680), bar = Color(0xEB121826), dark = true
 )
 val LocalPal = staticCompositionLocalOf { LightPal }
 val P: Pal @Composable @ReadOnlyComposable get() = LocalPal.current
@@ -270,8 +270,7 @@ fun Modifier.glass(shape: Shape, elevation: Dp = 0.dp, strong: Boolean = false):
         // Editorial: kertas datar, sudut nyaris tajam, garis tipis
         1 -> { val sh = RoundedCornerShape(rad(2)); this.clip(sh).background(fill).border(1.dp, P.rule, sh) }
         else -> this.clip(shape).background(fill)
-            .background(Brush.verticalGradient(listOf(Color.White.copy(if (P.dark) .045f else .35f), Color.Transparent)))
-            .border(1.dp, Brush.linearGradient(listOf(P.accent.copy(.38f), P.rule, P.rule)), shape)
+            .border(1.dp, if (P.dark) Color.White.copy(.06f) else Color.Black.copy(.04f), shape)
     }
 }
 
@@ -482,7 +481,7 @@ fun LargeTitle(title: String, sub: String? = null, modifier: Modifier = Modifier
             1 -> T(title, 38, FontWeight.Bold, ls = -0.6f, max = 1, family = P.head)
             2 -> T(title.uppercase(), 32, FontWeight.ExtraBold, ls = -0.2f, max = 1, family = P.head)
             else -> {
-                T(title, 36, FontWeight.ExtraBold, ls = -0.9f, max = 1)
+                T(title, 42, FontWeight.ExtraBold, ls = -1.6f, max = 1)
             }
         }
         if (sub != null) T(sub, 15, color = P.mute, modifier = Modifier.padding(top = 2.dp))
@@ -506,8 +505,8 @@ fun Group(
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(modifier.fillMaxWidth()) {
-        if (header != null) T(header, 14, FontWeight.Bold, P.accent, max = 1,
-            modifier = Modifier.padding(start = 16.dp, bottom = 7.dp))
+        if (header != null) T(header, 17, FontWeight.ExtraBold, P.ink, max = 1,
+            modifier = Modifier.padding(start = 6.dp, bottom = 10.dp))
         Column(
             Modifier.fillMaxWidth().animateContentSize(spring(dampingRatio = .9f, stiffness = 500f))
                 .glass(RoundedCornerShape(rad(24))),
@@ -537,7 +536,7 @@ fun ListRow(
 @Composable
 fun EButton(text: String, modifier: Modifier = Modifier.fillMaxWidth(), kind: BK = BK.Primary, enabled: Boolean = true, onClick: () -> Unit) {
     val st = Cfg.style
-    val sh = RoundedCornerShape(rad(14))
+    val sh = RoundedCornerShape(rad(28))
     val bg = when (kind) {
         BK.Primary -> if (st == 1) P.ink else P.accent
         BK.Danger -> P.danger
@@ -689,7 +688,7 @@ fun Selector(label: String, value: String, options: List<String>, onPick: (Strin
 @Composable
 fun SearchBar(q: String, onQ: (String) -> Unit, modifier: Modifier = Modifier, hint: String = "Cari repository") {
     Row(
-        modifier.fillMaxWidth().glass(CircleShape, 4.dp).padding(horizontal = 14.dp, vertical = 11.dp),
+        modifier.fillMaxWidth().glass(RoundedCornerShape(rad(20)), 4.dp).padding(horizontal = 18.dp, vertical = 15.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Glyph(G.Search, P.mute, 16.dp)
@@ -942,7 +941,7 @@ fun App() {
     ) {
         MaterialTheme(colorScheme = scheme) {
             CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
-                Box(Modifier.fillMaxSize()) { Backdrop(); Root() }
+                Box(Modifier.fillMaxSize()) { Backdrop(); Root(); CelebrateOverlay() }
             }
         }
     }
@@ -1028,6 +1027,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
     var browse by remember { mutableStateOf<JSONObject?>(null) }
     var delRepo by remember { mutableStateOf<JSONObject?>(null) }
     var loading by remember { mutableStateOf(false) }
+    var createDlg by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf("") }
     var screen by remember { mutableIntStateOf(0) }      // 0 tidak ada, 1 pengaturan, 2 tentang, 3 pembaruan
     var aboutBack by remember { mutableIntStateOf(0) }
@@ -1083,6 +1083,8 @@ fun Main(u: JSONObject, logout: () -> Unit) {
     LaunchedEffect(Incoming.uris) { if (Incoming.uris.isNotEmpty()) { tab = 1; screen = 0; browse = null } }
     LaunchedEffect(Cfg.openUpdate) { if (Cfg.openUpdate) { updateBack = 0; screen = 3; Cfg.openUpdate = false } }
 
+    if (createDlg) CreateRepoDialog({ createDlg = false }, { tab = 0; reload() })
+
     delRepo?.let { r ->
         DeleteRepoDialog(r, onDismiss = { delRepo = null }) {
             val full = r.s("full_name")
@@ -1118,7 +1120,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                         upd = newVer, onUpdate = { updateBack = 0; screen = 3 })
                 } }
             }
-            TabBar(tab, { tab = it }, Modifier.align(Alignment.BottomCenter))
+            TabBar(tab, { tab = it }, { createDlg = true }, { screen = 1 }, Modifier.align(Alignment.BottomCenter))
         }
     }
     }
@@ -1149,62 +1151,6 @@ fun Main(u: JSONObject, logout: () -> Unit) {
 //  Dashboard (Repositori)
 // =====================================================================
 
-/** Satu kartu ringkas: identitas, angka utama, dan komposisi bahasa. */
-@Composable
-fun ProfileCard(
-    u: JSONObject, rev: Int, total: Int, pub: Int, size: String, synced: String,
-    langs: List<Map.Entry<String, Int>>, modifier: Modifier = Modifier
-) {
-    val shown = u.s("name").ifEmpty { u.s("login") }
-    Column(modifier.fillMaxWidth().glass(RoundedCornerShape(rad(22))).padding(18.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SpinRing(56.dp) { Avatar(u.s("avatar_url"), rev, shown, 48.dp) }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                T(shown, 18, FontWeight.Bold, max = 1)
-                T("@${u.s("login")}", 13, color = P.mute, max = 1)
-            }
-            LivePill(synced)
-        }
-        Spacer(Modifier.height(16.dp))
-        Sep(0.dp)
-        Row(Modifier.fillMaxWidth().padding(vertical = 14.dp)) {
-            CardStat("${countUp(total)}", "Repo", Modifier.weight(1f))
-            CardStat("${countUp(pub)}", "Publik", Modifier.weight(1f))
-            CardStat("${countUp(total - pub)}", "Privat", Modifier.weight(1f))
-            CardStat(size, "Ukuran", Modifier.weight(1.4f))
-        }
-        val sum = langs.sumOf { it.value }
-        if (sum > 0) {
-            val top = langs.take(3)
-            val rest = sum - top.sumOf { it.value }
-            val other = P.mute.copy(.35f)
-            val grow = countUp(1000)
-            Row(Modifier.fillMaxWidth().height(8.dp).graphicsLayer { scaleX = grow / 1000f; transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, .5f) }
-                .clip(CircleShape), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                top.forEach { Box(Modifier.weight(it.value.toFloat()).fillMaxHeight().background(langColor(it.key))) }
-                if (rest > 0) Box(Modifier.weight(rest.toFloat()).fillMaxHeight().background(other))
-            }
-            Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                top.forEach {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(8.dp).clip(CircleShape).background(langColor(it.key)))
-                        Spacer(Modifier.width(5.dp))
-                        T("${it.key} ${it.value * 100 / sum}%", 12, color = P.mute, max = 1)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CardStat(value: String, label: String, modifier: Modifier) =
-    Column(modifier) {
-        T(value, 20, FontWeight.Bold, ls = -0.4f, max = 1)
-        T(label, 12, color = P.mute, max = 1)
-    }
-
 /** "2 jam lalu" dari waktu ISO GitHub; kosong bila tidak terbaca. */
 private fun ago(iso: String): String = runCatching {
     val m = (System.currentTimeMillis() - java.time.Instant.parse(iso).toEpochMilli()) / 60_000
@@ -1223,39 +1169,53 @@ fun RepoCard(r: JSONObject, onBrowse: () -> Unit, onPush: () -> Unit, onDelete: 
     val priv = r.optBoolean("private")
     val lang = r.s("language")
     val stars = r.optInt("stargazers_count")
-    Column(modifier.fillMaxWidth().glass(RoundedCornerShape(rad(18))).pressable(hl = true) { onBrowse() }.padding(16.dp)) {
+    val tint = if (lang.isNotEmpty()) langColor(lang) else P.accent
+    Column(modifier.fillMaxWidth().glass(RoundedCornerShape(rad(28))).pressable(hl = true) { onBrowse() }.padding(18.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Glyph(if (priv) G.Lock else G.Folder, P.accent, 18.dp)
-            Spacer(Modifier.width(9.dp))
-            T(r.s("name"), 16, FontWeight.Bold, ls = -0.2f, max = 1, modifier = Modifier.weight(1f))
-            if (priv) T("Privat", 11, FontWeight.SemiBold, P.mute, max = 1,
-                modifier = Modifier.clip(CircleShape).background(P.fill).padding(horizontal = 8.dp, vertical = 3.dp))
+            Box(Modifier.size(50.dp).clip(RoundedCornerShape(rad(17))).background(tint.copy(.18f)), contentAlignment = Alignment.Center) {
+                T(r.s("name").take(1).uppercase(), 22, FontWeight.ExtraBold, tint, max = 1)
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                T(r.s("name"), 18, FontWeight.ExtraBold, ls = -0.3f, max = 1)
+                T((if (priv) "Privat" else "Publik") + ", " + ago(r.s("pushed_at")), 12, color = P.mute, max = 1)
+            }
+            if (priv) Glyph(G.Lock, P.mute, 16.dp)
         }
-        if (r.s("description").isNotEmpty()) T(r.s("description"), 13, color = P.mute, lh = 18f, max = 2, modifier = Modifier.padding(top = 6.dp))
-        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (r.s("description").isNotEmpty()) T(r.s("description"), 14, color = P.mute, lh = 20f, max = 2, modifier = Modifier.padding(top = 12.dp))
+        Row(Modifier.fillMaxWidth().padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (lang.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(langColor(lang)))
-                    Spacer(Modifier.width(5.dp))
-                    T(lang, 12, color = P.mute, max = 1)
+                    Box(Modifier.size(9.dp).clip(CircleShape).background(tint))
+                    Spacer(Modifier.width(6.dp))
+                    T(lang, 12, FontWeight.SemiBold, max = 1)
                 }
                 if (stars > 0) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Glyph(G.Star, P.orange, 12.dp, filled = true)
-                    Spacer(Modifier.width(3.dp))
+                    Glyph(G.Star, P.orange, 13.dp, filled = true)
+                    Spacer(Modifier.width(4.dp))
                     T("$stars", 12, color = P.mute, max = 1)
                 }
-                T(ago(r.s("pushed_at")), 12, color = P.mute, max = 1)
             }
-            Box(Modifier.size(34.dp).pressable(scale = .9f, onClick = onDelete).clip(CircleShape), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(42.dp).pressable(scale = .9f, onClick = onDelete).clip(CircleShape).background(P.fill), contentAlignment = Alignment.Center) {
                 Glyph(G.Trash, P.mute, 17.dp)
             }
-            Spacer(Modifier.width(6.dp))
-            Box(Modifier.pressable(scale = .93f, onClick = onPush).clip(CircleShape).background(P.accent).padding(horizontal = 18.dp, vertical = 8.dp)) {
-                T("Push", 13, FontWeight.Bold, Color.White, max = 1)
+            Spacer(Modifier.width(8.dp))
+            Row(Modifier.height(42.dp).pressable(scale = .93f, onClick = onPush).clip(CircleShape).background(P.accent).padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Glyph(G.Up, Color.White, 15.dp)
+                Spacer(Modifier.width(6.dp))
+                T("Push", 14, FontWeight.ExtraBold, Color.White, max = 1)
             }
         }
     }
 }
+
+@Composable
+private fun StatTile(value: String, label: String, modifier: Modifier) =
+    Column(modifier.glass(RoundedCornerShape(rad(24))).padding(horizontal = 18.dp, vertical = 12.dp)) {
+        T(value, 24, FontWeight.ExtraBold, ls = -0.5f, max = 1)
+        T(label, 12, color = P.mute, max = 1)
+    }
 
 @Composable
 fun ReposTab(
@@ -1263,40 +1223,63 @@ fun ReposTab(
     onBrowse: (JSONObject) -> Unit, onPush: (JSONObject) -> Unit, onDelete: (JSONObject) -> Unit
 ) {
     var q by remember { mutableStateOf("") }
-    var dlg by remember { mutableStateOf(false) }
-    val list = remember(repos, q) { repos.filter { it.s("name").contains(q, true) } }
+    var filter by rememberSaveable { mutableIntStateOf(0) }   // 0 semua, 1 publik, 2 privat
+    val list = remember(repos, q, filter) {
+        repos.filter { it.s("name").contains(q, true) && (filter == 0 || it.optBoolean("private") == (filter == 2)) }
+    }
     val st = rememberLazyListState()
     val thr = with(LocalDensity.current) { 36.dp.toPx() }
     val collapsed by remember { derivedStateOf { st.firstVisibleItemIndex > 0 || st.firstVisibleItemScrollOffset > thr } }
     val top = statusTop()
-    if (dlg) CreateRepoDialog({ dlg = false }, { reload() })
-
     val pub = remember(repos) { repos.count { !it.optBoolean("private") } }
     val kb = remember(repos) { repos.sumOf { it.optLong("size") } }
-    val langs = remember(repos) {
-        repos.map { it.s("language") }.filter { it.isNotEmpty() }
-            .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
-    }
+    val shown = u.s("name").ifEmpty { u.s("login") }
 
     Box(Modifier.fillMaxSize()) {
         LazyColumn(
             Modifier.fillMaxSize().rubberBand(), state = st,
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = top, bottom = 120.dp)
+            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = top, bottom = 140.dp)
         ) {
-            item { LargeTitle("Repositori") }
             item {
-                ProfileCard(u, rev, repos.size, pub, fmt(kb * 1024), synced, langs, Modifier.padding(top = 6.dp).reveal(1))
+                Row(Modifier.fillMaxWidth().padding(bottom = 18.dp).reveal(0), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        T("Halo, $shown", 15, color = P.mute, max = 1)
+                        T("Repositori", 38, FontWeight.ExtraBold, ls = -1.4f, max = 1)
+                    }
+                    Avatar(u.s("avatar_url"), rev, shown, 52.dp)
+                }
+            }
+            item {
+                Row(Modifier.fillMaxWidth().height(156.dp).reveal(1), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1.15f).fillMaxHeight().clip(RoundedCornerShape(rad(30)))
+                        .background(Brush.linearGradient(listOf(P.accent, P.indigo))).padding(18.dp)) {
+                        T("Total repo", 13, FontWeight.SemiBold, Color.White.copy(.85f), max = 1)
+                        T("${countUp(repos.size)}", 58, FontWeight.ExtraBold, Color.White, ls = -2f, max = 1, modifier = Modifier.weight(1f))
+                        T(fmt(kb * 1024) + if (synced.isEmpty()) "" else ", sinkron $synced", 11, color = Color.White.copy(.8f), max = 1)
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        StatTile("${countUp(pub)}", "Publik", Modifier.fillMaxWidth().weight(1f))
+                        StatTile("${countUp(repos.size - pub)}", "Privat", Modifier.fillMaxWidth().weight(1f))
+                    }
+                }
             }
             item {
                 Column(Modifier.fillMaxWidth()) {
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(14.dp))
                     SearchBar(q, { q = it })
-                    Spacer(Modifier.height(6.dp))
+                    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Semua", "Publik", "Privat").forEachIndexed { i, label ->
+                            Box(Modifier.pressable(scale = .93f) { filter = i }.clip(CircleShape)
+                                .background(if (filter == i) P.ink else P.fill).padding(horizontal = 18.dp, vertical = 9.dp)) {
+                                T(label, 13, FontWeight.Bold, if (filter == i) P.bg else P.mute, max = 1)
+                            }
+                        }
+                    }
                     AnimatedVisibility(loading, enter = fadeIn(), exit = fadeOut()) {
-                        Loader(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(3.dp).clip(CircleShape))
+                        Loader(Modifier.fillMaxWidth().padding(top = 10.dp).height(3.dp).clip(CircleShape))
                     }
                     AnimatedVisibility(err.isNotEmpty()) { T(err, 13, color = P.danger, modifier = Modifier.padding(vertical = 8.dp)) }
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(14.dp))
                 }
             }
             if (loading && repos.isEmpty()) repeat(3) { n ->
@@ -1306,8 +1289,8 @@ fun ReposTab(
                 Column(Modifier.fillMaxWidth().padding(vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Glyph(G.Folder, P.mute.copy(.45f), 54.dp)
                     Spacer(Modifier.height(12.dp))
-                    T(if (q.isEmpty()) "Belum ada repo" else "Tidak ada hasil", 20, FontWeight.Bold)
-                    T(if (q.isEmpty()) "Buat repo pertamamu dengan tombol + di atas." else "Coba kata kunci lain.", 15, color = P.mute, align = TextAlign.Center)
+                    T(if (repos.isEmpty()) "Belum ada repo" else "Tidak ada hasil", 20, FontWeight.Bold)
+                    T(if (repos.isEmpty()) "Buat repo pertamamu dengan tombol + di tengah navbar." else "Coba kata kunci atau filter lain.", 15, color = P.mute, align = TextAlign.Center)
                 }
             }
             itemsIndexed(list, key = { _, r -> r.optLong("id") }) { i, r ->
@@ -1317,7 +1300,7 @@ fun ReposTab(
                 )
             }
         }
-        TopBar("Repositori", collapsed, Modifier.align(Alignment.TopCenter), trailing = { PlusButton { dlg = true } })
+        TopBar("Repositori", collapsed, Modifier.align(Alignment.TopCenter))
     }
 }
 
@@ -1346,7 +1329,7 @@ fun CreateRepoDialog(close: () -> Unit, done: () -> Unit) {
         if (!valid || busy) return
         scope.launch {
             busy = true; err = ""
-            try { withContext(Dispatchers.IO) { Api.createRepo(nm, d.trim(), p) }; done(); close() }
+            try { withContext(Dispatchers.IO) { Api.createRepo(nm, d.trim(), p) }; done(); close(); Celebrate.show(Win.Create, nm) }
             catch (e: Exception) { err = e.message ?: "Gagal"; busy = false }
         }
     }
@@ -1413,7 +1396,7 @@ fun DeleteRepoDialog(repo: JSONObject, onDismiss: () -> Unit, onDone: () -> Unit
             EButton(if (busy) "Menghapus…" else "Hapus", Modifier.weight(1f), BK.Danger, enabled = typed == name && !busy) {
                 scope.launch {
                     busy = true; err = ""
-                    try { withContext(Dispatchers.IO) { Api.deleteRepo(full) }; onDone() }
+                    try { withContext(Dispatchers.IO) { Api.deleteRepo(full) }; onDone(); Celebrate.show(Win.Delete, full) }
                     catch (e: Exception) { err = e.message ?: "Gagal"; busy = false }
                 }
             }
@@ -1633,7 +1616,7 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
                     ELink("Lihat di GitHub ↗") { openUrl(ctx, vm.resultUrl) }
                 }
                         }
-            Spacer(Modifier.height(110.dp))
+            Spacer(Modifier.height(132.dp))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime))
         }
         TopBar("Push", collapsed, Modifier.align(Alignment.TopCenter))
@@ -1836,7 +1819,7 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
                     T("Keluar", 17, FontWeight.Medium, P.danger)
                 }
             }
-            Spacer(Modifier.height(110.dp))
+            Spacer(Modifier.height(132.dp))
         }
         TopBar("Profil", collapsed, Modifier.align(Alignment.TopCenter))
     }

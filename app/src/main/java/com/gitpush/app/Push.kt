@@ -35,6 +35,7 @@ object Push {
         vm.folder = ""; vm.msg = "Update via Kodex"; vm.branch = ""; vm.branchRepo = ""; vm.branches = emptyList()
         vm.note = ""; vm.summary = ""; vm.resultUrl = ""; vm.runState = 0; vm.runText = ""; vm.runUrl = ""
         Incoming.uris = emptyList()
+        Celebrate.event = null
     }
 
     fun start(ctx: Context, full: String, br: String, buzz: () -> Unit) {
@@ -114,6 +115,7 @@ object Push {
         vm.items = vm.items.filter { it in failed || it !in snap }
         if (ok > 0) { vm.resultUrl = "https://github.com/$full/tree/$br"; if (Cfg.haptic) runCatching { buzz() } }
         val watchSha = newSha
+        if (watchSha != null && ok == snap.size) Celebrate.show(Win.Push, "$full ($ok file)")
         if (watchSha != null) {
             vm.watching = true
             vm.watch = scope.launch { try { watchRun(full, watchSha, buzz) } finally { vm.watching = false } }

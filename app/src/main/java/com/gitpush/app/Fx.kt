@@ -99,61 +99,45 @@ fun Skeleton(modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * Navbar bawah gaya iOS terbaru: kapsul kaca melayang, lensa aktif meluncur & melar,
- * dan bisa digeser dengan jari untuk berpindah tab (ikon + label ikut membesar).
- */
+/** Navbar dok melayang: 4 menu dan tombol Buat repo menonjol di tengah. */
 @Composable
-fun TabBar(tab: Int, onTab: (Int) -> Unit, modifier: Modifier = Modifier) {
-    val labels = listOf("Repositori", "Push", "Profil")
-    val glyphs = listOf(G.Folder, G.Up, G.Person)
+fun TabBar(tab: Int, onTab: (Int) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier) {
     val haptic = LocalHapticFeedback.current
-    var prev by remember { mutableIntStateOf(tab) }
-    val right = tab >= prev
-    SideEffect { prev = tab }
-    var drag by remember { mutableStateOf(false) }
-    val tr = updateTransition(tab, label = "nav")
-    val l by tr.animateFloat({ spring(dampingRatio = .86f, stiffness = if (right) 230f else 520f) }, label = "l") { it.toFloat() }
-    val r by tr.animateFloat({ spring(dampingRatio = .86f, stiffness = if (right) 520f else 230f) }, label = "r") { it + 1f }
-    val lens by animateFloatAsState(if (drag) 1f else 0f, spring(dampingRatio = .6f, stiffness = 380f), label = "lens")
-    val a = P.accent; val dark = P.dark
-    val cur by rememberUpdatedState(tab)
-    val pick: (Float, Int) -> Unit = { x, w ->
-        val t = (x / w * 3f).toInt().coerceIn(0, 2)
-        if (t != cur) { if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onTab(t) }
-    }
-    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 26.dp, vertical = 10.dp)) {
-        BoxWithConstraints(
-            Modifier.fillMaxWidth().background(P.card, RoundedCornerShape(rad(34))).glass(RoundedCornerShape(rad(34)), strong = true).padding(6.dp)
-                .pointerInput(Unit) {
-                    detectHorizontalDragGestures(
-                        onDragStart = { drag = true; pick(it.x, size.width) },
-                        onDragEnd = { drag = false }, onDragCancel = { drag = false }
-                    ) { c, _ -> c.consume(); pick(c.position.x, size.width) }
-                }
-        ) {
-            val cell = maxWidth / 3
-            Box(Modifier.offset(x = cell * l).width(cell * (r - l).coerceAtLeast(.7f)).height(54.dp)
-                .graphicsLayer { scaleX = 1f + .07f * lens; scaleY = 1f + .12f * lens }
-                .clip(RoundedCornerShape(rad(28)))
-                .background(Brush.verticalGradient(listOf(a.copy(if (dark) .34f else .22f), a.copy(if (dark) .20f else .12f))))
-                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(if (dark) .28f else .75f), a.copy(.25f))), RoundedCornerShape(rad(28))))
-            Row(Modifier.fillMaxWidth()) {
-                labels.forEachIndexed { i, label ->
-                    val on = tab == i
-                    val fg by animateColorAsState(if (on) a else P.mute, tween(220), label = "fg")
-                    val pop by animateFloatAsState(if (on) 1.1f else 1f, spring(dampingRatio = .75f, stiffness = 380f), label = "pop")
-                    val rise by animateFloatAsState(if (on) -1f else 0f, spring(dampingRatio = .6f, stiffness = 380f), label = "rise")
-                    Column(Modifier.weight(1f).height(54.dp).pressable(scale = .92f) {
-                        if (!on && Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onTab(i)
-                    }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                        Glyph(glyphs[i], fg, 23.dp, filled = on, modifier = Modifier.graphicsLayerFx { scaleX = pop; scaleY = pop; translationY = rise * 1.5.dp.toPx() })
-                        Spacer(Modifier.height(2.dp))
-                        T(label, 10, FontWeight.Bold, fg, max = 1)
-                    }
-                }
+    fun buzz() { if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+    val a = P.accent; val b = P.indigo
+    val dock = if (P.dark) Color(0xFF1A2133) else Color(0xFF121827)   // dok gelap di kedua tema
+
+    @Composable
+    fun RowScope.Item(label: String, g: G, on: Boolean, click: () -> Unit) {
+        val fg by animateColorAsState(if (on) Color.White else Color(0xFF9AA3BA), tween(200), label = "fg")
+        val pill by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = .7f, stiffness = 420f), label = "pill")
+        Column(Modifier.weight(1f).height(68.dp).pressable(scale = .9f) { buzz(); click() },
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Box(Modifier.width(48.dp).height(30.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().graphicsLayer { alpha = pill.coerceIn(0f, 1f); scaleX = .4f + .6f * pill }
+                    .clip(CircleShape).background(a))
+                Glyph(g, fg, 20.dp, filled = on)
             }
+            Spacer(Modifier.height(4.dp))
+            T(label, 11, if (on) FontWeight.ExtraBold else FontWeight.Medium, fg, max = 1)
+        }
+    }
+
+    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp)) {
+        Row(Modifier.padding(top = 20.dp).fillMaxWidth().clip(RoundedCornerShape(rad(30))).background(dock)
+            .border(1.dp, Color.White.copy(.08f), RoundedCornerShape(rad(30))).padding(horizontal = 6.dp)) {
+            Item("Repo", G.Folder, tab == 0) { onTab(0) }
+            Item("Push", G.Up, tab == 1) { onTab(1) }
+            Box(Modifier.weight(1.1f).height(68.dp), contentAlignment = Alignment.BottomCenter) {
+                T("Buat repo", 11, FontWeight.ExtraBold, Color.White, max = 1, modifier = Modifier.padding(bottom = 8.dp))
+            }
+            Item("Profil", G.Person, tab == 2) { onTab(2) }
+            Item("Atur", G.Gear, false) { onSettings() }
+        }
+        Box(Modifier.align(Alignment.TopCenter).size(60.dp).pressable(scale = .88f) { buzz(); onAdd() }
+            .clip(RoundedCornerShape(rad(22))).background(Brush.linearGradient(listOf(a, b)))
+            .border(3.dp, Color(0xFFC8F56A), RoundedCornerShape(rad(22))), contentAlignment = Alignment.Center) {
+            Glyph(G.Plus, Color.White, 26.dp)
         }
     }
 }
