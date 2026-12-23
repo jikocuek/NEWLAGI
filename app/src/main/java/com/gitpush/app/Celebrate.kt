@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -46,11 +47,10 @@ fun CelebrateOverlay() {
     }
     val bits = remember(ev) {
         val r = Random(System.nanoTime())
-        List(90) { Bit(r.nextFloat() * 2f * PI.toFloat(), .35f + r.nextFloat() * .65f, 4f + r.nextFloat() * 7f, r.nextInt(5), r.nextFloat() * 720f - 360f) }
+        List(56) { Bit(r.nextFloat() * 2f * PI.toFloat(), .35f + r.nextFloat() * .65f, 3f + r.nextFloat() * 5f, r.nextInt(5), r.nextFloat() * 720f - 360f) }
     }
-    val main = when (ev.kind) { Win.Create -> P.accent; Win.Delete -> P.danger; Win.Push -> Color(0xFF6C63FF) }
-    val colors = if (ev.kind == Win.Delete) listOf(P.danger, P.orange, Color(0xFFFF8A80), Color.White, Color(0xFF8D96AD))
-        else listOf(main, Color(0xFFC8F56A), Color(0xFF5EF0C8), Color.White, P.orange)
+    val main = when (ev.kind) { Win.Create -> P.accent; Win.Delete -> P.danger; Win.Push -> P.accent }
+    val colors = listOf(main, main.copy(.7f), lerp(main, Color.White, .45f), P.ink.copy(.55f), main)
     val title = when (ev.kind) { Win.Create -> "Repo berhasil dibuat"; Win.Delete -> "Repo terhapus"; Win.Push -> "Push berhasil" }
     val t = p.value
     val fade = if (t > .85f) (1f - t) / .15f else (t / .08f).coerceAtMost(1f)
@@ -58,7 +58,7 @@ fun CelebrateOverlay() {
     val x = (t / .3f).coerceAtMost(1f) - 1f
     val pop = 1f + x * x * (2.7f * x + 1.7f)
 
-    Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade.coerceIn(0f, 1f) }.background(Color(0xFF050810).copy(.82f))
+    Box(Modifier.fillMaxSize().graphicsLayer { alpha = fade.coerceIn(0f, 1f) }.background(P.bg.copy(.95f))
         .clickable(remember { MutableInteractionSource() }, indication = null) { Celebrate.event = null },
         contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
@@ -79,7 +79,7 @@ fun CelebrateOverlay() {
                     // konfeti meledak lalu jatuh
                     Win.Create -> {
                         val at = c + dir * (out * b.speed * reach) + Offset(0f, k * k * size.height * .35f)
-                        rotate(b.spin * k, at) { drawRect(colors[b.color].copy(1f - k * k), at - Offset(s / 2, s / 4), Size(s, s / 2)) }
+                        rotate(b.spin * k, at) { drawRoundRect(colors[b.color], at - Offset(s / 2, s / 5), Size(s, s * .4f), CornerRadius(s), alpha = 1f - k * k) }
                     }
                     // serpihan pecah, berputar, dan rontok
                     Win.Delete -> {
@@ -105,14 +105,22 @@ fun CelebrateOverlay() {
             Box(Modifier.size(112.dp).graphicsLayer { scaleX = pop; scaleY = pop; rotationZ = shake }
                 .clip(CircleShape).background(main), contentAlignment = Alignment.Center) {
                 val glyph = when (ev.kind) { Win.Create -> G.Check; Win.Delete -> G.Trash; Win.Push -> if (lift < 1f) G.Up else G.Check }
-                Glyph(glyph, Color.White, 54.dp, modifier = Modifier.graphicsLayer {
-                    if (lift > 0f && lift < 1f) { translationY = -lift * 70.dp.toPx(); alpha = 1f - lift }
+                if (glyph == G.Check) Canvas(Modifier.size(56.dp)) {
+                    // centang digambar seperti goresan pena
+                    val from = if (ev.kind == Win.Push) .7f else .14f
+                    val d = FastOutSlowInEasing.transform(((t - from) / .24f).coerceIn(0f, 1f))
+                    val full = Path().apply { moveTo(size.width * .14f, size.height * .54f); lineTo(size.width * .40f, size.height * .78f); lineTo(size.width * .86f, size.height * .26f) }
+                    val part = Path()
+                    PathMeasure().apply { setPath(full, false); getSegment(0f, length * d, part, true) }
+                    if (d > 0f) drawPath(part, Color.White, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                } else Glyph(glyph, Color.White, 54.dp, modifier = Modifier.graphicsLayer {
+                    if (lift > 0f) { translationY = -lift * 70.dp.toPx(); alpha = 1f - lift }
                 })
             }
             Spacer(Modifier.height(28.dp))
-            T(title, 26, FontWeight.ExtraBold, Color.White, align = TextAlign.Center)
+            T(title, 26, FontWeight.ExtraBold, P.ink, align = TextAlign.Center)
             Spacer(Modifier.height(6.dp))
-            T(ev.name, 15, color = Color.White.copy(.7f), max = 2, align = TextAlign.Center)
+            T(ev.name, 15, color = P.mute, max = 2, align = TextAlign.Center)
         }
     }
 }

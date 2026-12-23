@@ -290,10 +290,14 @@ fun ruleW(): Dp = if (Cfg.style == 2) 2.dp else 0.5.dp
 @Composable
 fun Backdrop(modifier: Modifier = Modifier) {
     val a = P.accent; val b = P.indigo; val bg = P.bg; val glow = if (Cfg.style == 0) .16f else 0f
+    val drift = if (Cfg.anim) rememberInfiniteTransition(label = "bg").animateFloat(0f, 1f,
+        infiniteRepeatable(tween(9000, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "bgv") else null
     Box(modifier.fillMaxSize().drawBehind {
         drawRect(bg)
         fun g(c: Color, o: Offset, r: Float) = drawCircle(Brush.radialGradient(listOf(c.copy(glow), Color.Transparent), o, r), r, o)
-        g(a, Offset(size.width, 0f), size.width); g(b, Offset(0f, size.height * .65f), size.width * .9f)
+        val v = drift?.value ?: 0f   // dibaca di fase gambar saja, tanpa recompose
+        g(a, Offset(size.width * (1f - .7f * v), size.height * .18f * v), size.width)
+        g(b, Offset(size.width * .6f * v, size.height * (.7f - .25f * v)), size.width * .9f)
     })
 }
 
@@ -345,10 +349,10 @@ fun Modifier.reveal(i: Int = 0): Modifier {
     if (!Cfg.anim) return this
     var shown by rememberSaveable { mutableStateOf(false) }   // animasi masuk cukup sekali
     LaunchedEffect(Unit) {
-        if (!shown && i < 8) delay(i * 42L)   // stagger lebih rapat → terasa satu aliran
+        if (!shown && i in 1..6) delay(i * 16L)   // stagger lebih rapat → terasa satu aliran
         shown = true
     }
-    val a = animateFloatAsState(if (shown) 1f else 0f, SoftSpring, label = "reveal")
+    val a = animateFloatAsState(if (shown) 1f else 0f, spring(dampingRatio = .72f, stiffness = 420f), label = "reveal")
     return this.graphicsLayer {
         val v = a.value
         alpha = v.coerceIn(0f, 1f)
@@ -363,7 +367,7 @@ fun Modifier.reveal(i: Int = 0): Modifier {
 fun Modifier.pressable(enabled: Boolean = true, scale: Float = .97f, hl: Boolean = false, onClick: () -> Unit): Modifier {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val s = animateFloatAsState(if (pressed && !hl) scale else 1f, PressSpring, label = "press")
+    val s = animateFloatAsState(if (pressed) (if (hl) .975f else scale) else 1f, spring(dampingRatio = .45f, stiffness = 600f), label = "press")
     val ink = P.ink
     val hc = animateFloatAsState(if (pressed && hl) 1f else 0f, tween(120, easing = SoftEase), label = "hl")
     return this.graphicsLayer { scaleX = s.value; scaleY = s.value }
@@ -375,83 +379,39 @@ fun Modifier.pressable(enabled: Boolean = true, scale: Float = .97f, hl: Boolean
 
 enum class G { Folder, Doc, Lock, Globe, Star, Up, Person, Trash, Search, Next, Check, Plus, Bolt, Gear, Info }
 
+private val IconPaths: Map<G, String> = mapOf(
+    G.Folder to "M3 7.5C3 5.8 4.3 4.5 6 4.5H9L11.5 7H18C19.7 7 21 8.3 21 10V16.5C21 18.2 19.7 19.5 18 19.5H6C4.3 19.5 3 18.2 3 16.5Z",
+    G.Doc to "M7 3H14L19 8V18.5C19 19.9 17.9 21 16.5 21H7.5C6.1 21 5 19.9 5 18.5V5C5 3.9 5.9 3 7 3ZM14 3V8H19M9 13H15M9 17H13",
+    G.Lock to "M8 10.5H16C17.7 10.5 19 11.8 19 13.5V17.5C19 19.2 17.7 20.5 16 20.5H8C6.3 20.5 5 19.2 5 17.5V13.5C5 11.8 6.3 10.5 8 10.5ZM8 10.5V7.5C8 5.3 9.8 3.5 12 3.5C14.2 3.5 16 5.3 16 7.5V10.5",
+    G.Globe to "M12 3C17 3 21 7 21 12C21 17 17 21 12 21C7 21 3 17 3 12C3 7 7 3 12 3ZM3.5 12H20.5M12 3C9.5 5.5 8.5 8.5 8.5 12C8.5 15.5 9.5 18.5 12 21C14.5 18.5 15.5 15.5 15.5 12C15.5 8.5 14.5 5.5 12 3",
+    G.Star to "M12 3.5L14.6 8.9L20.5 9.7L16.2 13.8L17.3 19.7L12 16.8L6.7 19.7L7.8 13.8L3.5 9.7L9.4 8.9Z",
+    G.Up to "M12 15.5V3.5M7 8.5L12 3.5L17 8.5M4 14.5V17C4 18.9 5.6 20.5 7.5 20.5H16.5C18.4 20.5 20 18.9 20 17V14.5",
+    G.Person to "M12 3.5C14.2 3.5 16 5.3 16 7.5C16 9.7 14.2 11.5 12 11.5C9.8 11.5 8 9.7 8 7.5C8 5.3 9.8 3.5 12 3.5ZM4.5 20.5C5 16.5 8 14.5 12 14.5C16 14.5 19 16.5 19.5 20.5Z",
+    G.Trash to "M4 6.5H20M9 6.5V4.8C9 4 9.6 3.5 10.3 3.5H13.7C14.4 3.5 15 4 15 4.8V6.5M6 6.5L7 18.7C7.1 19.7 8 20.5 9 20.5H15C16 20.5 16.9 19.7 17 18.7L18 6.5M10 10.5V16M14 10.5V16",
+    G.Search to "M11 4C14.9 4 18 7.1 18 11C18 14.9 14.9 18 11 18C7.1 18 4 14.9 4 11C4 7.1 7.1 4 11 4ZM16 16L20.5 20.5",
+    G.Next to "M9 5L16 12L9 19",
+    G.Check to "M4.5 12.5L9.5 17.5L19.5 7",
+    G.Plus to "M12 5V19M5 12H19",
+    G.Bolt to "M13 2.5L4.5 13.5H11L10 21.5L19.5 10H13Z",
+    G.Gear to "M4 7H10M16 7H20M13 4C14.7 4 16 5.3 16 7C16 8.7 14.7 10 13 10C11.3 10 10 8.7 10 7C10 5.3 11.3 4 13 4ZM4 17H8M14 17H20M11 14C12.7 14 14 15.3 14 17C14 18.7 12.7 20 11 20C9.3 20 8 18.7 8 17C8 15.3 9.3 14 11 14Z",
+    G.Info to "M12 3C17 3 21 7 21 12C21 17 17 21 12 21C7 21 3 17 3 12C3 7 7 3 12 3ZM12 11V16.5M12 7.5V7.6"
+)
+private val ClosedIcons = setOf(G.Folder, G.Doc, G.Lock, G.Globe, G.Star, G.Person, G.Bolt, G.Info)
+
 @Composable
 fun Glyph(g: G, color: Color, sz: Dp = 22.dp, filled: Boolean = false, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(sz)) {
-        val s = this.size.minDimension
-        val sw = maxOf(s * .09f, 1.6.dp.toPx())
-        val st = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round)
-        fun poly(vararg p: Pair<Float, Float>): Path = Path().apply {
-            p.forEachIndexed { i, (x, y) -> if (i == 0) moveTo(x * s, y * s) else lineTo(x * s, y * s) }
-            close()
-        }
-        fun shape(p: Path) { drawPath(p, color, style = st); if (filled) drawPath(p, color) }
-        fun line(x1: Float, y1: Float, x2: Float, y2: Float) =
-            drawLine(color, Offset(x1 * s, y1 * s), Offset(x2 * s, y2 * s), sw, StrokeCap.Round)
-        when (g) {
-            G.Folder -> shape(poly(.1f to .2f, .38f to .2f, .48f to .32f, .9f to .32f, .9f to .8f, .1f to .8f))
-            G.Doc -> {
-                shape(poly(.24f to .1f, .58f to .1f, .8f to .32f, .8f to .9f, .24f to .9f))
-                if (!filled) { line(.38f, .56f, .66f, .56f); line(.38f, .72f, .66f, .72f) }
-            }
-            G.Lock -> {
-                drawRoundRect(color, Offset(s * .2f, s * .44f), Size(s * .6f, s * .44f), CornerRadius(s * .1f), style = if (filled) Fill else st)
-                drawArc(color, 180f, 180f, false, Offset(s * .3f, s * .16f), Size(s * .4f, s * .56f), style = st)
-            }
-            G.Globe -> {
-                drawCircle(color, s * .38f, Offset(s * .5f, s * .5f), style = st)
-                drawOval(color, Offset(s * .34f, s * .12f), Size(s * .32f, s * .76f), style = st)
-                line(.12f, .5f, .88f, .5f)
-            }
-            G.Star -> {
-                val p = Path()
-                for (i in 0 until 10) {
-                    val r = if (i % 2 == 0) .44f else .19f
-                    val a = -PI / 2 + i * PI / 5
-                    val x = (.5f + r * cos(a).toFloat()) * s
-                    val y = (.53f + r * sin(a).toFloat()) * s
-                    if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
-                }
-                p.close(); shape(p)
-            }
-            G.Up -> { line(.5f, .84f, .5f, .18f); line(.24f, .42f, .5f, .16f); line(.76f, .42f, .5f, .16f) }
-            G.Person -> {
-                drawCircle(color, s * .18f, Offset(s * .5f, s * .32f), style = if (filled) Fill else st)
-                drawArc(color, 180f, 180f, filled, Offset(s * .18f, s * .6f), Size(s * .64f, s * .64f), style = if (filled) Fill else st)
-            }
-            G.Trash -> {
-                line(.2f, .28f, .8f, .28f); line(.4f, .28f, .4f, .16f); line(.4f, .16f, .6f, .16f); line(.6f, .16f, .6f, .28f)
-                shape(poly(.28f to .36f, .72f to .36f, .67f to .88f, .33f to .88f))
-            }
-            G.Search -> {
-                drawCircle(color, s * .27f, Offset(s * .44f, s * .44f), style = st)
-                line(.65f, .65f, .86f, .86f)
-            }
-            G.Next -> { line(.36f, .16f, .64f, .5f); line(.64f, .5f, .36f, .84f) }
-            G.Check -> { line(.18f, .52f, .42f, .76f); line(.42f, .76f, .84f, .26f) }
-            G.Plus -> { line(.5f, .16f, .5f, .84f); line(.16f, .5f, .84f, .5f) }
-            G.Bolt -> shape(poly(.58f to .08f, .24f to .54f, .48f to .54f, .4f to .92f, .76f to .44f, .52f to .44f))
-            G.Gear -> {
-                drawCircle(color, s * .15f, Offset(s * .5f, s * .5f), style = st)
-                drawCircle(color, s * .30f, Offset(s * .5f, s * .5f), style = st)
-                for (i in 0 until 8) {
-                    val a = i * PI / 4
-                    val c = cos(a).toFloat(); val d = sin(a).toFloat()
-                    drawLine(color, Offset((.5f + .30f * c) * s, (.5f + .30f * d) * s),
-                        Offset((.5f + .43f * c) * s, (.5f + .43f * d) * s), sw * 1.25f, StrokeCap.Round)
-                }
-            }
-            G.Info -> {
-                drawCircle(color, s * .40f, Offset(s * .5f, s * .5f), style = st)
-                line(.5f, .46f, .5f, .72f)
-                drawCircle(color, sw * .75f, Offset(s * .5f, s * .31f))
-            }
-        }
-        Unit
+    val path = remember(g) { androidx.compose.ui.graphics.vector.PathParser().parsePathString(IconPaths.getValue(g)).toPath() }
+    androidx.compose.foundation.Canvas(modifier.size(sz)) {
+        val k = size.minDimension / 24f
+        drawContext.transform.scale(k, k, Offset.Zero)
+        // duotone: isi tipis saat aktif, garis tetap tegas
+        if (filled && g in ClosedIcons) drawPath(path, color, alpha = .22f)
+        drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(
+            width = 1.9f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        drawContext.transform.scale(1f / k, 1f / k, Offset.Zero)
     }
 }
 
-/** Settings-style rounded square with a white glyph. */
 @Composable
 fun IconTile(g: G, bg: Color, sz: Dp = 30.dp, filled: Boolean = true) {
     Box(Modifier.size(sz).clip(RoundedCornerShape((sz.value * .30f).dp)).background(bg)
@@ -553,7 +513,7 @@ fun EButton(text: String, modifier: Modifier = Modifier.fillMaxWidth(), kind: BK
         modifier.graphicsLayer { alpha = a }.pressable(enabled, onClick = onClick)
             .then(if (st == 2) Modifier.hardShadow(6.dp, P.ink, 4.dp) else Modifier)
             .clip(sh).background(bg)
-            .then(if (st == 0 && kind == BK.Primary) Modifier.background(Brush.horizontalGradient(listOf(P.accent, P.indigo))) else Modifier)
+            .then(if (st == 0 && kind == BK.Primary) Modifier.border(1.dp, Color.White.copy(.16f), sh) else Modifier)
             .then(if (bw > 0.dp) Modifier.border(bw, P.ink, sh) else Modifier)
             .padding(vertical = 15.dp, horizontal = 20.dp),
         contentAlignment = Alignment.Center
@@ -1108,7 +1068,11 @@ fun Main(u: JSONObject, logout: () -> Unit) {
             Backdrop()
             AnimatedContent(
                 tab, Modifier.fillMaxSize(),
-                transitionSpec = { fadeIn(tween(220, easing = IosEase)) togetherWith fadeOut(tween(150)) },
+                transitionSpec = {
+                    val dir = if (targetState > initialState) 1 else -1
+                    (slideInHorizontally(spring(dampingRatio = .86f, stiffness = 380f)) { it / 4 * dir } + fadeIn(tween(200)) + scaleIn(initialScale = .96f)) togetherWith
+                        (slideOutHorizontally(spring(dampingRatio = 1f, stiffness = 380f)) { -it / 4 * dir } + fadeOut(tween(140)))
+                },
                 label = "tab"
             ) { t ->
                 holder.SaveableStateProvider(t) { when (t) {
@@ -1252,7 +1216,7 @@ fun ReposTab(
             item {
                 Row(Modifier.fillMaxWidth().height(156.dp).reveal(1), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Column(Modifier.weight(1.15f).fillMaxHeight().clip(RoundedCornerShape(rad(30)))
-                        .background(Brush.linearGradient(listOf(P.accent, P.indigo))).padding(18.dp)) {
+                        .background(P.accent).padding(18.dp)) {
                         T("Total repo", 13, FontWeight.SemiBold, Color.White.copy(.85f), max = 1)
                         T("${countUp(repos.size)}", 58, FontWeight.ExtraBold, Color.White, ls = -2f, max = 1, modifier = Modifier.weight(1f))
                         T(fmt(kb * 1024) + if (synced.isEmpty()) "" else ", sinkron $synced", 11, color = Color.White.copy(.8f), max = 1)
@@ -1269,9 +1233,12 @@ fun ReposTab(
                     SearchBar(q, { q = it })
                     Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("Semua", "Publik", "Privat").forEachIndexed { i, label ->
-                            Box(Modifier.pressable(scale = .93f) { filter = i }.clip(CircleShape)
-                                .background(if (filter == i) P.ink else P.fill).padding(horizontal = 18.dp, vertical = 9.dp)) {
-                                T(label, 13, FontWeight.Bold, if (filter == i) P.bg else P.mute, max = 1)
+                            val cb by animateColorAsState(if (filter == i) P.ink else P.fill, tween(220), label = "cb")
+                            val cf by animateColorAsState(if (filter == i) P.bg else P.mute, tween(220), label = "cf")
+                            val cs by animateFloatAsState(if (filter == i) 1.07f else 1f, spring(dampingRatio = .4f, stiffness = 400f), label = "cs")
+                            Box(Modifier.graphicsLayer { scaleX = cs; scaleY = cs }.pressable(scale = .9f) { filter = i }.clip(CircleShape)
+                                .background(cb).padding(horizontal = 18.dp, vertical = 9.dp)) {
+                                T(label, 13, FontWeight.Bold, cf, max = 1)
                             }
                         }
                     }
@@ -1287,7 +1254,9 @@ fun ReposTab(
             }
             if (list.isEmpty() && !loading) item {
                 Column(Modifier.fillMaxWidth().padding(vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Glyph(G.Folder, P.mute.copy(.45f), 54.dp)
+                    val fl = rememberInfiniteTransition(label = "fl").animateFloat(-6f, 6f,
+                        infiniteRepeatable(tween(1400, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "flv")
+                    Glyph(G.Folder, P.mute.copy(.45f), 54.dp, modifier = Modifier.graphicsLayer { translationY = fl.value.dp.toPx() })
                     Spacer(Modifier.height(12.dp))
                     T(if (repos.isEmpty()) "Belum ada repo" else "Tidak ada hasil", 20, FontWeight.Bold)
                     T(if (repos.isEmpty()) "Buat repo pertamamu dengan tombol + di tengah navbar." else "Coba kata kunci atau filter lain.", 15, color = P.mute, align = TextAlign.Center)

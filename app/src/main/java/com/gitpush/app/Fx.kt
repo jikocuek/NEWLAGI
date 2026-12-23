@@ -13,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -99,45 +100,62 @@ fun Skeleton(modifier: Modifier = Modifier) {
     }
 }
 
-/** Navbar dok melayang: 4 menu dan tombol Buat repo menonjol di tengah. */
+/** Navbar kapsul melayang: warna diturunkan dari tema, indikator meluncur, tombol buat di tengah. */
 @Composable
 fun TabBar(tab: Int, onTab: (Int) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier) {
     val haptic = LocalHapticFeedback.current
     fun buzz() { if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
-    val a = P.accent; val b = P.indigo
-    val dock = if (P.dark) Color(0xFF1A2133) else Color(0xFF121827)   // dok gelap di kedua tema
+    val a = P.accent
+    val surface = lerp(P.card, a, if (P.dark) .08f else .04f)
+    val edge = a.copy(if (P.dark) .20f else .14f)
+    val sh = RoundedCornerShape(rad(38))
+    var prev by remember { mutableIntStateOf(tab) }
+    val right = tab >= prev
+    SideEffect { prev = tab }
+    val tr = updateTransition(if (tab == 2) 3 else tab, label = "nav")
+    val l by tr.animateFloat({ spring(dampingRatio = .74f, stiffness = if (right) 260f else 650f) }, label = "l") { it.toFloat() }
+    val r by tr.animateFloat({ spring(dampingRatio = .74f, stiffness = if (right) 650f else 260f) }, label = "r") { it + 1f }
+    val live = rememberInfiniteTransition(label = "live")
+    val pulse = live.animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearOutSlowInEasing)), label = "pulse")
+    var spin by remember { mutableIntStateOf(0) }
+    val turn by animateFloatAsState(spin * 90f, spring(dampingRatio = .5f, stiffness = 260f), label = "turn")
 
     @Composable
     fun RowScope.Item(label: String, g: G, on: Boolean, click: () -> Unit) {
-        val fg by animateColorAsState(if (on) Color.White else Color(0xFF9AA3BA), tween(200), label = "fg")
-        val pill by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = .7f, stiffness = 420f), label = "pill")
-        Column(Modifier.weight(1f).height(68.dp).pressable(scale = .9f) { buzz(); click() },
+        val fg by animateColorAsState(if (on) a else P.mute, tween(220), label = "fg")
+        val pop by animateFloatAsState(if (on) 1.08f else 1f, spring(dampingRatio = .5f, stiffness = 420f), label = "pop")
+        var taps by remember { mutableIntStateOf(0) }
+        val wig = remember { Animatable(0f) }
+        LaunchedEffect(taps, on) {
+            if (on || taps > 0) { wig.snapTo(if (g == G.Gear) -90f else -16f); wig.animateTo(0f, spring(dampingRatio = .3f, stiffness = 340f)) }
+        }
+        Column(Modifier.weight(1f).height(60.dp).pressable(scale = .86f) { buzz(); taps++; click() },
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-            Box(Modifier.width(48.dp).height(30.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = pill.coerceIn(0f, 1f); scaleX = .4f + .6f * pill }
-                    .clip(CircleShape).background(a))
-                Glyph(g, fg, 20.dp, filled = on)
-            }
-            Spacer(Modifier.height(4.dp))
-            T(label, 11, if (on) FontWeight.ExtraBold else FontWeight.Medium, fg, max = 1)
+            Glyph(g, fg, 23.dp, filled = on, modifier = Modifier.graphicsLayer { scaleX = pop; scaleY = pop; rotationZ = wig.value })
+            Spacer(Modifier.height(3.dp))
+            T(label, 10, if (on) FontWeight.Bold else FontWeight.Medium, fg, max = 1)
         }
     }
 
-    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp)) {
-        Row(Modifier.padding(top = 20.dp).fillMaxWidth().clip(RoundedCornerShape(rad(30))).background(dock)
-            .border(1.dp, Color.White.copy(.08f), RoundedCornerShape(rad(30))).padding(horizontal = 6.dp)) {
-            Item("Repo", G.Folder, tab == 0) { onTab(0) }
-            Item("Push", G.Up, tab == 1) { onTab(1) }
-            Box(Modifier.weight(1.1f).height(68.dp), contentAlignment = Alignment.BottomCenter) {
-                T("Buat repo", 11, FontWeight.ExtraBold, Color.White, max = 1, modifier = Modifier.padding(bottom = 8.dp))
+    Box(modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.widthIn(max = 440.dp).fillMaxWidth()
+            .shadow(22.dp, sh, ambientColor = Color.Black.copy(.35f), spotColor = a.copy(.45f))
+            .clip(sh).background(surface).border(1.dp, edge, sh).padding(7.dp)) {
+            val cell = maxWidth / 5
+            Box(Modifier.offset(x = cell * l).width(cell * (r - l).coerceAtLeast(.7f)).height(60.dp).padding(horizontal = 2.dp)
+                .clip(RoundedCornerShape(rad(30))).background(a.copy(if (P.dark) .17f else .11f)))
+            Row(Modifier.fillMaxWidth()) {
+                Item("Repo", G.Folder, tab == 0) { onTab(0) }
+                Item("Push", G.Up, tab == 1) { onTab(1) }
+                Box(Modifier.weight(1f).height(60.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(52.dp).graphicsLayer { val s = 1f + pulse.value * .35f; scaleX = s; scaleY = s; alpha = 1f - pulse.value }
+                        .clip(CircleShape).background(a.copy(.45f)))
+                    Box(Modifier.size(52.dp).pressable(scale = .78f) { buzz(); spin++; onAdd() }.clip(CircleShape).background(a),
+                        contentAlignment = Alignment.Center) { Glyph(G.Plus, Color.White, 26.dp, modifier = Modifier.graphicsLayer { rotationZ = turn }) }
+                }
+                Item("Profil", G.Person, tab == 2) { onTab(2) }
+                Item("Atur", G.Gear, false) { onSettings() }
             }
-            Item("Profil", G.Person, tab == 2) { onTab(2) }
-            Item("Atur", G.Gear, false) { onSettings() }
-        }
-        Box(Modifier.align(Alignment.TopCenter).size(60.dp).pressable(scale = .88f) { buzz(); onAdd() }
-            .clip(RoundedCornerShape(rad(22))).background(Brush.linearGradient(listOf(a, b)))
-            .border(3.dp, Color(0xFFC8F56A), RoundedCornerShape(rad(22))), contentAlignment = Alignment.Center) {
-            Glyph(G.Plus, Color.White, 26.dp)
         }
     }
 }
