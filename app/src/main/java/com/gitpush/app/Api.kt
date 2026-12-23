@@ -78,6 +78,12 @@ object Api {
             else r.body?.bytes()?.let { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }
         }
     }.getOrNull()?.also { imgCache[url] = it }
+    fun lastRun(full: String): JSONObject? = JSONObject(call("GET", "$B/repos/$full/actions/runs?per_page=1"))
+        .getJSONArray("workflow_runs").optJSONObject(0)
+    fun jobs(full: String, run: Long): List<JSONObject> {
+        val j = JSONObject(call("GET", "$B/repos/$full/actions/runs/$run/jobs")).getJSONArray("jobs")
+        return (0 until j.length()).map { j.getJSONObject(it) }
+    }
     fun deleteRepo(full: String) { call("DELETE", "$B/repos/$full") }
     fun createRepo(n: String, d: String, priv: Boolean) = JSONObject(call("POST", "$B/user/repos",
         JSONObject().put("name", n).put("description", d).put("private", priv).put("auto_init", true)))

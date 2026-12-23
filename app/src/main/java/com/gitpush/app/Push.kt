@@ -33,7 +33,7 @@ object Push {
         vm.busy = false; vm.watching = false; vm.picking = false
         vm.items = emptyList(); vm.log.clear(); vm.prog = 0f; vm.done = 0; vm.total = 0
         vm.folder = ""; vm.msg = "Update via Kodex"; vm.branch = ""; vm.branchRepo = ""; vm.branches = emptyList()
-        vm.note = ""; vm.summary = ""; vm.resultUrl = ""; vm.runState = 0; vm.runText = ""; vm.runUrl = ""
+        vm.note = ""; vm.summary = ""; vm.resultUrl = ""; vm.runState = 0; vm.runText = ""; vm.runUrl = ""; vm.repo = ""
         Incoming.uris = emptyList()
         Celebrate.event = null
     }
@@ -43,6 +43,7 @@ object Push {
         val app = ctx.applicationContext
         vm.busy = true; vm.log.clear(); vm.prog = 0f; vm.done = 0; vm.resultUrl = ""; vm.summary = ""
         vm.total = vm.items.size
+        vm.repo = full
         vm.watch?.cancel(); vm.runState = 0
         runCatching { ContextCompat.startForegroundService(app, Intent(app, PushService::class.java)) }
         job = scope.launch {

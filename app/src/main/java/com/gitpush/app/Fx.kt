@@ -102,17 +102,17 @@ fun Skeleton(modifier: Modifier = Modifier) {
 
 /** Navbar kapsul melayang: warna diturunkan dari tema, indikator meluncur, tombol buat di tengah. */
 @Composable
-fun TabBar(tab: Int, onTab: (Int) -> Unit, onAdd: () -> Unit, onSettings: () -> Unit, modifier: Modifier = Modifier) {
+fun TabBar(tab: Int, onTab: (Int) -> Unit, onAdd: () -> Unit, modifier: Modifier = Modifier) {
     val haptic = LocalHapticFeedback.current
     fun buzz() { if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     val a = P.accent
     val surface = lerp(P.card, a, if (P.dark) .08f else .04f)
     val edge = a.copy(if (P.dark) .20f else .14f)
-    val sh = sig(20)
+    val sh = CircleShape
     var prev by remember { mutableIntStateOf(tab) }
     val right = tab >= prev
     SideEffect { prev = tab }
-    val tr = updateTransition(if (tab == 2) 3 else tab, label = "nav")
+    val tr = updateTransition(if (tab >= 2) tab + 1 else tab, label = "nav")
     val l by tr.animateFloat({ spring(dampingRatio = .74f, stiffness = if (right) 260f else 650f) }, label = "l") { it.toFloat() }
     val r by tr.animateFloat({ spring(dampingRatio = .74f, stiffness = if (right) 650f else 260f) }, label = "r") { it + 1f }
     var spin by remember { mutableIntStateOf(0) }
@@ -140,16 +140,16 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit, onAdd: () -> Unit, onSettings: () -> 
             .shadow(16.dp, sh)
             .clip(sh).background(surface).border(1.dp, edge, sh).padding(7.dp)) {
             val cell = maxWidth / 5
-            Box(Modifier.offset(x = cell * l).width(cell * (r - l).coerceAtLeast(.7f)).height(60.dp).padding(horizontal = 18.dp).padding(top = 56.dp).background(a))
+            Box(Modifier.offset(x = cell * l).width(cell * (r - l).coerceAtLeast(.7f)).height(60.dp).padding(horizontal = 2.dp).clip(CircleShape).background(a.copy(.14f)))
             Row(Modifier.fillMaxWidth()) {
                 Item("Repo", G.Folder, tab == 0) { onTab(0) }
                 Item("Push", G.Up, tab == 1) { onTab(1) }
                 Box(Modifier.weight(1f).height(60.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(52.dp).pressable(scale = .78f) { buzz(); spin++; onAdd() }.clip(sig(16)).background(P.ink),
-                        contentAlignment = Alignment.Center) { Glyph(G.Plus, P.bg, 22.dp, filled = true, modifier = Modifier.graphicsLayer { rotationZ = turn }) }
+                    Box(Modifier.size(52.dp).pressable(scale = .78f) { buzz(); spin++; onAdd() }.clip(CircleShape).background(a),
+                        contentAlignment = Alignment.Center) { Glyph(G.Plus, Color.White, 24.dp, filled = true, modifier = Modifier.graphicsLayer { rotationZ = turn }) }
                 }
                 Item("Profil", G.Person, tab == 2) { onTab(2) }
-                Item("Atur", G.Gear, false) { onSettings() }
+                Item("Live", G.Bolt, tab == 3) { onTab(3) }
             }
         }
     }

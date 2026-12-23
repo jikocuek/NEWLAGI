@@ -52,7 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-const val APP_VER = "7.4"
+const val APP_VER = "7.6"
 const val DEV_NAME = "zychocuwek"
 const val DEV_TIKTOK = "kizyei"
 
@@ -146,14 +146,16 @@ fun buildPal(dark: Boolean, amoled: Boolean, accentIdx: Int, style: Int = 0): Pa
     val b = when (style) { 1 -> if (dark) EdDark else EdLight; 2 -> if (dark) BrDark else BrLight; else -> if (dark) DarkPal else LightPal }
     val a = Accents[accentIdx.coerceIn(0, Accents.lastIndex)]
     val black = dark && amoled
+    val ac = if (dark) a.dark else a.light
+    fun mix(c: Color, f: Float) = if (style == 0) androidx.compose.ui.graphics.lerp(c, ac, f) else c
     return Pal(
-        bg = if (black) Color.Black else b.bg,
-        card = if (black) Color(0xFF0F0F12) else b.card,
+        bg = if (black) Color.Black else mix(b.bg, if (dark) .07f else .05f),
+        card = if (black) Color(0xFF0F0F12) else mix(b.card, if (dark) .09f else .025f),
         ink = b.ink, mute = b.mute, rule = b.rule,
         accent = if (dark) a.dark else a.light,
         danger = b.danger, green = b.green, orange = b.orange, indigo = b.indigo,
         fill = b.fill,
-        bar = if (black) Color(0xEB0F0F12) else b.bar,
+        bar = if (black) Color(0xEB0F0F12) else mix(b.bar, .08f),
         dark = dark, style = style,
         font = if (style == 1) FontFamily.Serif else Jk,
         head = if (style == 1) FontFamily.Serif else Jk
