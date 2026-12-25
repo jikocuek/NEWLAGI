@@ -1,0 +1,11 @@
+# Kodex v8.6 - perbaikan bug
+- Pilih Folder: nama folder pembungkus ikut aturan "Buang folder induk" (sama seperti ZIP).
+- gradlew dan *.sh dikirim dengan izin eksekusi.
+- Gagal login tidak lagi menghapus token yang sedang dipakai push.
+- Sumber pembaruan bawaan = repo yang membangun APK.
+- Status push lama dibersihkan saat memilih file baru.
+- Foto profil dimuat ulang tiap 10 menit (sebelumnya 20 detik).
+- Menunggu run Actions sampai sekitar 1 menit.
+- Layar Pembaruan tidak terbuka sendiri lagi.
+- Permintaan tulis tidak diulang otomatis saat koneksi putus.
+- Tombol APK disembunyikan bila run tidak punya artifact.

@@ -32,13 +32,13 @@ object Push {
         job?.cancel(); vm.watch?.cancel()
         vm.busy = false; vm.watching = false; vm.picking = false
         vm.items = emptyList(); vm.log.clear(); vm.prog = 0f; vm.done = 0; vm.total = 0
-        vm.folder = ""; vm.msg = "Update via Kodex"; vm.branch = ""; vm.branchRepo = ""; vm.branches = emptyList()
+        vm.sync = false; vm.skipped = 0; vm.folder = ""; vm.msg = "Update via Kodex"; vm.branch = ""; vm.branchRepo = ""; vm.branches = emptyList()
         vm.note = ""; vm.summary = ""; vm.resultUrl = ""; vm.runState = 0; vm.runText = ""; vm.runUrl = ""; vm.runId = 0L; vm.runRepo = ""
         Incoming.uris = emptyList()
         Celebrate.event = null
     }
 
-    fun start(ctx: Context, full: String, br: String, buzz: () -> Unit) {
+    fun start(ctx: Context, full: String, br: String, delete: List<String> = emptyList(), buzz: () -> Unit) {
         if (vm.busy || vm.items.isEmpty()) return
         val app = ctx.applicationContext
         vm.busy = true; vm.log.clear(); vm.prog = 0f; vm.done = 0; vm.resultUrl = ""; vm.summary = ""
@@ -46,7 +46,7 @@ object Push {
         vm.watch?.cancel(); vm.runState = 0; vm.runId = 0L
         runCatching { ContextCompat.startForegroundService(app, Intent(app, PushService::class.java)) }
         job = scope.launch {
-            try { execute(app, full, br, buzz) }
+            try { execute(app, full, br, delete, buzz) }
             catch (c: kotlin.coroutines.cancellation.CancellationException) { throw c }
             catch (x: Exception) {
                 vm.log.add(LogLine(false, "Push berhenti — ${x.message ?: "gagal"}"))
@@ -55,7 +55,7 @@ object Push {
         }
     }
 
-    private suspend fun execute(ctx: Context, full: String, br: String, buzz: () -> Unit) {
+    private suspend fun execute(ctx: Context, full: String, br: String, delete: List<String>, buzz: () -> Unit) {
         val snap = vm.items; val strip = vm.strip; val folder = vm.folder
         val msg = vm.msg.ifBlank { "Update via Kodex" }
         val failed = mutableListOf<Src>()
@@ -65,7 +65,7 @@ object Push {
         val clash = snap.groupBy { effPath(it, strip, folder) }.filterValues { it.size > 1 }.keys
         if (clash.isNotEmpty()) {
             clash.take(20).forEach { vm.log.add(LogLine(false, "$it — ada lebih dari satu file menuju path ini")) }
-            vm.summary = "Push dibatalkan: ${clash.size} path bentrok. Matikan \"Buang folder induk ZIP\" atau kosongkan lalu pilih ulang."
+            vm.summary = "Push dibatalkan: ${clash.size} path bentrok. Matikan \"Buang folder induk\" atau kosongkan lalu pilih ulang."
             vm.log.add(LogLine(false, vm.summary))
             return
         }
@@ -82,7 +82,7 @@ object Push {
             try {
                 val bytes = e.bytes ?: ctx.contentResolver.openInputStream(e.uri!!)!!.use { it.readBytes() }
                 if (bytes.size > MAX_FILE) PRes(e, path, null, false, "lebih dari ${fmt(MAX_FILE)}")
-                else if (existing != null && existing[path] == Api.gitSha(bytes)) PRes(e, path, null, true, null)
+                else if (existing != null && existing[path] == Api.gitSha(bytes) && (!Api.isScript(path) || path in exec)) PRes(e, path, null, true, null)
                 else PRes(e, path, Api.blob(full, bytes), false, null)
             } catch (x: Exception) { PRes(e, path, null, false, x.message ?: "gagal") }
             catch (x: OutOfMemoryError) { PRes(e, path, null, false, "memori tidak cukup untuk file ini") }
@@ -105,12 +105,15 @@ object Push {
         if (unchanged > 0) vm.log.add(LogLine(true, "$unchanged file sama dengan isi repo — dilewati"))
         // 2) satukan semuanya jadi SATU commit → hanya satu run GitHub Actions
         var commitOk = true
+        // penghapusan hanya dilakukan bila semua file berhasil diunggah
+        val remove = if (failed.isEmpty()) delete else emptyList()
+        if (delete.isNotEmpty() && remove.isEmpty()) vm.log.add(LogLine(false, "Penghapusan dibatalkan karena ada file yang gagal"))
         var newSha: String? = null
-        if (entries.isNotEmpty()) {
+        if (entries.isNotEmpty() || remove.isNotEmpty()) {
             try {
-                newSha = withContext(Dispatchers.IO) { Api.commitTree(full, br, msg, entries.toList(), exec) }
+                newSha = withContext(Dispatchers.IO) { Api.commitTree(full, br, msg, entries.toList(), exec, remove) }
                 val c = newSha
-                vm.log.add(LogLine(true, if (c == null) "Tidak ada perubahan — commit dilewati" else "1 commit untuk ${entries.size} file (${c.take(7)})"))
+                vm.log.add(LogLine(true, if (c == null) "Tidak ada perubahan — commit dilewati" else "1 commit: ${entries.size} dikirim, ${remove.size} dihapus (${c.take(7)})"))
             } catch (x: Exception) {
                 commitOk = false
                 failed.clear(); failed.addAll(snap)
@@ -121,7 +124,15 @@ object Push {
         val ok = if (commitOk) snap.size - failed.size else 0
         vm.summary = "Selesai — $ok dari ${snap.size} file berhasil"
         vm.log.add(LogLine(ok == snap.size, vm.summary))
-        vm.items = vm.items.filter { it in failed || it !in snap }
+        // sinkron membandingkan seluruh pilihan: bila ada yang gagal, pertahankan semuanya
+        if (!(vm.sync && failed.isNotEmpty())) {
+            val before = vm.items.size
+            vm.items = vm.items.filter { it in failed || it !in snap }
+            val removed = before - vm.items.size
+            // daftar tinggal sebagian: sinkron diblokir sampai pilihan dikosongkan
+            vm.skipped = if (vm.items.isEmpty()) 0 else vm.skipped + removed
+        }
+        if (commitOk && failed.isEmpty()) vm.sync = false   // sinkron berlaku sekali saja
         if (ok > 0) { vm.resultUrl = "https://github.com/$full/tree/$br"; if (Cfg.haptic) runCatching { buzz() } }
         val watchSha = newSha
         if (watchSha != null && ok == snap.size) Celebrate.show(Win.Push, "$full ($ok file)")
@@ -131,16 +142,16 @@ object Push {
         }
     }
 
-    /** Pantau run GitHub Actions untuk commit yang baru dikirim (maks ± 5 menit). */
+    /** Pantau run GitHub Actions untuk commit yang baru dikirim (maks ± 30 menit). */
     private suspend fun watchRun(repo: String, sha: String, buzz: () -> Unit) {
         vm.runState = 1; vm.runText = "Menunggu GitHub Actions…"; vm.runUrl = ""; vm.runRepo = repo; vm.runId = 0L
         var seen = false; var miss = 0
-        for (i in 0 until 75) {
+        for (i in 0 until 450) {
             delay(4000)
             val runs = runCatching { withContext(Dispatchers.IO) { Api.runs(repo, sha) } }.getOrNull()
             if (runs.isNullOrEmpty()) {
                 miss++
-                if (!seen && miss >= 6) { vm.runState = 0; return }   // repo tanpa workflow / tanpa akses
+                if (!seen && miss >= 15) { vm.runState = 0; return }   // repo tanpa workflow / tanpa akses
                 continue
             }
             seen = true; miss = 0

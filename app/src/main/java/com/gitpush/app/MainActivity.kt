@@ -756,6 +756,8 @@ class PushVM {
     var runId by mutableStateOf(0L)
     var runRepo by mutableStateOf("")
     var strip by mutableStateOf(true)
+    var sync by mutableStateOf(false)          // hapus file repo yang tidak ikut dipilih
+    var skipped by mutableIntStateOf(0)        // file yang tidak terbaca; mode sinkron diblokir bila > 0
     var busy by mutableStateOf(false)
     var picking by mutableStateOf(false)
     var prog by mutableFloatStateOf(0f)
@@ -786,17 +788,20 @@ fun fileInfo(ctx: Context, uri: Uri): Pair<String, Long> {
 }
 
 /** Mengembalikan jumlah file yang dilewati (terlalu besar). Folder .git dan file sampah sistem diabaikan. */
-fun walk(d: DocumentFile, prefix: String, out: MutableList<Src>): Int {
+fun walk(d: DocumentFile, prefix: String, out: MutableList<Src>, root: String? = null): Int {
     var skipped = 0
     d.listFiles().forEach {
-        val n = it.name ?: return@forEach
-        if (it.isDirectory) { if (n != ".git") skipped += walk(it, "$prefix/$n", out) }
-        else if (!isJunk(n)) { if (it.length() > MAX_FILE) skipped++ else out.add(Src("$prefix/$n", it.uri, size = it.length())) }
+        val n = it.name ?: run { skipped++; return@forEach }
+        if (it.isDirectory) { if (n != ".git") skipped += walk(it, "$prefix/$n", out, root) }
+        else if (!isJunk(n)) { if (it.length() > MAX_FILE) skipped++ else out.add(Src("$prefix/$n", it.uri, root = root, size = it.length())) }
     }
     return skipped
 }
 
 /** Extracts a ZIP in memory, keeping its directory structure. Returns entries + count of skipped (unsafe/too big). */
+/** Folder sumber (src, app, …) bukan pembungkus proyek, jadi jangan dibuang. */
+val KEEP_DIRS = setOf("src", "app", ".github", "docs", "lib", "public", "assets", "res", "gradle", "scripts", "server", "client", "web", "test", "tests", "api")
+
 /** Batas total isi file yang ditampung di memori, supaya tidak force close. */
 val MAX_TOTAL: Long get() = minOf(150L * 1024 * 1024, Runtime.getRuntime().maxMemory() / 3)
 
@@ -824,16 +829,17 @@ fun extractZip(ctx: Context, uri: Uri, budget: Long = MAX_TOTAL): Pair<List<Src>
         }
     }
     val tops = raw.map { it.first.substringBefore('/') }.distinct()
-    // folder sumber (src, app, …) bukan pembungkus ZIP, jadi jangan dibuang
-    val keep = setOf("src", "app", ".github", "docs", "lib", "public", "assets", "res", "gradle")
-    val root = if (raw.isNotEmpty() && tops.size == 1 && tops[0] !in keep && raw.all { it.first.contains('/') }) tops[0] else null
+    val root = if (raw.isNotEmpty() && tops.size == 1 && tops[0] !in KEEP_DIRS && raw.all { it.first.contains('/') }) tops[0] else null
     return raw.map { Src(it.first, bytes = it.second, root = root, size = it.second.size.toLong()) } to skipped
 }
+
+/** Rapikan folder tujuan: spasi, "\\", "//" dan "./" dibuang. */
+fun cleanFolder(f: String) = f.replace('\\', '/').split('/').map { it.trim() }.filter { it.isNotEmpty() && it != "." }.joinToString("/")
 
 fun effPath(e: Src, strip: Boolean, folder: String): String {
     var p = e.path
     if (strip && e.root != null && p.startsWith(e.root + "/")) p = p.removePrefix(e.root + "/")
-    return listOf(folder.trim('/'), p).filter { it.isNotEmpty() }.joinToString("/")
+    return listOf(cleanFolder(folder), p).filter { it.isNotEmpty() }.joinToString("/")
 }
 
 // =====================================================================
@@ -885,11 +891,11 @@ fun Root() {
     val scope = rememberCoroutineScope()
     fun login(t: String) {
         scope.launch {
-            loading = true; err = ""; Api.token = t.trim()
+            loading = true; err = ""; val prev = Api.token; Api.token = t.trim()
             try {
                 user = withContext(Dispatchers.IO) { Api.me() }
                 Vault.save(prefs, t.trim())
-            } catch (e: Exception) { err = e.message ?: "Gagal masuk"; Api.token = "" }
+            } catch (e: Exception) { err = e.message ?: "Gagal masuk"; Api.token = prev }
             loading = false
         }
     }
@@ -972,12 +978,12 @@ fun Main(u: JSONObject, logout: () -> Unit) {
         }
     }
     LaunchedEffect(Unit) { reload() }
-    // Cek pembaruan diam-diam; bila ada rilis baru, buka layar pembaruan
+    // Cek pembaruan diam-diam; bila ada rilis baru, tampilkan banner di Beranda dan Profil
     LaunchedEffect(Unit) {
         if (Cfg.autoUpdate) {
             delay(2500)
-            runCatching { withContext(Dispatchers.IO) { Updater.check(ctx, Cfg.updateRepo.ifBlank { "${u.s("login")}/NEWLAGI" }) } }
-                .onSuccess { newVer = it; if (it != null) { updateBack = 0; screen = 3 } }
+            runCatching { withContext(Dispatchers.IO) { Updater.check(ctx, updateSource(Cfg.updateRepo, u.s("login"))) } }
+                .onSuccess { newVer = it }
         }
     }
     // Sinkron live: profil (termasuk foto) tiap 20 dtk, daftar repo tiap 40 dtk
@@ -987,7 +993,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
             delay(20_000); n++
             if (!Cfg.autoSync) continue
             if ((ctx as? ComponentActivity)?.lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == false) continue
-            runCatching { withContext(Dispatchers.IO) { Api.me() } }.onSuccess { me = it; rev++ }
+            runCatching { withContext(Dispatchers.IO) { Api.me() } }.onSuccess { me = it; if (n % 30 == 0) rev++ }
             if (n % 2 == 0) runCatching { withContext(Dispatchers.IO) { Api.repos() } }
                 .onSuccess { repos = it; synced = clock.format(Date()) }
         }
@@ -1096,65 +1102,6 @@ fun ago(iso: String): String = runCatching {
         else -> "${m / 525_600} tahun lalu"
     }
 }.getOrDefault("")
-
-@Composable
-fun RepoCard(r: JSONObject, onBrowse: () -> Unit, onPush: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
-    val lang = r.s("language")
-    Column(modifier.fillMaxWidth().padding(bottom = 10.dp).glass(RoundedCornerShape(rad(14))).pressable(hl = true, onClick = onBrowse).padding(14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Glyph(if (r.optBoolean("private")) G.Lock else G.Folder, P.mute, 18.dp)
-            Spacer(Modifier.width(10.dp))
-            T(r.s("name"), 16, FontWeight.SemiBold, max = 1, modifier = Modifier.weight(1f))
-        }
-        if (r.s("description").isNotEmpty()) T(r.s("description"), 13, color = P.mute, lh = 18f, max = 2, modifier = Modifier.padding(top = 6.dp))
-        Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (lang.isNotEmpty()) { Box(Modifier.size(8.dp).clip(CircleShape).background(langColor(lang))); Spacer(Modifier.width(6.dp)) }
-            T(listOf(lang, ago(r.s("pushed_at"))).filter { it.isNotEmpty() }.joinToString(" · "), 12, color = P.mute, max = 1, modifier = Modifier.weight(1f))
-            ELink("Hapus", P.mute, size = 13) { onDelete() }
-            Spacer(Modifier.width(14.dp))
-            ELink("Push", size = 13) { onPush() }
-        }
-    }
-}
-
-@Composable
-fun ReposTab(
-    repos: List<JSONObject>, loading: Boolean, err: String, reload: () -> Unit,
-    onBrowse: (JSONObject) -> Unit, onPush: (JSONObject) -> Unit, onDelete: (JSONObject) -> Unit, onCreate: () -> Unit
-) {
-    var q by rememberSaveable { mutableStateOf("") }
-    var filter by rememberSaveable { mutableIntStateOf(0) }   // 0 semua, 1 publik, 2 privat
-    val list = remember(repos, q, filter) {
-        repos.filter { it.s("name").contains(q, true) && (filter == 0 || it.optBoolean("private") == (filter == 2)) }.sortedByDescending { it.s("pushed_at") }
-    }
-    LazyColumn(
-        Modifier.fillMaxSize().statusBarsPadding().rubberBand(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)
-    ) {
-        item {
-            Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { LargeTitle("Repositori", "${list.size} dari ${repos.size}") }
-                    ELink("Muat ulang") { reload() }
-                    Spacer(Modifier.width(8.dp))
-                    PlusButton(onCreate)
-                }
-                SearchBar(q, { q = it })
-                Segmented(listOf("Semua", "Publik", "Privat"), filter) { filter = it }
-                if (loading) Loader(Modifier.fillMaxWidth().height(3.dp))
-                if (err.isNotEmpty()) T(err, 13, color = P.danger)
-            }
-        }
-        if (list.isEmpty() && !loading) item {
-            T(if (repos.isEmpty()) "Belum ada repo. Ketuk + untuk membuat." else "Tidak ada hasil.", 14, color = P.mute,
-                align = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp))
-        }
-        if (loading && repos.isEmpty()) items(3) { Box(Modifier.padding(bottom = 10.dp)) { Skeleton(Modifier.fillMaxWidth().height(108.dp)) } }
-        itemsIndexed(list, key = { _, r -> r.optLong("id") }) { i, r ->
-            RepoCard(r, { onBrowse(r) }, { onPush(r) }, { onDelete(r) }, Modifier.animateItem().reveal(i))
-        }
-    }
-}
 
 @Composable
 fun VisCard(g: G, title: String, sub: String, on: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -1269,19 +1216,26 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
     val defBranch = sel?.s("default_branch")?.ifEmpty { "main" } ?: "main"
 
     LaunchedEffect(full) {
-        if (sel != null && full != null && vm.branchRepo != full) {
-            vm.branchRepo = full; vm.branch = defBranch; vm.branches = listOf(defBranch)
-            vm.branches = runCatching { withContext(Dispatchers.IO) { Api.branches(full) } }.getOrDefault(listOf(defBranch))
+        if (sel != null && full != null) {
+            if (vm.branchRepo != full) { vm.branchRepo = full; vm.branch = defBranch; vm.branches = listOf(defBranch) }
+            // belum termuat (gagal / terpotong pindah tab): coba lagi
+            if (vm.branches.size <= 1) runCatching { withContext(Dispatchers.IO) { Api.branches(full) } }
+                .onSuccess { if (it.isNotEmpty()) vm.branches = it }
         }
     }
 
     fun addAll(add: List<Src>, skipped: Int, zips: Int) {
+        vm.skipped += skipped
         val merged = LinkedHashMap<String, Src>()
         val old: List<Src> = vm.items
         val all: List<Src> = old + add
         all.forEach { x: Src -> merged[(x.root ?: "") + "|" + x.path] = x }   // pilihan terbaru menang
         val replaced = all.size - merged.size
         vm.items = merged.values.toList()
+        if (add.isNotEmpty() && !vm.busy) {
+            vm.prog = 0f; vm.done = 0; vm.resultUrl = ""; vm.log.clear()
+            if (!vm.watching) vm.runState = 0
+        }
         vm.note = buildString {
             if (zips > 0) append("$zips ZIP diekstrak. ")
             if (replaced > 0) append("$replaced file bernama sama diganti dengan yang terbaru. ")
@@ -1331,7 +1285,10 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
             var sk = 0
             val out = withContext(Dispatchers.IO) {
                 val l = mutableListOf<Src>()
-                DocumentFile.fromTreeUri(ctx, u)?.let { r -> sk = walk(r, r.name ?: "folder", l) }
+                DocumentFile.fromTreeUri(ctx, u)?.let { r ->
+                    val top = r.name ?: "folder"
+                    sk = walk(r, top, l, top.takeIf { it !in KEEP_DIRS })
+                }
                 l
             }
             addAll(out, sk, 0)
@@ -1339,14 +1296,19 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
         }
     }
 
-    fun start() {
+    var preview by remember { mutableStateOf(false) }
+
+    fun start(delete: List<String> = emptyList()) {
         if (vm.busy || full == null || vm.items.isEmpty() || sel == null) return
         // Push berjalan di Push (proses-wide) + foreground service, jadi tetap lanjut walau aplikasi ditutup
-        Push.start(ctx, full, vm.branch.ifEmpty { defBranch }) { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+        Push.start(ctx, full, vm.branch.ifEmpty { defBranch }, delete) { haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
     }
 
     val total = vm.items.sumOf { it.size }
     val ready = full != null && vm.items.isNotEmpty() && !vm.busy && !vm.picking
+    if (preview && full != null) PreviewDialog(full, vm.branch.ifEmpty { defBranch }, vm, onDismiss = { preview = false }) { del ->
+        preview = false; start(del)
+    }
     val progA by animateFloatAsState(vm.prog, tween(400, easing = Ease), label = "prog")
     val logScroll = rememberScrollState()
     LaunchedEffect(vm.log.size) { logScroll.animateScrollTo(logScroll.maxValue) }
@@ -1385,7 +1347,7 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
                             T("file siap dikirim", 15, FontWeight.Medium, max = 1)
                             if (total > 0) T(fmt(total), 13, color = P.mute, max = 1)
                         }
-                        ELink("Kosongkan", P.danger) { vm.items = emptyList(); vm.note = ""; showAll = false }
+                        ELink("Kosongkan", P.danger) { vm.items = emptyList(); vm.note = ""; vm.skipped = 0; showAll = false }
                     }
                     Sep()
                     Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -1407,7 +1369,7 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
                 AnimatedVisibility(vm.items.any { it.root != null }, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                     Column {
                         Sep()
-                        ToggleRow("Buang folder induk ZIP", "Isi ZIP langsung ke tujuan, tanpa folder pembungkus", vm.strip) { vm.strip = it }
+                        ToggleRow("Buang folder induk", "Isi ZIP / folder langsung ke tujuan, tanpa folder pembungkus", vm.strip) { vm.strip = it }
                     }
                 }
                 }
@@ -1423,6 +1385,8 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
                 FieldRow("Folder", vm.folder, { vm.folder = it }, "root", mono = true)
                 Sep()
                 FieldRow("Pesan", vm.msg, { vm.msg = it }, "Update via Kodex")
+                Sep()
+                ToggleRow("Mode sinkron", "Hapus file di folder tujuan yang tidak ada di pilihanmu", vm.sync) { vm.sync = it }
             }
 
             }
@@ -1436,10 +1400,12 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
                     if (vm.busy) "Mengirim ${vm.done}/${vm.items.size}…"
                     else if (full == null) "Pilih repository dulu"
                     else if (vm.items.isEmpty()) "Pilih file dulu"
+                    else if (vm.sync) "Pratinjau & push"
                     else "Push ${vm.items.size} file",
                     modifier = Modifier.fillMaxWidth().then(if (Cfg.style == 2) Modifier else Modifier.clip(RoundedCornerShape(rad(12))).shimmer(ready)),
                     enabled = ready
-                ) { start() }
+                ) { if (vm.sync) preview = true else start() }
+                if (!vm.sync) EButton("Pratinjau perubahan", kind = BK.Tinted, enabled = ready) { preview = true }
                 AnimatedVisibility(vm.busy || vm.prog > 0f, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                     Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(P.fill)) {
                         Box(Modifier.fillMaxWidth(progA).fillMaxHeight().clip(CircleShape).background(P.accent))

@@ -70,6 +70,15 @@ fun RunActions(full: String, runId: Long, success: Boolean) {
     var log by remember(runId) { mutableStateOf<String?>(null) }
     var apk by remember(runId) { mutableStateOf<File?>(null) }
 
+    if (success) {
+        var hasFile by remember(full, runId) { mutableStateOf<Boolean?>(null) }
+        LaunchedEffect(full, runId) {
+            // bila pengecekan gagal, tombol tetap ditampilkan
+            hasFile = runCatching { withContext(Dispatchers.IO) { Api.artifacts(full, runId).any { !it.optBoolean("expired") } } }.getOrDefault(true)
+        }
+        if (hasFile != true) return
+    }
+
     Column(Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         EButton(
             if (busy) "Memuat…" else if (!success) "Lihat error" else if (apk != null) "Pasang sekarang" else "Unduh dan pasang APK",
@@ -86,6 +95,7 @@ fun RunActions(full: String, runId: Long, success: Boolean) {
                         if (!Updater.install(ctx, f)) msg = "Izinkan pemasangan, lalu ketuk lagi."
                     } else log = withContext(Dispatchers.IO) { errorLog(full, runId) }
                 } catch (e: Exception) { msg = e.message ?: "Gagal" }
+                catch (e: OutOfMemoryError) { msg = "Log atau file terlalu besar. Buka di GitHub." }
                 busy = false
             }
         }

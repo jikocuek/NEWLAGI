@@ -4,8 +4,10 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
     namespace = "com.gitpush.app"
     compileSdk = 34
-    defaultConfig { applicationId = "com.gitpush.app"; minSdk = 26; targetSdk = 34; versionCode = (project.findProperty("verCode") as String?)?.toIntOrNull() ?: 26; versionName = "8.2"; resourceConfigurations += listOf("en", "id") }
-    buildFeatures { compose = true }
+    defaultConfig { applicationId = "com.gitpush.app"; minSdk = 26; targetSdk = 34; versionCode = (project.findProperty("verCode") as String?)?.toIntOrNull() ?: 26; versionName = "8.7"; resourceConfigurations += listOf("en", "id")
+        // diisi otomatis oleh GitHub Actions (pemilik/nama-repo); kosong bila build lokal
+        buildConfigField("String", "UPDATE_REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: ""}\"") }
+    buildFeatures { compose = true; buildConfig = true }
     lint { checkReleaseBuilds = false }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }

@@ -67,11 +67,10 @@ class UpdateWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params)
         val sp = applicationContext.getSharedPreferences("gp", 0)
         if (!sp.getBoolean("nupd", true)) return Result.success()
         val token = Vault.load(sp) ?: return Result.success()
-        val repo = (sp.getString("urepo", "") ?: "").ifBlank {
-            val login = sp.getString("login", "") ?: ""
-            if (login.isBlank()) return Result.success()
-            "$login/NEWLAGI"
-        }
+        val custom = sp.getString("urepo", "") ?: ""
+        val login = sp.getString("login", "") ?: ""
+        if (custom.isBlank() && BuildConfig.UPDATE_REPO.isBlank() && login.isBlank()) return Result.success()
+        val repo = updateSource(custom, login)
         if (Api.token.isEmpty()) Api.token = token
         val info = runCatching { Updater.check(applicationContext, repo) }.getOrNull() ?: return Result.success()
         // satu notifikasi per build baru

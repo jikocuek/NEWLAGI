@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.sin
 
 private val Amber = Color(0xFFC8F56A)   // hijau limau, warna penanda logo
@@ -101,33 +102,82 @@ fun Skeleton(modifier: Modifier = Modifier) {
     }
 }
 
-/** Navigasi bawah datar: Beranda, Repo, Push, Profil. */
+/** Navbar melayang: indikator cair, berkas cahaya di tepi, dan percikan saat tab dipilih. */
 @Composable
 fun TabBar(tab: Int, onTab: (Int) -> Unit) {
     val haptic = LocalHapticFeedback.current
-    Column(Modifier.fillMaxWidth().background(P.card)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(P.rule))
-        BoxWithConstraints(Modifier.fillMaxWidth().navigationBarsPadding()) {
-        val cell = maxWidth / 4
-        val x by animateDpAsState(cell * tab, spring(dampingRatio = .74f, stiffness = 400f), label = "ind")
-        Box(Modifier.offset(x = x).width(cell).height(60.dp).padding(horizontal = 14.dp, vertical = 5.dp).clip(RoundedCornerShape(14.dp)).background(P.accent.copy(.14f)))
-        Row(Modifier.fillMaxWidth()) {
-            listOf("Beranda" to G.Bolt, "Repo" to G.Folder, "Push" to G.Up, "Profil" to G.Person).forEachIndexed { i, item ->
-                val c by animateColorAsState(if (tab == i) P.accent else P.mute, tween(220), label = "fg")
-                val pop by animateFloatAsState(if (tab == i) 1.12f else 1f, spring(dampingRatio = .45f, stiffness = 420f), label = "pop")
-                Column(
-                    Modifier.weight(1f).height(60.dp).pressable {
-                        if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        onTab(i)
-                    },
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
-                ) {
-                    Glyph(item.second, c, 22.dp, filled = tab == i, modifier = Modifier.graphicsLayer { scaleX = pop; scaleY = pop })
-                    Spacer(Modifier.height(3.dp))
-                    T(item.first, 11, if (tab == i) FontWeight.Bold else FontWeight.Medium, c, max = 1)
+    val burst = remember { Animatable(1f) }
+    var shownTab by remember { mutableIntStateOf(tab) }
+    LaunchedEffect(tab) {
+        if (tab != shownTab) {
+            shownTab = tab
+            if (Cfg.anim) { burst.snapTo(0f); burst.animateTo(1f, tween(600, easing = IosEase)) }
+        }
+    }
+    // tepi depan melaju cepat, tepi belakang menyusul: indikator tampak meregang
+    val move = updateTransition(tab, label = "nav")
+    val left = move.animateFloat(transitionSpec = {
+        if (targetState > initialState) spring(dampingRatio = .85f, stiffness = 170f) else spring(dampingRatio = .72f, stiffness = 620f)
+    }, label = "navl") { it.toFloat() }
+    val right = move.animateFloat(transitionSpec = {
+        if (targetState > initialState) spring(dampingRatio = .72f, stiffness = 620f) else spring(dampingRatio = .85f, stiffness = 170f)
+    }, label = "navr") { it + 1f }
+    val a = P.accent; val b = P.indigo
+    val shape = RoundedCornerShape(rad(26))
+    Box(Modifier.fillMaxWidth().background(P.bg).navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp)) {
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().height(66.dp).borderBeam(true, rad(26), a, 4200)
+                .shadow(12.dp, shape).clip(shape).background(P.card).border(1.dp, P.rule, shape)
+        ) {
+            val cell = maxWidth / 4
+            Canvas(Modifier.matchParentSize()) {
+                val c = cell.toPx()
+                val pad = 8.dp.toPx()
+                val x0 = left.value * c + pad
+                val x1 = (right.value * c - pad).coerceAtLeast(x0 + 1f)
+                val stretch = ((x1 - x0) / (c - pad * 2)).coerceAtLeast(1f)
+                val h = (size.height - 14.dp.toPx()) / (1f + (stretch - 1f) * .25f)
+                val mid = (x0 + x1) / 2
+                val glowAt = Offset(mid, size.height)
+                drawCircle(Brush.radialGradient(listOf(a.copy(.38f), Color.Transparent), glowAt, c * .8f), c * .8f, glowAt)
+                drawRoundRect(Brush.horizontalGradient(listOf(a.copy(.26f), b.copy(.24f)), x0, x1),
+                    Offset(x0, (size.height - h) / 2), Size(x1 - x0, h), CornerRadius(h / 2, h / 2))
+                drawRoundRect(a, Offset(mid - 13.dp.toPx(), 0f), Size(26.dp.toPx(), 3.5.dp.toPx()), CornerRadius(2.dp.toPx(), 2.dp.toPx()))
+                val p = burst.value
+                if (p < 1f) {
+                    val at = Offset((tab + .5f) * c, size.height * .40f)
+                    drawCircle(a.copy(.55f * (1f - p)), 8.dp.toPx() + 30.dp.toPx() * p, at, style = Stroke(2.dp.toPx() * (1f - p)))
+                    repeat(8) { i ->
+                        val ang = i * (2f * PI.toFloat() / 8f)
+                        val d = 14.dp.toPx() + 26.dp.toPx() * p
+                        drawCircle((if (i % 2 == 0) a else Amber).copy(1f - p), 3.dp.toPx() * (1f - p * .6f),
+                            at + Offset(cos(ang) * d, sin(ang) * d))
+                    }
                 }
             }
-        }
+            Row(Modifier.fillMaxWidth()) {
+                listOf("Beranda" to G.Bolt, "Repo" to G.Folder, "Push" to G.Up, "Profil" to G.Person).forEachIndexed { i, item ->
+                    val on = tab == i
+                    val c by animateColorAsState(if (on) P.accent else P.mute, tween(220), label = "fg")
+                    val pop = animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = .4f, stiffness = 380f), label = "pop")
+                    Column(
+                        Modifier.weight(1f).height(66.dp).pressable(scale = .9f) {
+                            if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onTab(i)
+                        },
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+                    ) {
+                        Glyph(item.second, c, 23.dp, filled = on, modifier = Modifier.graphicsLayer {
+                            val v = pop.value
+                            scaleX = 1f + .22f * v; scaleY = 1f + .22f * v
+                            translationY = -2.dp.toPx() * v
+                            rotationZ = if (Cfg.anim) sin(v * PI.toFloat()) * -12f else 0f
+                        })
+                        Spacer(Modifier.height(4.dp))
+                        T(item.first, 11, if (on) FontWeight.Bold else FontWeight.Medium, c, max = 1)
+                    }
+                }
+            }
         }
     }
 }

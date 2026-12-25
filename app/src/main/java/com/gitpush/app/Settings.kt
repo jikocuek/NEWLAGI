@@ -52,13 +52,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-const val APP_VER = "8.2"
+const val APP_VER = "8.7"
 const val DEV_NAME = "zychocuwek"
 const val DEV_TIKTOK = "kizyei"
 
 // =====================================================================
 //  Konfigurasi tersimpan (tema, aksen, haptik, sinkron, animasi)
 // =====================================================================
+
+/** Urutan: isian pengguna, repo yang membangun APK ini, lalu <login>/NEWLAGI. */
+fun updateSource(custom: String, login: String) = custom.ifBlank { BuildConfig.UPDATE_REPO.ifBlank { "$login/NEWLAGI" } }
 
 class Accent(val name: String, val light: Color, val dark: Color)
 
@@ -272,7 +275,7 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit, onUpda
             Group(header = "Umum", modifier = Modifier.reveal(3)) {
                 ToggleRow("Getaran haptik", "Getar halus saat menekan tombol", Cfg.haptic) { Cfg.haptic = it; Cfg.save() }
                 Sep()
-                ToggleRow("Animasi masuk", "Elemen muncul dengan efek bertahap", Cfg.anim) { Cfg.anim = it; Cfg.save() }
+                ToggleRow("Animasi & efek gerak", "Motion grafik, efek kartu, dan animasi masuk", Cfg.anim) { Cfg.anim = it; Cfg.save() }
                 Sep()
                 ToggleRow("Sinkron otomatis", "Perbarui profil dan repo di latar belakang", Cfg.autoSync) { Cfg.autoSync = it; Cfg.save() }
             }
@@ -291,7 +294,7 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit, onUpda
                     onClick = onUpdate
                 )
                 Sep(58.dp)
-                FieldRow("Sumber", Cfg.updateRepo, { Cfg.updateRepo = it.trim(); Cfg.save() }, "$login/NEWLAGI", mono = true)
+                FieldRow("Sumber", Cfg.updateRepo, { Cfg.updateRepo = it.trim(); Cfg.save() }, updateSource("", login), mono = true)
                 Sep()
                 ToggleRow("Cek otomatis", "Periksa rilis baru saat aplikasi dibuka", Cfg.autoUpdate) {
                     Cfg.autoUpdate = it; Cfg.save()

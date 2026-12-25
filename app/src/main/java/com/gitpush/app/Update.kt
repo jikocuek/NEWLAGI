@@ -167,7 +167,7 @@ fun UpdateScreen(login: String, close: () -> Unit) {
     var prog by remember { mutableFloatStateOf(0f) }
     var msg by remember { mutableStateOf("") }
     var file by remember { mutableStateOf<File?>(null) }
-    val repo = Cfg.updateRepo.ifBlank { "$login/NEWLAGI" }
+    val repo = updateSource(Cfg.updateRepo, login)
     val cur = remember { runCatching { Updater.currentCode(ctx) }.getOrDefault(0L) }
     val scroll = rememberScrollState()
     val thr = with(LocalDensity.current) { 36.dp.toPx() }

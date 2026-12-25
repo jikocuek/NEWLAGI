@@ -24,14 +24,16 @@ object Api {
     /** Dengan retry otomatis: 5xx, batas laju GitHub (tunggu <= 60 dtk), dan gangguan jaringan. */
     private fun call(method: String, url: String, body: JSONObject? = null, accept: String = ACC): String {
         var attempt = 0
+        // aman diulang: baca, geser ref, dan objek Git (duplikat tidak berefek)
+        val safe = method == "GET" || method == "PATCH" || url.contains("/git/")
         while (true) {
             try { return once(method, url, body, accept) }
             catch (e: ApiErr) {
-                val retry = (e.code in 500..599 || e.limited) && attempt < 3 && (e.wait ?: 0L) <= 60_000L
+                val retry = (e.limited || (safe && e.code in 500..599)) && attempt < 3 && (e.wait ?: 0L) <= 60_000L
                 if (!retry) throw if (e.limited && (e.wait ?: 0L) > 60_000L) Exception("Batas API GitHub tercapai, coba lagi beberapa menit lagi.") else e
                 Thread.sleep(e.wait ?: (1500L shl attempt)); attempt++
             } catch (e: java.io.IOException) {
-                if (attempt >= 2) throw e
+                if (!safe || attempt >= 2) throw e
                 Thread.sleep(1500L shl attempt); attempt++
             }
         }
@@ -106,7 +108,7 @@ object Api {
      * Hasilnya hanya satu push event → hanya satu run GitHub Actions.
      * Mengembalikan SHA commit baru, atau null bila tidak ada perubahan sama sekali.
      */
-    fun commitTree(full: String, branch: String, msg: String, entries: List<Pair<String, String>>, exec: Set<String> = emptySet()): String? {
+    fun commitTree(full: String, branch: String, msg: String, entries: List<Pair<String, String>>, exec: Set<String> = emptySet(), delete: List<String> = emptyList()): String? {
         var last: Exception? = null
         val ref = "$B/repos/$full/git/refs/heads/${enc(branch)}"
         repeat(2) {
@@ -115,7 +117,10 @@ object Api {
                 val baseTree = JSONObject(call("GET", "$B/repos/$full/git/commits/$parent")).getJSONObject("tree").getString("sha")
                 val arr = JSONArray()
                 entries.forEach { (path, sha) ->
-                    arr.put(JSONObject().put("path", path).put("mode", if (path in exec) "100755" else "100644").put("type", "blob").put("sha", sha))
+                    arr.put(JSONObject().put("path", path).put("mode", if (path in exec || isScript(path)) "100755" else "100644").put("type", "blob").put("sha", sha))
+                }
+                delete.forEach { path ->
+                    arr.put(JSONObject().put("path", path).put("mode", "100644").put("type", "blob").put("sha", JSONObject.NULL))
                 }
                 val tree = JSONObject(call("POST", "$B/repos/$full/git/trees",
                     JSONObject().put("base_tree", baseTree).put("tree", arr))).getString("sha")
@@ -128,6 +133,9 @@ object Api {
         }
         throw last ?: Exception("commit gagal")
     }
+
+    /** gradlew dan skrip shell harus bisa dijalankan di GitHub Actions. */
+    fun isScript(path: String) = path.substringAfterLast('/') == "gradlew" || path.endsWith(".sh")
 
     /** Repo tanpa commit menolak Git Data API, jadi buat commit awal (README) dulu. */
     fun initIfEmpty(full: String) {
@@ -163,7 +171,10 @@ object Api {
 
     /** path -> sha blob untuk seluruh isi branch; null bila tidak bisa dibaca / terpotong (repo terlalu besar). */
     fun treeShas(full: String, branch: String, exec: MutableSet<String>? = null): Map<String, String>? {
-        val j = JSONObject(call("GET", "$B/repos/$full/git/trees/${enc(branch)}?recursive=1"))
+        // lewat SHA tree, supaya nama branch berisi "/" (mis. fitur/x) tetap terbaca
+        val head = JSONObject(call("GET", "$B/repos/$full/git/ref/heads/${enc(branch)}")).getJSONObject("object").getString("sha")
+        val root = JSONObject(call("GET", "$B/repos/$full/git/commits/$head")).getJSONObject("tree").getString("sha")
+        val j = JSONObject(call("GET", "$B/repos/$full/git/trees/$root?recursive=1"))
         if (j.optBoolean("truncated")) return null
         val a = j.getJSONArray("tree")
         val m = HashMap<String, String>()
