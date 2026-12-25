@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.drawscope.*
 import androidx.compose.ui.unit.dp
 import kotlin.math.*
 
-private const val TAU = 6.2831855f
+private const val FTAU = 6.2831855f
 private val Gold = Color(0xFFF7CF6B)
 
 private fun DrawScope.sparkle(c: Offset, r: Float, color: Color) {
@@ -47,8 +47,8 @@ fun MascotStage(modifier: Modifier = Modifier, hide: Boolean = false, peek: Bool
                 )
             }
             for (i in 0 until 12) {
-                val a = t * TAU + i * TAU / 12
-                val tw = .5f + .5f * sin(t * TAU * 3 + i * 1.7f)
+                val a = t * FTAU + i * FTAU / 12
+                val tw = .5f + .5f * sin(t * FTAU * 3 + i * 1.7f)
                 val pos = Offset(center.x + cos(a) * s * (.55f + .08f * (i % 3)), center.y + sin(a) * s * .42f)
                 sparkle(pos, s * (.018f + .030f * tw), Gold.copy(.35f + .65f * tw))
             }
@@ -70,7 +70,7 @@ private fun Santa(modifier: Modifier, hide: Boolean, peek: Boolean, wave: Boolea
     Canvas(modifier) {
         val k = size.minDimension / 200f
         val t = if (move) ph else 0f
-        val bob = sin(t * TAU) * 2.5f
+        val bob = sin(t * FTAU) * 2.5f
         val red = Color(0xFFD1202F); val dark = Color(0xFF9E111F); val white = Color(0xFFFFFBF4)
         val skin = Color(0xFFF6C4A0); val black = Color(0xFF1C1A1E); val pine = Color(0xFF1E7A4A)
         fun oval(c: Color, x: Float, y: Float, w: Float, h: Float) = drawOval(c, Offset(x, y), Size(w, h))
@@ -87,7 +87,7 @@ private fun Santa(modifier: Modifier, hide: Boolean, peek: Boolean, wave: Boolea
 
                 box(black, 62f, 172f, 34f, 18f, 8f); box(black, 104f, 172f, 34f, 18f, 8f)
                 translate(0f, bob) {
-                    oval(Brushes.coat(red, dark), 48f, 92f, 104f, 90f)
+                    drawOval(Brushes.coat(red, dark), Offset(48f, 92f), Size(104f, 90f))
                     box(white, 92f, 112f, 16f, 66f, 7f)
                     box(black, 52f, 146f, 96f, 14f, 6f)
                     box(Gold, 89f, 143f, 22f, 20f, 4f); box(black, 95f, 149f, 10f, 8f, 2f)
@@ -110,7 +110,7 @@ private fun Santa(modifier: Modifier, hide: Boolean, peek: Boolean, wave: Boolea
                     }
 
                     // Topi
-                    val tip = sin(t * TAU * 2) * 4f
+                    val tip = sin(t * FTAU * 2) * 4f
                     drawPath(Path().apply {
                         moveTo(66f, 50f); cubicTo(72f, 6f, 126f, 0f, 158f + tip, 48f)
                         cubicTo(142f, 38f, 134f, 40f, 135f, 50f); close()
@@ -126,7 +126,7 @@ private fun Santa(modifier: Modifier, hide: Boolean, peek: Boolean, wave: Boolea
                         var hy = 150f - 76f * cover
                         if (!left) {
                             hy += 24f * gap * cover
-                            if (wave) { hx = 166f + sin(t * TAU * 3) * 9f; hy = 78f }
+                            if (wave) { hx = 166f + sin(t * FTAU * 3) * 9f; hy = 78f }
                         }
                         val shoulder = Offset(if (left) 66f else 134f, 118f)
                         drawLine(dark, shoulder, Offset(hx, hy), 21f, StrokeCap.Round)
@@ -151,10 +151,10 @@ fun DrawScope.festiveSky(season: Season, t: Float) {
         Season.Natal -> {
             val u = 1.dp.toPx()
             val x = -.35f * w + t * 1.7f * w
-            val y = h * .09f + sin(t * TAU * 3) * 10 * u
+            val y = h * .09f + sin(t * FTAU * 3) * 10 * u
             val c = Gold.copy(.95f)
             for (i in 1..22) sparkle(
-                Offset(x - i * 9 * u, y + sin(i * 1.3f + t * TAU * 9) * 5 * u),
+                Offset(x - i * 9 * u, y + sin(i * 1.3f + t * FTAU * 9) * 5 * u),
                 (6f - i * .22f) * u, Gold.copy((1f - i / 23f) * .9f)
             )
             // Kereta
@@ -164,7 +164,7 @@ fun DrawScope.festiveSky(season: Season, t: Float) {
             drawLine(c, Offset(x + 26 * u, y), Offset(x + 92 * u, y - 4 * u), 1 * u)
             for (n in 0..1) {
                 val rx = x + (44 + n * 32) * u
-                val ry = y + sin(t * TAU * 14 + n * 2) * 2 * u
+                val ry = y + sin(t * FTAU * 14 + n * 2) * 2 * u
                 val brown = Color(0xFFA8713F)
                 drawOval(brown, Offset(rx, ry - 4 * u), Size(17 * u, 9 * u))
                 drawCircle(brown, 4.5f * u, Offset(rx + 19 * u, ry - 8 * u))
@@ -180,7 +180,7 @@ fun DrawScope.festiveSky(season: Season, t: Float) {
                 val p = (t * 5 + b / 3f) % 1f
                 val c = Offset(w * (.2f + .3f * b), h * (.10f + .06f * ((b + 1) % 2)))
                 for (i in 0 until 18) {
-                    val a = i * TAU / 18
+                    val a = i * FTAU / 18
                     val r = w * .17f * (1f - (1f - p) * (1f - p))
                     val pos = Offset(c.x + cos(a) * r, c.y + sin(a) * r + p * p * h * .03f)
                     sparkle(pos, 4.dp.toPx() * (1f - p), colors[(b + i % 2) % colors.size].copy(1f - p))
