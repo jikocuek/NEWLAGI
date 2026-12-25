@@ -75,17 +75,17 @@ fun Login(loading: Boolean, err: String, onRetry: (() -> Unit)? = null, onLogin:
                 T("Kodex", 22, FontWeight.ExtraBold, ls = -0.5f)
             }
             Spacer(Modifier.height(28.dp))
-            T(if (Cfg.xmas) "Selamat Natal!\nAyo push kado kodemu." else "File di HP,\nlangsung jadi commit.", 30, FontWeight.ExtraBold, ls = -1f, lh = 39f,
+            T(Cfg.season?.let { "${it.greet}!\nYuk push kodemu." } ?: "File di HP,\nlangsung jadi commit.", 30, FontWeight.ExtraBold, ls = -1f, lh = 39f,
                 modifier = Modifier.fillMaxWidth().reveal(1))
             Spacer(Modifier.height(10.dp))
             T("Masuk dengan token GitHub untuk mulai push file, folder, atau ZIP.", 15, color = P.mute, lh = 21f,
                 modifier = Modifier.fillMaxWidth().reveal(2))
-            Mascot(
-                Modifier.fillMaxWidth().height(170.dp).reveal(3),
+            MascotStage(
+                Modifier.fillMaxWidth().height(210.dp).reveal(3),
                 hide = focused && !loading, peek = show, wave = !focused && !loading
             )
             Column(
-                Modifier.reveal(4).fillMaxWidth().glass(RoundedCornerShape(rad(28))).padding(20.dp),
+                Modifier.reveal(4).fillMaxWidth().glass(RoundedCornerShape(rad(28))).borderBeam(Cfg.season != null && Cfg.anim, rad(28), P.orange).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -123,6 +123,7 @@ fun Login(loading: Boolean, err: String, onRetry: (() -> Unit)? = null, onLogin:
             Spacer(Modifier.height(8.dp))
             T("Token disimpan terenkripsi di perangkat ini.", 12, color = P.mute, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             ELink("Buat token baru") { openUrl(ctx, TOKEN_URL) }
+            if (Cfg.season != null) ELink(if (Cfg.music) "Matikan musik" else "Nyalakan musik") { Cfg.music = !Cfg.music; Cfg.save() }
             T("oleh $DEV_NAME", 12, color = P.mute.copy(.8f), modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
         }
     }

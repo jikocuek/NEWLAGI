@@ -4,7 +4,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
     namespace = "com.gitpush.app"
     compileSdk = 34
-    defaultConfig { applicationId = "com.gitpush.app"; minSdk = 26; targetSdk = 34; versionCode = (project.findProperty("verCode") as String?)?.toIntOrNull() ?: 27; versionName = "8.9"; resourceConfigurations += listOf("en", "id")
+    defaultConfig { applicationId = "com.gitpush.app"; minSdk = 26; targetSdk = 34; versionCode = (project.findProperty("verCode") as String?)?.toIntOrNull() ?: 30; versionName = "9.2"; resourceConfigurations += listOf("en", "id")
         // diisi otomatis oleh GitHub Actions (pemilik/nama-repo); kosong bila build lokal
         buildConfigField("String", "UPDATE_REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: ""}\"") }
     buildFeatures { compose = true; buildConfig = true }

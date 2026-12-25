@@ -28,7 +28,9 @@ import kotlin.math.sin
 @Composable
 fun Mascot(modifier: Modifier = Modifier, hide: Boolean = false, peek: Boolean = false, wave: Boolean = false) {
     val move = Cfg.anim
-    val xmas = Cfg.xmas
+    val season = Cfg.season
+    val hat = season?.hat ?: Hat.None
+    val scarf = season?.accentLight ?: Color(0xFF087A66)
     val ph by rememberInfiniteTransition(label = "mk").animateFloat(
         0f, 1f, infiniteRepeatable(tween(3600, easing = LinearEasing)), label = "mkp"
     )
@@ -73,8 +75,8 @@ fun Mascot(modifier: Modifier = Modifier, hide: Boolean = false, peek: Boolean =
                     drawPath(Path().apply { moveTo(88f, 95f); lineTo(112f, 95f); lineTo(100f, 109f); close() }, beak)
 
                     // Syal
-                    drawRoundRect(if (xmas) red else P0, Offset(56f, 112f), Size(88f, 16f), CornerRadius(8f))
-                    drawRoundRect(if (xmas) red else P0, Offset(118f, 118f), Size(18f, 34f), CornerRadius(7f))
+                    drawRoundRect(scarf, Offset(56f, 112f), Size(88f, 16f), CornerRadius(8f))
+                    drawRoundRect(scarf, Offset(118f, 118f), Size(18f, 34f), CornerRadius(7f))
                     drawLine(belly, Offset(120f, 142f), Offset(134f, 142f), 4f)
 
                     // Sayap: turun di samping, naik menutup mata
@@ -91,29 +93,69 @@ fun Mascot(modifier: Modifier = Modifier, hide: Boolean = false, peek: Boolean =
                     wing(true)
                     wing(false)
 
-                    if (xmas) {
-                        // Topi Santa
-                        val tip = sin(t * 4 * PI.toFloat()) * 4f
-                        drawPath(Path().apply {
-                            moveTo(58f, 52f)
-                            cubicTo(70f, 4f, 126f, 2f, 160f + tip, 56f)
-                            cubicTo(146f, 44f, 138f, 46f, 142f, 52f)
-                            close()
-                        }, red)
-                        drawRoundRect(belly, Offset(52f, 44f), Size(96f, 17f), CornerRadius(9f))
-                        drawCircle(belly, 11f, Offset(161f + tip, 60f))
+                    when (hat) {
+                        Hat.Santa -> {
+                            val tip = sin(t * 4 * PI.toFloat()) * 4f
+                            drawPath(Path().apply {
+                                moveTo(58f, 52f)
+                                cubicTo(70f, 4f, 126f, 2f, 160f + tip, 56f)
+                                cubicTo(146f, 44f, 138f, 46f, 142f, 52f)
+                                close()
+                            }, red)
+                            drawRoundRect(belly, Offset(52f, 44f), Size(96f, 17f), CornerRadius(9f))
+                            drawCircle(belly, 11f, Offset(161f + tip, 60f))
+                        }
+                        Hat.Party -> {
+                            drawPath(Path().apply { moveTo(74f, 50f); lineTo(100f, 0f); lineTo(126f, 50f); close() }, scarf)
+                            drawLine(gold, Offset(84f, 32f), Offset(116f, 32f), 6f)
+                            drawCircle(gold, 7f, Offset(100f, 4f))
+                        }
+                        Hat.Peci -> {
+                            drawRoundRect(Color(0xFF15171C), Offset(68f, 22f), Size(64f, 32f), CornerRadius(12f))
+                            drawLine(gold, Offset(70f, 46f), Offset(130f, 46f), 3f)
+                        }
+                        Hat.Band -> {
+                            drawRoundRect(red, Offset(60f, 48f), Size(80f, 8f), CornerRadius(3f))
+                            drawRoundRect(Color.White, Offset(60f, 56f), Size(80f, 8f), CornerRadius(3f))
+                        }
+                        Hat.None -> Unit
                     }
                 }
-                if (xmas) {
-                    // Kado
-                    drawRoundRect(pine, Offset(12f, 152f), Size(40f, 34f), CornerRadius(5f))
-                    drawRect(gold, Offset(28f, 152f), Size(8f, 34f))
-                    drawCircle(gold, 6f, Offset(26f, 149f), style = Stroke(3f))
-                    drawCircle(gold, 6f, Offset(38f, 149f), style = Stroke(3f))
+                // Benda di samping maskot
+                when (season) {
+                    Season.Natal, Season.NewYear -> {
+                        drawRoundRect(pine, Offset(12f, 152f), Size(40f, 34f), CornerRadius(5f))
+                        drawRect(gold, Offset(28f, 152f), Size(8f, 34f))
+                        drawCircle(gold, 6f, Offset(26f, 149f), style = Stroke(3f))
+                        drawCircle(gold, 6f, Offset(38f, 149f), style = Stroke(3f))
+                    }
+                    Season.Ramadan, Season.Imlek -> {
+                        // Lentera
+                        drawLine(gold, Offset(30f, 128f), Offset(30f, 144f), 3f)
+                        drawCircle(gold.copy(.25f), 30f, Offset(30f, 164f))
+                        oval(if (season == Season.Imlek) red else gold, 14f, 144f, 32f, 40f)
+                        drawLine(body, Offset(30f, 146f), Offset(30f, 182f), 2f)
+                        drawRect(body, Offset(20f, 142f), Size(20f, 6f))
+                        drawRect(body, Offset(20f, 180f), Size(20f, 6f))
+                    }
+                    Season.Lebaran, Season.Adha -> {
+                        // Ketupat
+                        rotate(45f, Offset(30f, 164f)) {
+                            drawRect(pine, Offset(14f, 148f), Size(32f, 32f))
+                            for (j in 1..3) {
+                                drawLine(gold, Offset(14f + j * 8, 148f), Offset(14f + j * 8, 180f), 2f)
+                                drawLine(gold, Offset(14f, 148f + j * 8), Offset(46f, 148f + j * 8), 2f)
+                            }
+                        }
+                    }
+                    Season.Merdeka -> {
+                        drawLine(gold, Offset(18f, 112f), Offset(18f, 186f), 4f)
+                        drawRect(red, Offset(20f, 114f), Size(32f, 11f))
+                        drawRect(Color.White, Offset(20f, 125f), Size(32f, 11f))
+                    }
+                    null -> Unit
                 }
             }
         }
     }
 }
-
-private val P0 = Color(0xFF087A66)

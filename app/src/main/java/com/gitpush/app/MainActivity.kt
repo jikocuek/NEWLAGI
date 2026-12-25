@@ -849,6 +849,9 @@ fun effPath(e: Src, strip: Boolean, folder: String): String {
 fun App() {
     val ctx = LocalContext.current
     remember { Cfg.load(ctx) }
+    SeasonMusic()
+    // Cek tanggal tiap menit agar tema berganti tanpa menutup aplikasi
+    LaunchedEffect(Unit) { while (true) { Cfg.date = today(); kotlinx.coroutines.delay(60_000) } }
     LaunchedEffect(Cfg.notifyUpd) { runCatching { UpdateNotifier.schedule(ctx, Cfg.notifyUpd) } }
     val sys = isSystemInDarkTheme()
     val dark = when (Cfg.mode) { 0 -> sys; 1 -> false; else -> true }
