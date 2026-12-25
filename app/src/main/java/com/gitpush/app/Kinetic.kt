@@ -112,8 +112,8 @@ fun Modifier.borderBeam(on: Boolean = true, radius: Dp = 14.dp, color: Color = P
 fun Modifier.tilt(deg: Float = 7f): Modifier {
     if (!Cfg.anim) return this
     var target by remember { mutableStateOf(Offset.Zero) }
-    val x = animateFloatAsState(target.x, spring(dampingRatio = .5f, stiffness = 350f), label = "tiltx")
-    val y = animateFloatAsState(target.y, spring(dampingRatio = .5f, stiffness = 350f), label = "tilty")
+    val x = animateFloatAsState(target.x, spring(dampingRatio = .9f, stiffness = 350f), label = "tiltx")
+    val y = animateFloatAsState(target.y, spring(dampingRatio = .9f, stiffness = 350f), label = "tilty")
     return this
         .graphicsLayer { rotationY = x.value * deg; rotationX = -y.value * deg; cameraDistance = 14f * density }
         .pointerInput(Unit) {

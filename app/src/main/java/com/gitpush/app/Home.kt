@@ -114,17 +114,9 @@ fun HomeTab(
             }
             if (upd != null) EButton("Pembaruan tersedia · build ${upd.code}", kind = BK.Tinted) { onUpdate() }
 
-            Row(Modifier.reveal(1), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ActionCard("Push file", "File, folder, ZIP", G.Up, true, Modifier.weight(1f)) { onPush(null) }
-                ActionCard("Repo baru", "Publik atau privat", G.Plus, false, Modifier.weight(1f)) { onCreate() }
-            }
-
             Row(Modifier.reveal(2), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Donut(pub, repos.size - pub, Modifier.weight(1f))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Tile(fmt(kb * 1024), "Ukuran total", G.Folder, Modifier.fillMaxWidth())
-                    Tile("${countUp(week)}", "Aktif 7 hari", G.Bolt, Modifier.fillMaxWidth())
-                }
+                Tile(fmt(kb * 1024), "Ukuran total", G.Folder, Modifier.weight(1f))
             }
 
             if (repos.isNotEmpty()) ActivityBars(days, Modifier.reveal(3))
@@ -184,7 +176,6 @@ private fun Header(text: String) =
 @Composable
 private fun Hero(name: String, avatar: String, rev: Int, total: Int, week: Int, synced: String, scroll: ScrollState) {
     val wave = loopPhase(5200)
-    val spin = loopPhase(14_000)
     val a = P.accent; val b = P.indigo
     val shape = RoundedCornerShape(rad(28))
     val hour = remember(synced) { LocalTime.now().hour }
@@ -218,12 +209,6 @@ private fun Hero(name: String, avatar: String, rev: Int, total: Int, week: Int, 
                 p.close()
                 drawPath(p, Color.White.copy(.07f + layer * .03f))
             }
-            val c = Offset(w * .86f, h * .30f)
-            listOf(46.dp.toPx(), 72.dp.toPx(), 100.dp.toPx()).forEachIndexed { i, r ->
-                drawCircle(Color.White.copy(.14f - i * .03f), r, c, style = Stroke(1.dp.toPx()))
-                val ang = spin.value * TAU * (if (i % 2 == 0) 1 else -1) * (i + 1) + i * 2.1f
-                drawCircle(Color(0xFFC8F56A), (4f - i * .7f) * 1.dp.toPx(), c + Offset(cos(ang) * r, sin(ang) * r))
-            }
         }
         Column(Modifier.padding(20.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -234,41 +219,20 @@ private fun Hero(name: String, avatar: String, rev: Int, total: Int, week: Int, 
                 SpinRing(62.dp) { Avatar(avatar, rev, name, 50.dp) }
             }
             Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.Bottom) {
-                T("${countUp(total)}", 54, FontWeight.ExtraBold, Color.White, ls = -2f, max = 1)
-                Spacer(Modifier.width(10.dp))
-                T("repositori · $week aktif minggu ini", 13, color = Color.White.copy(.82f), max = 2, modifier = Modifier.weight(1f).padding(bottom = 12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    T("$week repo aktif minggu ini", 14, FontWeight.Medium, Color.White.copy(.88f), max = 2)
+                    Spacer(Modifier.height(8.dp))
+                    LivePill(synced, onDark = true)
+                }
+                Canvas(Modifier.size(104.dp)) {
+                    // tiga lapisan 3D yang melayang bergantian
+                    val k = size.minDimension / 68f
+                    val lift = FloatArray(3) { i -> if (Cfg.anim) (sin(wave.value * TAU + i * 1.4f) * 2f + i * 1.5f) else i * 1.5f }
+                    drawIsoStack(k, -20f * k, -22f * k, lift)
+                }
             }
-            LivePill(synced, onDark = true)
         }
-    }
-}
-
-@Composable
-private fun ActionCard(title: String, sub: String, g: G, primary: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val ph = loopPhase(1800)
-    val shape = RoundedCornerShape(rad(20))
-    val a = P.accent; val b = P.indigo
-    val fg = if (primary) Color.White else P.ink
-    val base = modifier.tilt(10f).borderBeam(!primary, rad(20))
-    val body = if (primary) base.pressable(scale = .95f, onClick = onClick).clip(shape).background(Brush.linearGradient(listOf(a, b))).shimmer(true)
-    else base.pressable(scale = .95f, onClick = onClick).clip(shape).background(P.card).background(a.copy(.10f))
-    Column(body.padding(16.dp)) {
-        Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-            val tint = if (primary) Color.White else a
-            Canvas(Modifier.matchParentSize()) {
-                val r = size.minDimension / 2
-                drawCircle(tint.copy(.18f), r)
-                if (Cfg.anim) drawCircle(tint.copy(.45f * (1f - ph.value)), r * (1f + .45f * ph.value), style = Stroke(1.5.dp.toPx()))
-            }
-            Glyph(g, tint, 22.dp, modifier = Modifier.graphicsLayer {
-                if (primary) translationY = -sin(ph.value * PI.toFloat()) * 4.dp.toPx()
-                else rotationZ = if (Cfg.anim) ph.value * 90f else 0f
-            })
-        }
-        Spacer(Modifier.height(12.dp))
-        T(title, 17, FontWeight.Bold, fg, max = 1)
-        T(sub, 12, color = fg.copy(.75f), max = 1)
     }
 }
 
@@ -407,7 +371,7 @@ private fun Carousel(list: List<JSONObject>, onBrowse: (JSONObject) -> Unit, onP
                                 val mid = item.offset + item.size / 2f
                                 val view = (info.viewportStartOffset + info.viewportEndOffset) / 2f
                                 val d = ((mid - view) / (info.viewportEndOffset - info.viewportStartOffset).coerceAtLeast(1)).coerceIn(-1f, 1f)
-                                rotationY = -d * 24f
+                                rotationY = -d * 12f
                                 val s = 1f - .10f * kotlin.math.abs(d)
                                 scaleX = s; scaleY = s
                                 cameraDistance = 14f * density

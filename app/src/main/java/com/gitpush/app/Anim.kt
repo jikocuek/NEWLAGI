@@ -104,13 +104,6 @@ fun PushFlight(busy: Boolean, done: Boolean, progress: Float) {
             val s = r * .5f * k
             drawLine(Color.White, to + Offset(-s, 0f), to + Offset(-s * .25f, s * .7f), w, StrokeCap.Round)
             drawLine(Color.White, to + Offset(-s * .25f, s * .7f), to + Offset(s, -s * .6f), w, StrokeCap.Round)
-            val v = burst.value
-            repeat(10) { i ->
-                val ang = i * (2 * PI / 10)
-                val d = r + 26.dp.toPx() * v
-                drawCircle((if (i % 2 == 0) a else lime).copy((1f - v).coerceIn(0f, 1f)), 3.5.dp.toPx() * (1f - v * .5f),
-                    to + Offset((cos(ang) * d).toFloat(), (sin(ang) * d).toFloat()))
-            }
         } else {
             val s = 8.dp.toPx()
             drawLine(a, to + Offset(0f, s), to + Offset(0f, -s), w, StrokeCap.Round)

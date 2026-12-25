@@ -367,7 +367,7 @@ fun Modifier.pressable(enabled: Boolean = true, scale: Float = .97f, hl: Boolean
 
 // ---------- Glyphs (SF-Symbols-like, drawn with Canvas) ----------
 
-enum class G { Folder, Doc, Lock, Globe, Star, Up, Person, Trash, Search, Next, Check, Plus, Bolt, Gear, Info }
+enum class G { Folder, Doc, Lock, Globe, Star, Up, Person, Trash, Search, Next, Check, Plus, Bolt, Gear, Info, Home }
 
 private val IconPaths: Map<G, String> = mapOf(
     G.Folder to "M3 7.5C3 5.8 4.3 4.5 6 4.5H9L11.5 7H18C19.7 7 21 8.3 21 10V16.5C21 18.2 19.7 19.5 18 19.5H6C4.3 19.5 3 18.2 3 16.5Z",
@@ -382,11 +382,12 @@ private val IconPaths: Map<G, String> = mapOf(
     G.Next to "M9 5L16 12L9 19",
     G.Check to "M4.5 12.5L9.5 17.5L19.5 7",
     G.Plus to "M12 5V19M5 12H19",
+    G.Home to "M3.5 10.5L12 3.5L20.5 10.5V18.5C20.5 19.6 19.6 20.5 18.5 20.5H15V14.5H9V20.5H5.5C4.4 20.5 3.5 19.6 3.5 18.5Z",
     G.Bolt to "M13 2.5L4.5 13.5H11L10 21.5L19.5 10H13Z",
     G.Gear to "M4 7H10M16 7H20M13 4C14.7 4 16 5.3 16 7C16 8.7 14.7 10 13 10C11.3 10 10 8.7 10 7C10 5.3 11.3 4 13 4ZM4 17H8M14 17H20M11 14C12.7 14 14 15.3 14 17C14 18.7 12.7 20 11 20C9.3 20 8 18.7 8 17C8 15.3 9.3 14 11 14Z",
     G.Info to "M12 3C17 3 21 7 21 12C21 17 17 21 12 21C7 21 3 17 3 12C3 7 7 3 12 3ZM12 11V16.5M12 7.5V7.6"
 )
-private val ClosedIcons = setOf(G.Folder, G.Doc, G.Lock, G.Globe, G.Star, G.Person, G.Bolt, G.Info)
+private val ClosedIcons = setOf(G.Folder, G.Doc, G.Lock, G.Globe, G.Star, G.Person, G.Bolt, G.Info, G.Home)
 
 @Composable
 fun Glyph(g: G, color: Color, sz: Dp = 22.dp, filled: Boolean = false, modifier: Modifier = Modifier) {
@@ -870,7 +871,7 @@ fun App() {
     ) {
         MaterialTheme(colorScheme = scheme) {
             CompositionLocalProvider(LocalOverscrollConfiguration provides null) {
-                Box(Modifier.fillMaxSize()) { Backdrop(); Root(); CelebrateOverlay() }
+                Box(Modifier.fillMaxSize()) { Backdrop(); Root() }
             }
         }
     }
@@ -1125,7 +1126,7 @@ fun CreateRepoDialog(close: () -> Unit, done: () -> Unit) {
         if (!valid || busy) return
         scope.launch {
             busy = true; err = ""
-            try { withContext(Dispatchers.IO) { Api.createRepo(nm, d.trim(), p) }; done(); close(); Celebrate.show(Win.Create, nm) }
+            try { withContext(Dispatchers.IO) { Api.createRepo(nm, d.trim(), p) }; done(); close() }
             catch (e: Exception) { err = e.message ?: "Gagal"; busy = false }
         }
     }
@@ -1191,7 +1192,7 @@ fun DeleteRepoDialog(repo: JSONObject, onDismiss: () -> Unit, onDone: () -> Unit
             EButton(if (busy) "Menghapus…" else "Hapus", Modifier.weight(1f), BK.Danger, enabled = typed == name && !busy) {
                 scope.launch {
                     busy = true; err = ""
-                    try { withContext(Dispatchers.IO) { Api.deleteRepo(full) }; onDone(); Celebrate.show(Win.Delete, full) }
+                    try { withContext(Dispatchers.IO) { Api.deleteRepo(full) }; onDone() }
                     catch (e: Exception) { err = e.message ?: "Gagal"; busy = false }
                 }
             }
@@ -1470,23 +1471,6 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
         ) {
             Spacer(Modifier.height(top - 20.dp))
             LargeTitle("Profil")
-            if (upd != null) {
-                Row(
-                    Modifier.fillMaxWidth().pressable(onClick = onUpdate).clip(RoundedCornerShape(rad(22)))
-                        .background(P.accent).padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(Modifier.size(40.dp).clip(CircleShape).background(Color.White.copy(.22f)), contentAlignment = Alignment.Center) {
-                        Glyph(G.Up, Color.White, 22.dp)
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        T("Pembaruan tersedia", 16, FontWeight.Bold, Color.White, max = 1)
-                        T("Build ${upd.code} · ketuk untuk memasang", 13, color = Color.White.copy(.85f), max = 1)
-                    }
-                    Glyph(G.Next, Color.White, 16.dp)
-                }
-            }
             Column(Modifier.fillMaxWidth().reveal(1).glass(RoundedCornerShape(rad(14))).padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Avatar(u.s("avatar_url"), rev, shown, 64.dp)
@@ -1494,12 +1478,10 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
                     Column(Modifier.weight(1f)) {
                         T(shown, 20, FontWeight.Bold, max = 1)
                         T("@${u.s("login")}", 14, color = P.mute, max = 1)
-                        LivePill(synced)
                     }
                 }
                 if (u.s("bio").isNotEmpty()) T(u.s("bio"), 14, color = P.mute, lh = 20f, modifier = Modifier.padding(top = 12.dp))
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                    Stat(total, "repo", Modifier.weight(1f))
                     Stat(u.optInt("followers"), "pengikut", Modifier.weight(1f))
                     Stat(u.optInt("following"), "mengikuti", Modifier.weight(1f))
                 }

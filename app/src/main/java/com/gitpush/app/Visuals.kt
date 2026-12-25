@@ -54,9 +54,9 @@ private class SlabSpec(val cy: Float, val t1: Color, val t2: Color, val left: Co
 
 // urutan: bawah -> atas (sama dengan ic_fg.xml)
 private val Slabs = listOf(
-    SlabSpec(67f, Color(0xFF5873F0), Color(0xFF3556D6), Color(0xFF2B44AA), Color(0xFF1E3182)),
-    SlabSpec(55f, Color(0xFFA9BCFF), Color(0xFF6D8BFF), Color(0xFF4D69E0), Color(0xFF3752C0)),
-    SlabSpec(43f, Color(0xFFFFEBA8), Color(0xFFFFB52E), Color(0xFFE59A14), Color(0xFFC47A05))
+    SlabSpec(67f, Color(0xFF8A8F9E), Color(0xFF5F6472), Color(0xFF474B57), Color(0xFF33363F)),
+    SlabSpec(55f, Color(0xFFD9DCE5), Color(0xFFADB2C0), Color(0xFF8C91A0), Color(0xFF6E7381)),
+    SlabSpec(43f, Color(0xFFFFFFFF), Color(0xFFE6E9F1), Color(0xFFC3C7D3), Color(0xFFA4A9B7))
 )
 
 private fun quad(a: Offset, b: Offset, c: Offset, d: Offset) = Path().apply {
@@ -87,7 +87,7 @@ fun DrawScope.drawIsoStack(
         }
         drawPath(hl, Color.White.copy(.6f), style = Stroke(1f * k, cap = StrokeCap.Round, join = StrokeJoin.Round))
         if (i == Slabs.lastIndex) {
-            drawCircle(Color(0xFFB8741A).copy(.5f), 4.2f * k, q(54f, y), style = Stroke(.9f * k))
+            drawCircle(Color(0xFF6E7381).copy(.5f), 4.2f * k, q(54f, y), style = Stroke(.9f * k))
             drawCircle(Color.White.copy(.95f), 2.6f * k, q(54f, y))
         }
     }

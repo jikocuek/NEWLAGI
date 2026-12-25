@@ -312,21 +312,6 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit, onUpda
                 )
             }
 
-            // —— Tentang (Developer + APK digabung) ——
-            Group(
-                header = "Tentang",
-                footer = "Info developer, versi, dan detail aplikasi digabung di satu layar.",
-                modifier = Modifier.reveal(5)
-            ) {
-                ListRow(
-                    "Tentang Aplikasi",
-                    sub = "$DEV_NAME · v$APP_VER · build $code",
-                    leading = { IconTile(G.Info, P.orange) },
-                    trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) },
-                    onClick = onAbout
-                )
-            }
-
             Box(Modifier.reveal(6).padding(top = 4.dp)) {
                 EButton("Setel ulang pengaturan", kind = BK.Tinted) { Cfg.reset() }
             }

@@ -154,7 +154,7 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit) {
                 }
             }
             Row(Modifier.fillMaxWidth()) {
-                listOf("Beranda" to G.Bolt, "Repo" to G.Folder, "Push" to G.Up, "Profil" to G.Person).forEachIndexed { i, item ->
+                listOf("Beranda" to G.Home, "Repo" to G.Folder, "Push" to G.Up, "Profil" to G.Person).forEachIndexed { i, item ->
                     val on = tab == i
                     val c by animateColorAsState(if (on) P.accent else P.mute, tween(220), label = "fg")
                     val pop = animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = .4f, stiffness = 380f), label = "pop")
