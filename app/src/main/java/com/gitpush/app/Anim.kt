@@ -26,7 +26,7 @@ fun countUp(n: Int): Int {
     if (!Cfg.anim) return n
     var target by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(n) { target = n }
-    val v by animateIntAsState(target, tween(900, easing = IosEase), label = "count")
+    val v by animateIntAsState(target, tween(450, easing = IosEase), label = "count")
     return v
 }
 

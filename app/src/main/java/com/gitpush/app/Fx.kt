@@ -102,7 +102,7 @@ fun Skeleton(modifier: Modifier = Modifier) {
     }
 }
 
-/** Navbar melayang: indikator cair, berkas cahaya di tepi, dan percikan saat tab dipilih. */
+/** Navbar melayang: indikator cair dan percikan saat tab dipilih, tanpa garis. */
 @Composable
 fun TabBar(tab: Int, onTab: (Int) -> Unit) {
     val haptic = LocalHapticFeedback.current
@@ -126,8 +126,7 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit) {
     val shape = RoundedCornerShape(rad(26))
     Box(Modifier.fillMaxWidth().background(P.bg).navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp)) {
         BoxWithConstraints(
-            Modifier.fillMaxWidth().height(66.dp).borderBeam(true, rad(26), a, 4200)
-                .shadow(12.dp, shape).clip(shape).background(P.card).border(1.dp, P.rule, shape)
+            Modifier.fillMaxWidth().height(66.dp).shadow(12.dp, shape).clip(shape).background(P.card)
         ) {
             val cell = maxWidth / 4
             Canvas(Modifier.matchParentSize()) {
@@ -142,7 +141,6 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit) {
                 drawCircle(Brush.radialGradient(listOf(a.copy(.38f), Color.Transparent), glowAt, c * .8f), c * .8f, glowAt)
                 drawRoundRect(Brush.horizontalGradient(listOf(a.copy(.26f), b.copy(.24f)), x0, x1),
                     Offset(x0, (size.height - h) / 2), Size(x1 - x0, h), CornerRadius(h / 2, h / 2))
-                drawRoundRect(a, Offset(mid - 13.dp.toPx(), 0f), Size(26.dp.toPx(), 3.5.dp.toPx()), CornerRadius(2.dp.toPx(), 2.dp.toPx()))
                 val p = burst.value
                 if (p < 1f) {
                     val at = Offset((tab + .5f) * c, size.height * .40f)

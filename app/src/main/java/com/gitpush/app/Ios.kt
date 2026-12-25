@@ -21,7 +21,7 @@ import kotlinx.coroutines.launch
 
 /** Kurva navigasi ala iOS: cepat di awal, mendarat sangat halus. */
 val IosEase = CubicBezierEasing(.32f, .72f, 0f, 1f)
-const val IOS_MS = 450
+const val IOS_MS = 320
 
 /** Push/pop halaman ala iOS: halaman baru menutup penuh, halaman lama bergeser 30% (parallax). */
 fun iosNav(forward: Boolean, depth: Float): ContentTransform {

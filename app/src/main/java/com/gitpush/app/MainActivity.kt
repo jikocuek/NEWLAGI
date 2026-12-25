@@ -342,16 +342,13 @@ fun Modifier.reveal(i: Int = 0): Modifier {
     if (!Cfg.anim) return this
     var shown by rememberSaveable { mutableStateOf(false) }   // animasi masuk cukup sekali
     LaunchedEffect(Unit) {
-        if (!shown && i in 1..6) delay(i * 16L)   // stagger lebih rapat → terasa satu aliran
         shown = true
     }
-    val a = animateFloatAsState(if (shown) 1f else 0f, spring(dampingRatio = .72f, stiffness = 420f), label = "reveal")
+    val a = animateFloatAsState(if (shown) 1f else 0f, spring(dampingRatio = 1f, stiffness = 600f), label = "reveal")
     return this.graphicsLayer {
         val v = a.value
         alpha = v.coerceIn(0f, 1f)
-        translationY = (1f - v) * 24.dp.toPx()
-        scaleX = .95f + .05f * v
-        scaleY = .95f + .05f * v
+        translationY = (1f - v) * 10.dp.toPx()
     }
 }
 
@@ -360,7 +357,7 @@ fun Modifier.reveal(i: Int = 0): Modifier {
 fun Modifier.pressable(enabled: Boolean = true, scale: Float = .97f, hl: Boolean = false, onClick: () -> Unit): Modifier {
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val s = animateFloatAsState(if (pressed) (if (hl) .975f else scale) else 1f, spring(dampingRatio = .45f, stiffness = 600f), label = "press")
+    val s = animateFloatAsState(if (pressed) (if (hl) .975f else scale) else 1f, spring(dampingRatio = .8f, stiffness = 900f), label = "press")
     val ink = P.ink
     val hc = animateFloatAsState(if (pressed && hl) 1f else 0f, tween(120, easing = SoftEase), label = "hl")
     return this.graphicsLayer { scaleX = s.value; scaleY = s.value }
@@ -674,7 +671,7 @@ fun EDialog(onDismiss: () -> Unit, sheet: Boolean = false, locked: Boolean = fal
     var vis by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     // locked = proses sedang berjalan, dialog tidak boleh ditutup
-    val dismiss: () -> Unit = { if (!locked) scope.launch { vis = false; delay(280); onDismiss() } }
+    val dismiss: () -> Unit = { if (!locked) scope.launch { vis = false; delay(200); onDismiss() } }
     Dialog(onDismissRequest = dismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         LaunchedEffect(Unit) { vis = true }
         val drag = remember { Animatable(0f) }
@@ -689,7 +686,7 @@ fun EDialog(onDismiss: () -> Unit, sheet: Boolean = false, locked: Boolean = fal
                 vis,
                 enter = if (sheet) slideInVertically(tween(IOS_MS, easing = IosEase)) { it }
                     else fadeIn(tween(220, easing = IosEase)) + scaleIn(tween(300, easing = IosEase), initialScale = 1.08f),
-                exit = if (sheet) slideOutVertically(tween(280, easing = IosEase)) { it } else fadeOut(tween(180))
+                exit = if (sheet) slideOutVertically(tween(200, easing = IosEase)) { it } else fadeOut(tween(180))
             ) {
                 if (sheet) Column(
                     Modifier.fillMaxWidth().graphicsLayer { translationY = drag.value }
@@ -911,14 +908,13 @@ fun Root() {
     if (reveal) AnimatedContent(
         stage, Modifier.fillMaxSize(),
         transitionSpec = {
-            (fadeIn(tween(420, easing = SoftEase)) + scaleIn(tween(420, easing = SoftEase), initialScale = .97f)) togetherWith
-                (fadeOut(tween(220)) + scaleOut(tween(280, easing = SoftEase), targetScale = 1.02f))
+            fadeIn(tween(240, easing = SoftEase)) togetherWith fadeOut(tween(140))
         },
         label = "stage"
     ) { st ->
         when (st) {
             1 -> Welcome { prefs.edit().putBoolean("w", true).apply(); stage = 2 }
-            else -> AnimatedContent(user, transitionSpec = { fadeIn(tween(420, easing = Ease)) togetherWith fadeOut(tween(240)) }, label = "root") { u ->
+            else -> AnimatedContent(user, transitionSpec = { fadeIn(tween(240, easing = SoftEase)) togetherWith fadeOut(tween(140)) }, label = "root") { u ->
                 if (u == null) Login(loading, err, onRetry = if (err.isNotEmpty() && Vault.has(prefs)) ({ Vault.load(prefs)?.let { login(it) }; Unit }) else null) { login(it) }
                 else Main(u) { Push.reset(); Vault.clear(prefs); Api.token = ""; user = null; err = "" }
             }
@@ -1036,8 +1032,8 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                         tab, Modifier.fillMaxSize(),
                         transitionSpec = {
                             val dir = if (targetState > initialState) 1 else -1
-                            (slideInHorizontally(spring(dampingRatio = .86f, stiffness = 380f)) { it / 4 * dir } + fadeIn(tween(200)) + scaleIn(initialScale = .96f)) togetherWith
-                                (slideOutHorizontally(spring(dampingRatio = 1f, stiffness = 380f)) { -it / 4 * dir } + fadeOut(tween(140)))
+                            (slideInHorizontally(tween(260, easing = IosEase)) { it / 10 * dir } + fadeIn(tween(200))) togetherWith
+                                (slideOutHorizontally(tween(200, easing = IosEase)) { -it / 10 * dir } + fadeOut(tween(110)))
                         },
                         label = "tab"
                     ) { t ->

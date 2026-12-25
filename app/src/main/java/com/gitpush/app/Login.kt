@@ -113,7 +113,7 @@ fun Login(loading: Boolean, err: String, onRetry: (() -> Unit)? = null, onLogin:
                     T(err, 13, color = P.danger)
                 }
                 if (onRetry != null && !loading) ELink("Coba lagi dengan token tersimpan") { onRetry() }
-                if (loading) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LogoLoader(40.dp) }
+                if (loading) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LogoLoader(72.dp) }
                 GradientButton(if (loading) "Memeriksa…" else "Masuk", enabled = !loading && t.isNotBlank(), glyph = G.Next) { onLogin(t) }
             }
 
