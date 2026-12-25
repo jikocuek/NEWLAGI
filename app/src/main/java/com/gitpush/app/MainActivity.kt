@@ -901,8 +901,8 @@ fun Root() {
         val t = Vault.load(prefs)
         if (t != null) login(t) else { if (Vault.has(prefs)) Vault.clear(prefs); loading = false }
     }
-    val welcomed = remember { prefs.getBoolean("w", false) }
-    var stage by remember { mutableIntStateOf(if (welcomed || Vault.has(prefs)) 2 else 1) }   // 1 welcome, 2 app
+    val welcomed = remember { prefs.getBoolean("w89", false) }
+    var stage by remember { mutableIntStateOf(if (welcomed) 2 else 1) }   // 1 welcome, 2 app
     var booting by remember { mutableStateOf(true) }
     var reveal by remember { mutableStateOf(false) }
     Box(Modifier.fillMaxSize()) {
@@ -914,7 +914,7 @@ fun Root() {
         label = "stage"
     ) { st ->
         when (st) {
-            1 -> Welcome { prefs.edit().putBoolean("w", true).apply(); stage = 2 }
+            1 -> Welcome { prefs.edit().putBoolean("w89", true).apply(); stage = 2 }
             else -> AnimatedContent(user, transitionSpec = { fadeIn(tween(240, easing = SoftEase)) togetherWith fadeOut(tween(140)) }, label = "root") { u ->
                 if (u == null) Login(loading, err, onRetry = if (err.isNotEmpty() && Vault.has(prefs)) ({ Vault.load(prefs)?.let { login(it) }; Unit }) else null) { login(it) }
                 else Main(u) { Push.reset(); Vault.clear(prefs); Api.token = ""; user = null; err = "" }
@@ -977,10 +977,13 @@ fun Main(u: JSONObject, logout: () -> Unit) {
     LaunchedEffect(Unit) { reload() }
     // Cek pembaruan diam-diam; bila ada rilis baru, tampilkan banner di Beranda dan Profil
     LaunchedEffect(Unit) {
-        if (Cfg.autoUpdate) {
-            delay(2500)
-            runCatching { withContext(Dispatchers.IO) { Updater.check(ctx, updateSource(Cfg.updateRepo, u.s("login"))) } }
-                .onSuccess { newVer = it }
+        delay(2500)
+        while (true) {
+            if (Cfg.autoUpdate) {
+                runCatching { withContext(Dispatchers.IO) { Updater.check(ctx, updateSource(Cfg.updateRepo, u.s("login"))) } }
+                    .onSuccess { found -> newVer = found; if (found != null && Cfg.notifyUpd) UpdateNotifier.notifyOnce(ctx, found) }
+            }
+            delay(10 * 60_000L)   // cek lagi tiap 10 menit selama aplikasi hidup
         }
     }
     // Sinkron live: profil (termasuk foto) tiap 20 dtk, daftar repo tiap 40 dtk
@@ -1485,12 +1488,6 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
                     Stat(u.optInt("followers"), "pengikut", Modifier.weight(1f))
                     Stat(u.optInt("following"), "mengikuti", Modifier.weight(1f))
                 }
-            }
-            Group(modifier = Modifier.reveal(3)) {
-                ListRow(
-                    "Buka profil GitHub", leading = { IconTile(G.Globe, P.accent) },
-                    trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) }, onClick = { openUrl(ctx, u.s("html_url")) }
-                )
             }
             Group(modifier = Modifier.reveal(4)) {
                 ListRow(

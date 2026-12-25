@@ -82,6 +82,7 @@ object Cfg {
     var mode by mutableIntStateOf(0)          // 0 sistem, 1 terang, 2 gelap, 3 AMOLED
     var accent by mutableIntStateOf(0)
     var style by mutableIntStateOf(0)         // 0 iOS, 1 Editorial, 2 Neo Brutalism
+    var xmas by mutableStateOf(true)      // tema Natal
     var haptic by mutableStateOf(true)
     var autoSync by mutableStateOf(true)
     var anim by mutableStateOf(true)
@@ -98,6 +99,7 @@ object Cfg {
         mode = p.getInt("mode", 0).coerceIn(0, 3)
         accent = p.getInt("acc", 0).coerceIn(0, Accents.lastIndex)
         style = p.getInt("sty", 0).coerceIn(0, 2)
+        xmas = p.getBoolean("xmas", true)
         haptic = p.getBoolean("hap", true)
         autoSync = p.getBoolean("sync", true)
         anim = p.getBoolean("anim", true)
@@ -109,13 +111,13 @@ object Cfg {
     fun save() {
         sp?.edit()
             ?.putInt("mode", mode)?.putInt("acc", accent)?.putInt("sty", style)
-            ?.putBoolean("hap", haptic)?.putBoolean("sync", autoSync)?.putBoolean("anim", anim)
+            ?.putBoolean("xmas", xmas)?.putBoolean("hap", haptic)?.putBoolean("sync", autoSync)?.putBoolean("anim", anim)
             ?.putBoolean("aupd", autoUpdate)?.putString("urepo", updateRepo)?.putBoolean("nupd", notifyUpd)
             ?.apply()
     }
 
     fun reset() {
-        mode = 0; accent = 0; style = 0; haptic = true; autoSync = true; anim = true; autoUpdate = true; updateRepo = ""; notifyUpd = true
+        mode = 0; accent = 0; style = 0; xmas = true; haptic = true; autoSync = true; anim = true; autoUpdate = true; updateRepo = ""; notifyUpd = true
         save()
     }
 }
@@ -146,6 +148,8 @@ val BrDark = Pal(
 )
 
 fun buildPal(dark: Boolean, amoled: Boolean, accentIdx: Int, style: Int = 0): Pal {
+    // Natal menimpa warna aksen; gaya huruf dan bentuk tetap mengikuti pilihan pengguna.
+    if (Cfg.xmas) return xmasPal(dark, dark && amoled, style)
     val b = when (style) { 1 -> if (dark) EdDark else EdLight; 2 -> if (dark) BrDark else BrLight; else -> if (dark) DarkPal else LightPal }
     val a = Accents[accentIdx.coerceIn(0, Accents.lastIndex)]
     val black = dark && amoled
@@ -273,6 +277,8 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit, onUpda
 
             // —— Umum ——
             Group(header = "Umum", modifier = Modifier.reveal(3)) {
+                ToggleRow("Tema Natal", "Warna merah-hijau, salju, dan maskot bertopi", Cfg.xmas) { Cfg.xmas = it; Cfg.save() }
+                Sep()
                 ToggleRow("Getaran haptik", "Getar halus saat menekan tombol", Cfg.haptic) { Cfg.haptic = it; Cfg.save() }
                 Sep()
                 ToggleRow("Animasi & efek gerak", "Motion grafik, efek kartu, dan animasi masuk", Cfg.anim) { Cfg.anim = it; Cfg.save() }
@@ -308,7 +314,13 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit, onUpda
                 ListRow(
                     "Kirim notifikasi uji",
                     leading = { IconTile(G.Bolt, P.orange) },
-                    onClick = { UpdateNotifier.notify(ctx, UpdateInfo(0L, "Contoh pembaruan", "Ini notifikasi uji.", "", 0L)) }
+                    onClick = {
+                        if (!UpdateNotifier.notify(ctx, UpdateInfo(0L, "Contoh pembaruan", "Ini notifikasi uji.", "", 0L))) {
+                            // diblokir: buka pengaturan notifikasi aplikasi
+                            ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+                        }
+                    }
                 )
             }
 
@@ -331,98 +343,54 @@ fun AboutScreen(close: () -> Unit) {
     val ctx = LocalContext.current
     val code = remember { runCatching { Updater.currentCode(ctx) }.getOrDefault(0L) }
     val scroll = rememberScrollState()
-    val thr = with(LocalDensity.current) { 80.dp.toPx() }
+    val thr = with(LocalDensity.current) { 120.dp.toPx() }
     val collapsed by remember { derivedStateOf { scroll.value > thr } }
     val top = statusTop()
     Box(Modifier.fillMaxSize().background(P.bg)) {
-        Column(Modifier.fillMaxSize().rubberBand().verticalScroll(scroll).padding(horizontal = 24.dp)) {
-            Spacer(Modifier.height(top + 6.dp))
-
-            Column(Modifier.reveal(0)) {
-                T("TENTANG", 12, FontWeight.Bold, P.accent, ls = 2.4f)
+        Column(
+            Modifier.fillMaxSize().rubberBand().verticalScroll(scroll).padding(horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Spacer(Modifier.height(top))
+            Column(Modifier.reveal(0), horizontalAlignment = Alignment.CenterHorizontally) {
+                AppIcon(104.dp)
+                Spacer(Modifier.height(14.dp))
+                T("Kodex", 32, FontWeight.ExtraBold, ls = -0.8f)
+                T("Versi $APP_VER · build $code", 14, color = P.mute)
                 Spacer(Modifier.height(10.dp))
-                T("Dibuat oleh\nsatu orang,\nuntuk kamu.", 40, FontWeight.Bold, family = FontFamily.Serif, ls = -0.6f, lh = 45f)
+                T("Push file dan folder ke GitHub langsung dari ponsel.", 15, color = P.mute, align = TextAlign.Center, lh = 22f)
             }
-            Spacer(Modifier.height(22.dp))
-            Box(Modifier.fillMaxWidth().height(1.dp).background(P.ink.copy(.85f)))
-            Spacer(Modifier.height(18.dp))
-
-            // App + version (APK info)
-            Row(Modifier.reveal(1).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(56.dp)
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    T("Kodex", 22, FontWeight.Bold, family = FontFamily.Serif)
-                    T("Versi $APP_VER · build $code", 14, color = P.mute)
-                }
+            Group(header = "Yang bisa dilakukan", modifier = Modifier.reveal(1)) {
+                ListRow("Push file, folder, dan ZIP", leading = { IconTile(G.Up, P.accent) })
+                Sep(58.dp)
+                ListRow("Kelola repo", leading = { IconTile(G.Folder, P.indigo) })
+                Sep(58.dp)
+                ListRow("Pantau build GitHub Actions", leading = { IconTile(G.Bolt, P.orange) })
             }
-            Spacer(Modifier.height(14.dp))
-            T(
-                "Push file dan folder ke GitHub langsung dari ponsel. Tanpa terminal, tanpa ribet.",
-                18, FontWeight.Medium, P.ink.copy(.8f), family = FontFamily.Serif, lh = 26f,
-                modifier = Modifier.reveal(2)
-            )
-
-            // Detail APK dalam satu kartu
-            Spacer(Modifier.height(22.dp))
-            Column(
-                Modifier
-                    .reveal(2)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(rad(20)))
-                    .background(P.fill)
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    T("Versi", 14, color = P.mute)
-                    T(APP_VER, 14, FontWeight.SemiBold)
-                }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(P.rule))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    T("Build", 14, color = P.mute)
-                    T("$code", 14, FontWeight.SemiBold)
-                }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(P.rule))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    T("Paket", 14, color = P.mute)
-                    T(ctx.packageName, 13, FontWeight.Medium, family = FontFamily.Monospace, max = 1)
-                }
-            }
-
-            Spacer(Modifier.height(28.dp))
-            T("DEVELOPER", 12, FontWeight.Bold, P.mute, ls = 2.4f, modifier = Modifier.padding(bottom = 10.dp))
-
-            Row(
-                Modifier.reveal(3).fillMaxWidth().glass(RoundedCornerShape(rad(26))).padding(20.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    Modifier.size(72.dp).clip(CircleShape)
-                        .background(Brush.linearGradient(listOf(P.accent, P.indigo))),
-                    contentAlignment = Alignment.Center
-                ) {
-                    T("Z", 34, FontWeight.Bold, Color.White, family = FontFamily.Serif)
-                }
-                Spacer(Modifier.width(16.dp))
-                Column(Modifier.weight(1f)) {
-                    T(DEV_NAME, 26, FontWeight.Bold, family = FontFamily.Serif, ls = -0.3f, max = 1)
-                    T("Developer & desainer", 14, color = P.mute)
-                    Spacer(Modifier.height(6.dp))
-                    T("TikTok @$DEV_TIKTOK", 14, FontWeight.SemiBold, P.accent, max = 1)
-                }
-            }
-
-            Spacer(Modifier.height(20.dp))
-            Box(Modifier.reveal(4)) { TikTokButton(DEV_TIKTOK) { openUrl(ctx, "https://www.tiktok.com/@$DEV_TIKTOK") } }
-
-            Spacer(Modifier.height(26.dp))
-            T(
-                "© 2026 $DEV_NAME · Dibuat dengan ♥ di Indonesia", 12, color = P.mute,
-                align = TextAlign.Center, modifier = Modifier.fillMaxWidth()
-            )
+            Box(Modifier.reveal(2)) { TikTokButton(DEV_TIKTOK) { openUrl(ctx, "https://www.tiktok.com/@$DEV_TIKTOK") } }
+            T("© 2026 $DEV_NAME · Dibuat di Indonesia", 12, color = P.mute, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.navigationBarsPadding().height(32.dp))
         }
         TopBar("Tentang Aplikasi", collapsed, Modifier.align(Alignment.TopCenter), leading = { BackButton("Kembali", close) })
     }
+}
+
+private fun xmasPal(dark: Boolean, black: Boolean, style: Int): Pal {
+    val f = if (style == 1) FontFamily.Serif else Jk
+    return Pal(
+        bg = if (black) Color.Black else if (dark) Color(0xFF07170F) else Color(0xFFF2F6F3),
+        card = if (black) Color(0xFF0D140F) else if (dark) Color(0xFF10261A) else Color.White,
+        ink = if (dark) Color(0xFFFFF8EE) else Color(0xFF12261B),
+        mute = if (dark) Color(0xFF9DB5A6) else Color(0xFF54695D),
+        rule = if (style == 2) (if (dark) Color.White else Color.Black) else if (dark) Color(0x33FFE3A6) else Color(0x26114D2E),
+        accent = if (dark) Color(0xFFE5484D) else Color(0xFFC4202B),
+        danger = if (dark) Color(0xFFFF7A70) else Color(0xFFD32F2F),
+        green = if (dark) Color(0xFF3DDC84) else Color(0xFF1E8E4E),
+        orange = if (dark) Color(0xFFF2C14E) else Color(0xFFD99A14),
+        indigo = if (dark) Color(0xFF1F7A4D) else Color(0xFF145C39),
+        fill = if (dark) Color(0x26FFFFFF) else Color(0x14114D2E),
+        bar = if (black) Color(0xEB0D140F) else if (dark) Color(0xEB10261A) else Color(0xEBF2F6F3),
+        dark = dark, style = style, font = f, head = f
+    )
 }

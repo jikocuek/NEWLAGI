@@ -19,7 +19,7 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 
-/** Notifikasi "versi baru tersedia" + jadwal pengecekan di latar belakang (tiap 6 jam, hanya saat ada internet). */
+/** Notifikasi "versi baru tersedia" + jadwal pengecekan di latar belakang (tiap 1 jam, hanya saat ada internet). */
 object UpdateNotifier {
     private const val CH = "updates"
 
@@ -31,9 +31,11 @@ object UpdateNotifier {
         }
     }
 
-    fun notify(ctx: Context, info: UpdateInfo) {
+    /** false = notifikasi diblokir / izin belum diberikan. */
+    fun notify(ctx: Context, info: UpdateInfo): Boolean {
         if (Build.VERSION.SDK_INT >= 33 &&
-            ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+            ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
+        if (!NotificationManagerCompat.from(ctx).areNotificationsEnabled()) return false
         ensureChannel(ctx)
         val open = Intent(ctx, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -50,15 +52,22 @@ object UpdateNotifier {
             .setContentIntent(pi)
             .build()
         NotificationManagerCompat.from(ctx).notify(1001, n)
+        return true
+    }
+
+    /** Tandai "sudah diberi tahu" hanya bila notifikasinya benar-benar tampil. */
+    fun notifyOnce(ctx: Context, info: UpdateInfo) {
+        val sp = ctx.getSharedPreferences("gp", 0)
+        if (info.code > sp.getLong("notified", 0L) && notify(ctx, info)) sp.edit().putLong("notified", info.code).apply()
     }
 
     fun schedule(ctx: Context, on: Boolean) {
         val wm = WorkManager.getInstance(ctx)
         if (!on) { wm.cancelUniqueWork("upd"); return }
-        val req = PeriodicWorkRequestBuilder<UpdateWorker>(6, TimeUnit.HOURS)
+        val req = PeriodicWorkRequestBuilder<UpdateWorker>(1, TimeUnit.HOURS)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
-        wm.enqueueUniquePeriodicWork("upd", ExistingPeriodicWorkPolicy.KEEP, req)
+        wm.enqueueUniquePeriodicWork("upd", ExistingPeriodicWorkPolicy.UPDATE, req)
     }
 }
 
@@ -74,10 +83,7 @@ class UpdateWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params)
         if (Api.token.isEmpty()) Api.token = token
         val info = runCatching { Updater.check(applicationContext, repo) }.getOrNull() ?: return Result.success()
         // satu notifikasi per build baru
-        if (info.code > sp.getLong("notified", 0L)) {
-            UpdateNotifier.notify(applicationContext, info)
-            sp.edit().putLong("notified", info.code).apply()
-        }
+        UpdateNotifier.notifyOnce(applicationContext, info)
         return Result.success()
     }
 }

@@ -101,7 +101,6 @@ fun HomeTab(
     val scroll = rememberScrollState()
 
     Box(Modifier.fillMaxSize()) {
-        MotionBackdrop(Modifier.fillMaxSize())
         Column(
             Modifier.fillMaxSize().statusBarsPadding().rubberBand().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -129,7 +128,7 @@ fun HomeTab(
                 val ok = result == "success"
                 val skipped = result in listOf("cancelled", "skipped", "neutral")
                 val kind = when { r == null -> 0; !done -> 1; ok -> 2; skipped -> 4; else -> 3 }
-                Column(Modifier.fillMaxWidth().borderBeam(kind == 1, rad(14), P.orange, 1800).glass(RoundedCornerShape(rad(14)))) {
+                Column(Modifier.fillMaxWidth().glass(RoundedCornerShape(rad(14)))) {
                     if (failed.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         T("Gagal memuat build: $failed", 13, color = P.danger, modifier = Modifier.weight(1f))
                         ELink("Coba lagi", size = 13) { tick++ }

@@ -101,6 +101,9 @@ fun Aurora(modifier: Modifier = Modifier) {
         0f, (2 * PI).toFloat(), infiniteRepeatable(tween(16000, easing = LinearEasing)), label = "aut"
     )
     val a = P.accent; val b = P.indigo; val c = P.orange; val dark = P.dark; val bg = P.bg
+    val snow = Cfg.xmas
+    val move = Cfg.anim
+    val flake = if (dark) Color.White else Color(0xFF7FA9C4)
     Canvas(modifier) {
         drawRect(bg)
         fun blob(col: Color, cx: Float, cy: Float, r: Float) =
@@ -109,6 +112,13 @@ fun Aurora(modifier: Modifier = Modifier) {
         blob(a.copy(if (dark) .40f else .30f), w * (.18f + .12f * cos(t)), h * (.12f + .05f * sin(t)), w * .85f)
         blob(b.copy(if (dark) .34f else .22f), w * (.92f + .08f * sin(t * 1.3f)), h * (.40f + .06f * cos(t)), w * .75f)
         blob(c.copy(if (dark) .20f else .16f), w * (.30f + .10f * sin(t)), h * .92f, w * .75f)
+        // Salju: posisi dari indeks, jatuh berulang tanpa state tambahan
+        if (snow) for (i in 0 until 46) {
+            val phase = if (move) t / (2 * PI).toFloat() * (1 + i % 3) else 0f
+            val y = ((i * .6180339f) % 1f + phase) % 1f
+            val x = (i * .3819660f * 3.7f) % 1f + .018f * sin(t * (2 + i % 2) + i)
+            drawCircle(flake.copy(.30f + .09f * (i % 4)), (1.2f + i % 3).dp.toPx(), Offset(x * w, y * h))
+        }
     }
 }
 
@@ -169,7 +179,12 @@ fun TikTokButton(handle: String, onClick: () -> Unit) {
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        TikTokLogo(36.dp)
+        // pakai berkas logo resmi (res/drawable/tiktok_logo.png) bila ada
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val official = remember { ctx.resources.getIdentifier("tiktok_logo", "drawable", ctx.packageName) }
+        if (official != 0) androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(official), "TikTok", Modifier.size(36.dp)
+        ) else TikTokLogo(36.dp)
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {
             T("Ikuti di TikTok", 13, color = Color.White.copy(.6f), max = 1)

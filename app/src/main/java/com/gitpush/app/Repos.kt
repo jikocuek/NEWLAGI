@@ -43,7 +43,7 @@ fun RepoCard(r: JSONObject, onBrowse: () -> Unit, onPush: () -> Unit, onDelete: 
     }
     val ph = loopPhase(4200)
     Column(
-        modifier.fillMaxWidth().padding(bottom = 12.dp).tilt(5f).borderBeam(hot, rad(14), tint)
+        modifier.fillMaxWidth().padding(bottom = 12.dp)
             .glass(RoundedCornerShape(rad(14)))
             .drawBehind {
                 val breathe = .5f + .5f * sin(ph.value * TAU)
@@ -86,7 +86,7 @@ fun RepoCard(r: JSONObject, onBrowse: () -> Unit, onPush: () -> Unit, onDelete: 
             Spacer(Modifier.width(12.dp))
             Box(
                 Modifier.pressable(scale = .9f, onClick = onPush).clip(CircleShape)
-                    .background(Brush.horizontalGradient(listOf(P.accent, P.indigo))).shimmer(hot)
+                    .background(Brush.horizontalGradient(listOf(P.accent, P.indigo)))
                     .padding(horizontal = 18.dp, vertical = 8.dp)
             ) { T("Push", 13, FontWeight.Bold, Color.White, max = 1) }
         }
@@ -110,7 +110,6 @@ fun ReposTab(
     val turn = animateFloatAsState(turns * 360f, spring(dampingRatio = .7f, stiffness = 90f), label = "turn")
 
     Box(Modifier.fillMaxSize()) {
-        MotionBackdrop(Modifier.fillMaxSize())
         LazyColumn(
             Modifier.fillMaxSize().statusBarsPadding().rubberBand(), state = state,
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp)
@@ -132,10 +131,9 @@ fun ReposTab(
                                 drawLine(accent, tip, tip + Offset(1.dp.toPx(), 5.dp.toPx()), w, StrokeCap.Round)
                             }
                         }
-                        Spacer(Modifier.width(10.dp))
-                        PlusButton(onCreate)
                     }
-                    Box(Modifier.reveal(1).borderBeam(q.isNotEmpty(), rad(12))) { SearchBar(q, { q = it }) }
+                    GradientButton("Buat repo baru", glyph = G.Plus, onClick = onCreate)
+                    Box(Modifier.reveal(1)) { SearchBar(q, { q = it }) }
                     Box(Modifier.reveal(2)) { Segmented(listOf("Semua", "Publik", "Privat"), filter) { filter = it } }
                     if (loading) Loader(Modifier.fillMaxWidth().height(3.dp))
                     if (err.isNotEmpty()) T(err, 13, color = P.danger)
@@ -147,13 +145,13 @@ fun ReposTab(
                         Glyph(G.Folder, P.accent, 64.dp, filled = true, modifier = Modifier.graphicsLayer { rotationZ = sin(spin.value * 2f * PI.toFloat()) * 3f })
                     }
                     Spacer(Modifier.height(14.dp))
-                    T(if (repos.isEmpty()) "Belum ada repo. Ketuk + untuk membuat." else "Tidak ada hasil.", 14, color = P.mute, align = TextAlign.Center)
+                    T(if (repos.isEmpty()) "Belum ada repo. Ketuk \"Buat repo baru\" di atas." else "Tidak ada hasil.", 14, color = P.mute, align = TextAlign.Center)
                 }
             }
             if (loading && repos.isEmpty()) items(3) { Box(Modifier.padding(bottom = 12.dp)) { Skeleton(Modifier.fillMaxWidth().height(120.dp)) } }
             itemsIndexed(list, key = { _, r -> r.optLong("id") }) { i, r ->
                 val id = r.optLong("id")
-                RepoCard(r, { onBrowse(r) }, { onPush(r) }, { onDelete(r) }, Modifier.animateItem().scrollFx(state, id).reveal(i))
+                RepoCard(r, { onBrowse(r) }, { onPush(r) }, { onDelete(r) }, Modifier.animateItem())
             }
         }
     }

@@ -58,9 +58,9 @@ import kotlinx.coroutines.launch
 
 private val Tau = (2 * PI).toFloat()
 
-private val WTitles = listOf("Selamat datang\ndi Kodex", "ZIP dibuka\notomatis", "Satu push,\nsatu commit", "Tema dan\npembaruan")
-private val WDescs = listOf(
-    "Unggah file, folder, atau ZIP ke GitHub langsung dari ponselmu, tanpa terminal.",
+private val WTitles get() = listOf(if (Cfg.xmas) "Selamat Natal\ndari Kodex" else "Selamat datang\ndi Kodex", "ZIP dibuka\notomatis", "Satu push,\nsatu commit", "Tema dan\npembaruan")
+private val WDescs get() = listOf(
+    (if (Cfg.xmas) "Merry Christmas! Aku Keko. " else "Aku Keko. ") + "Unggah file, folder, atau ZIP ke GitHub langsung dari ponselmu, tanpa terminal.",
     "Struktur folder dikirim apa adanya. Tinggal pilih, lalu push.",
     "Semua file dikirim dalam satu commit, jadi GitHub Actions hanya berjalan sekali.",
     "Pilih tema dan warna favoritmu. Versi baru muncul sebagai notifikasi, tinggal ketuk untuk memperbarui."
@@ -101,7 +101,7 @@ fun Welcome(onDone: () -> Unit) {
                         }
                     ) {
                         when (i) {
-                            0 -> IsoStack(Modifier.fillMaxSize(), interactive = false)
+                            0 -> Mascot(Modifier.fillMaxSize(), wave = true)
                             1 -> HeroFiles(ph, Modifier.fillMaxSize())
                             2 -> HeroCommit(ph, Modifier.fillMaxSize())
                             else -> HeroTheme(ph, Modifier.fillMaxSize())
