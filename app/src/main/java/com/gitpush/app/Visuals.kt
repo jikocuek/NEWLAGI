@@ -100,32 +100,12 @@ fun Aurora(modifier: Modifier = Modifier) {
     val t by rememberInfiniteTransition(label = "au").animateFloat(
         0f, (2 * PI).toFloat(), infiniteRepeatable(tween(16000, easing = LinearEasing)), label = "aut"
     )
-    val a = P.accent; val b = P.indigo; val c = P.orange; val dark = P.dark; val bg = P.bg
-    val season = Cfg.season
-    val move = Cfg.anim
-    val dot = when (season) {
-        Season.Natal -> if (dark) Color.White else Color(0xFF7FA9C4)
-        else -> season?.gold ?: Color.Transparent
-    }
+    val a = P.accent; val dark = P.dark; val bg = P.bg
     Canvas(modifier) {
         drawRect(bg)
-        fun blob(col: Color, cx: Float, cy: Float, r: Float) =
-            drawCircle(Brush.radialGradient(listOf(col, Color.Transparent), Offset(cx, cy), r), r, Offset(cx, cy))
-        val w = size.width; val h = size.height
-        blob(a.copy(if (dark) .40f else .30f), w * (.18f + .12f * cos(t)), h * (.12f + .05f * sin(t)), w * .85f)
-        blob(b.copy(if (dark) .34f else .22f), w * (.92f + .08f * sin(t * 1.3f)), h * (.40f + .06f * cos(t)), w * .75f)
-        blob(c.copy(if (dark) .20f else .16f), w * (.30f + .10f * sin(t)), h * .92f, w * .75f)
-        // Partikel musiman: salju, konfeti, atau bintang berkelip
-        if (season != null) for (i in 0 until 46) {
-            val phase = if (move && season.falling) t / (2 * PI).toFloat() * (1 + i % 3) else 0f
-            val y = ((i * .6180339f) % 1f + phase) % 1f
-            val sway = if (season.falling) .018f * sin(t * (2 + i % 2) + i) else 0f
-            val x = (i * .3819660f * 3.7f) % 1f + sway
-            val tw = if (!season.falling && move) .5f + .5f * sin(t * 6 + i) else 1f
-            val color = if (season == Season.NewYear) listOf(a, c, Color(0xFF38C6D9))[i % 3] else dot
-            drawCircle(color.copy((.30f + .09f * (i % 4)) * tw), (1.2f + i % 3).dp.toPx(), Offset(x * w, y * h))
-        }
-        if (season != null && move) festiveSky(season, t / (2 * PI).toFloat())
+        // Satu cahaya lembut yang bergeser pelan di atas layar
+        val cx = size.width * (.5f + .25f * cos(t))
+        drawCircle(Brush.radialGradient(listOf(a.copy(if (dark) .24f else .16f), Color.Transparent), Offset(cx, 0f), size.width), size.width, Offset(cx, 0f))
     }
 }
 

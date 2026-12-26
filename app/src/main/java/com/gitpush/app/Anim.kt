@@ -69,46 +69,28 @@ fun SpinRing(size: Dp, content: @Composable () -> Unit) {
     }
 }
 
-/** Animasi kirim: file terbang dari HP ke repo, cincin progres, lalu ledakan centang saat selesai. */
+/** Satu-satunya progres push: cincin besar berisi persen, jadi centang saat selesai. */
 @Composable
 fun PushFlight(busy: Boolean, done: Boolean, progress: Float) {
-    val t = rememberInfiniteTransition(label = "fly").animateFloat(0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "flyt")
-    val burst = remember { Animatable(0f) }
-    LaunchedEffect(done) { if (done) burst.animateTo(1f, tween(900, easing = IosEase)) else burst.snapTo(0f) }
-    val p by animateFloatAsState(if (done) 1f else progress, tween(450, easing = IosEase), label = "flyp")
-    val a = P.accent; val track = P.mute.copy(.2f); val bg = P.card; val lime = Color(0xFF8BD62F)
-    Canvas(Modifier.fillMaxWidth().height(116.dp)) {
-        val y = size.height * .56f
-        val from = Offset(34.dp.toPx(), y); val to = Offset(size.width - 44.dp.toPx(), y)
-        val r = 24.dp.toPx(); val w = 3.dp.toPx()
-        // HP
-        val pw = 26.dp.toPx(); val ph = 42.dp.toPx()
-        drawRoundRect(a, Offset(from.x - pw / 2, y - ph / 2), Size(pw, ph), androidx.compose.ui.geometry.CornerRadius(7.dp.toPx()), style = Stroke(w))
-        drawLine(a, Offset(from.x - 4.dp.toPx(), y + ph / 2 - 7.dp.toPx()), Offset(from.x + 4.dp.toPx(), y + ph / 2 - 7.dp.toPx()), w, StrokeCap.Round)
-        // file terbang melengkung
-        if (busy) repeat(4) { i ->
-            val x = (t.value + i / 4f) % 1f
-            val sx = from.x + pw; val ex = to.x - r
-            val pos = Offset(sx + (ex - sx) * x, y - sin(x * PI).toFloat() * 36.dp.toPx())
-            val s = 9.dp.toPx() * (.6f + sin(x * PI).toFloat() * .5f)
-            drawRoundRect(a.copy(sin(x * PI).toFloat().coerceIn(0f, 1f)), pos - Offset(s / 2, s / 2), Size(s, s * 1.25f), androidx.compose.ui.geometry.CornerRadius(3.dp.toPx()))
+    val spin = rememberInfiniteTransition(label = "push").animateFloat(0f, 360f, infiniteRepeatable(tween(1400, easing = LinearEasing)), label = "spin")
+    val p by animateFloatAsState(if (done) 1f else progress.coerceIn(0f, 1f), tween(600, easing = IosEase), label = "p")
+    val ok by animateFloatAsState(if (done) 1f else 0f, tween(500, easing = IosEase), label = "ok")
+    val a = P.accent; val track = P.mute.copy(.18f)
+    Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        Canvas(Modifier.size(132.dp)) {
+            val w = 9.dp.toPx(); val r = size.minDimension / 2 - w
+            val tl = center - Offset(r, r); val sz = Size(r * 2, r * 2)
+            drawCircle(track, r, style = Stroke(w))
+            drawArc(a, -90f, 360f * p, false, tl, sz, style = Stroke(w, cap = StrokeCap.Round))
+            // kilau tipis yang berputar selama mengirim
+            if (busy) drawArc(a.copy(.35f), spin.value, 50f, false, tl - Offset(w, w), Size(sz.width + w * 2, sz.height + w * 2), style = Stroke(2.dp.toPx(), cap = StrokeCap.Round))
+            if (ok > 0f) {
+                drawCircle(a.copy(ok), (r - w) * ok)
+                val s = r * .4f * ok; val c = Color.White.copy(ok)
+                drawLine(c, center + Offset(-s, 0f), center + Offset(-s * .25f, s * .7f), w * .7f, StrokeCap.Round)
+                drawLine(c, center + Offset(-s * .25f, s * .7f), center + Offset(s, -s * .6f), w * .7f, StrokeCap.Round)
+            }
         }
-        else drawLine(track, Offset(from.x + pw, y), Offset(to.x - r - 8.dp.toPx(), y), w, StrokeCap.Round)
-        // tujuan + progres
-        drawCircle(bg, r, to)
-        drawCircle(track, r, to, style = Stroke(w))
-        drawArc(a, -90f, 360f * p, false, to - Offset(r, r), Size(r * 2, r * 2), style = Stroke(w, cap = StrokeCap.Round))
-        if (done) {
-            val k = (burst.value * 1.6f).coerceAtMost(1f)
-            drawCircle(a, (r - w) * k, to)
-            val s = r * .5f * k
-            drawLine(Color.White, to + Offset(-s, 0f), to + Offset(-s * .25f, s * .7f), w, StrokeCap.Round)
-            drawLine(Color.White, to + Offset(-s * .25f, s * .7f), to + Offset(s, -s * .6f), w, StrokeCap.Round)
-        } else {
-            val s = 8.dp.toPx()
-            drawLine(a, to + Offset(0f, s), to + Offset(0f, -s), w, StrokeCap.Round)
-            drawLine(a, to + Offset(-s * .7f, -s * .3f), to + Offset(0f, -s), w, StrokeCap.Round)
-            drawLine(a, to + Offset(s * .7f, -s * .3f), to + Offset(0f, -s), w, StrokeCap.Round)
-        }
+        if (!done) T("${(p * 100).toInt()}%", 26, FontWeight.Bold, max = 1)
     }
 }

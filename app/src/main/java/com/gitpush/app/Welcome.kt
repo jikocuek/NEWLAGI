@@ -58,12 +58,12 @@ import kotlinx.coroutines.launch
 
 private val Tau = (2 * PI).toFloat()
 
-private val WTitles get() = listOf(Cfg.season?.let { "${it.greet}\ndari Kodex" } ?: "Selamat datang\ndi Kodex", "ZIP dibuka\notomatis", "Satu push,\nsatu commit", "Tema dan\npembaruan")
+private val WTitles get() = listOf("Selamat datang\ndi Kodex", "ZIP dibuka\notomatis", "Satu push,\nsatu commit", "Tema dan\npembaruan")
 private val WDescs get() = listOf(
     "Aku Keko. " + "Unggah file, folder, atau ZIP ke GitHub langsung dari ponselmu, tanpa terminal.",
     "Struktur folder dikirim apa adanya. Tinggal pilih, lalu push.",
     "Semua file dikirim dalam satu commit, jadi GitHub Actions hanya berjalan sekali.",
-    "Pilih tema dan warna favoritmu. Versi baru muncul sebagai notifikasi, tinggal ketuk untuk memperbarui."
+    "Pilih tampilan dan warna favoritmu. Versi baru muncul sebagai notifikasi, tinggal ketuk untuk memperbarui."
 )
 
 @Composable

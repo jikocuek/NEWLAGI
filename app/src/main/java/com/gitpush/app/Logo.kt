@@ -47,9 +47,22 @@ fun AppIcon(sz: Dp, modifier: Modifier = Modifier) {
 /** Pemuat berupa logo: cahaya mengalir dan busur berputar, tanpa titik henti. */
 @Composable
 fun LogoLoader(sz: Dp = 44.dp, modifier: Modifier = Modifier) {
-    val v = rememberInfiniteTransition(label = "ll").animateFloat(0f, 1f, infiniteRepeatable(tween((SPLASH_LOOP * 1000).toInt(), easing = LinearEasing)), label = "llv")
-    val ink = P.ink   // mengikuti tema, supaya tetap terlihat tanpa latar
-    Canvas(modifier.size(sz)) { drawLoaderScene(v.value, ink) }
+    // Logo diam di tengah, tiga titik commit mengorbit
+    val v = rememberInfiniteTransition(label = "ll").animateFloat(0f, 6.2831855f, infiniteRepeatable(tween(1200, easing = LinearEasing)), label = "llv")
+    val a = P.accent
+    Box(modifier.size(sz), contentAlignment = androidx.compose.ui.Alignment.Center) {
+        AppIcon(sz * .56f)
+        Canvas(Modifier.size(sz)) {
+            val r = size.minDimension * .44f
+            repeat(3) { k ->
+                for (tail in 0..4) {
+                    val t = v.value + k * 2.0943952f - tail * .12f
+                    drawCircle(a.copy(1f - tail * .2f), size.minDimension * (.045f - tail * .006f),
+                        androidx.compose.ui.geometry.Offset(center.x + kotlin.math.cos(t) * r, center.y + kotlin.math.sin(t) * r))
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -103,8 +116,10 @@ fun Splash(ready: Boolean, onReveal: () -> Unit, onDone: () -> Unit) {
             Modifier.graphicsLayer { val z = 1f + .12f * exit; scaleX = z; scaleY = z },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // splash memakai adegan yang sama dengan pemuat, jadi tak ada perpindahan gaya
-            Canvas(Modifier.size(220.dp)) { drawLoaderScene((t / SPLASH_LOOP) % 1f) }
+            // ikon muncul membesar dengan titik commit mengorbit
+            LogoLoader(168.dp, Modifier.graphicsLayer {
+                val p = outCubic(seg(t, 0f, .45f)); alpha = p; val z = .7f + .3f * p; scaleX = z; scaleY = z
+            })
             Box(Modifier.padding(top = 4.dp).graphicsLayer {
                 val p = outCubic(seg(t, .2f, .55f)); alpha = p; translationY = (1f - p) * 10.dp.toPx()
             }) { T("Kodex", 30, FontWeight.ExtraBold, color = Color.White, ls = -0.6f) }

@@ -67,20 +67,19 @@ fun IsoStack(modifier: Modifier = Modifier, interactive: Boolean = true) {
 
 private fun Modifier.graphicsLayerFx(block: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit) = this.then(Modifier.graphicsLayer(block))
 
-/** Pemuat halus: dua segmen bergradasi dengan percepatan lembut. */
+/** Pemuat: deretan balok yang menyala bergelombang. */
 @Composable
 fun Loader(modifier: Modifier = Modifier.fillMaxWidth()) {
     val t = rememberInfiniteTransition(label = "ld")
-    val v = t.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "ldv")
-    val a = P.accent; val b = P.indigo; val track = P.fill
-    Canvas(modifier.height(4.dp).clip(CircleShape)) {
-        drawRect(track)
-        listOf(0f, .5f).forEach { off ->
-            val x = (v.value + off) % 1f
-            val head = FastOutSlowInEasing.transform((x * 1.3f).coerceAtMost(1f))
-            val tail = FastOutSlowInEasing.transform(((x - .25f) / .75f).coerceIn(0f, 1f))
-            if (head > tail) drawRoundRect(Brush.horizontalGradient(listOf(a, b), tail * size.width, head * size.width + 1f),
-                Offset(tail * size.width, 0f), Size((head - tail) * size.width, size.height), CornerRadius(size.height))
+    val v = t.animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "ldv")
+    val a = P.accent; val track = P.fill
+    Canvas(modifier.height(4.dp)) {
+        val n = 16; val gap = 3.dp.toPx(); val w = (size.width - gap * (n - 1)) / n
+        repeat(n) { i ->
+            val k = (sin((v.value - i / n.toFloat()) * 2 * PI.toFloat()) + 1f) / 2f
+            val o = Offset(i * (w + gap), 0f); val sz = Size(w, size.height); val r = CornerRadius(size.height)
+            drawRoundRect(track, o, sz, r)
+            drawRoundRect(a.copy(k * k * k), o, sz, r)
         }
     }
 }
@@ -102,41 +101,34 @@ fun Skeleton(modifier: Modifier = Modifier) {
     }
 }
 
-/** Navbar melayang: sorotan yang meluncur halus, tanpa garis. */
+/** Navbar dok: satu pil gradasi meluncur mengikuti tab aktif. */
 @Composable
 fun TabBar(tab: Int, onTab: (Int) -> Unit) {
     val haptic = LocalHapticFeedback.current
-    val pos = animateFloatAsState(tab.toFloat(), spring(dampingRatio = .9f, stiffness = 500f), label = "nav")
+    val pos = animateFloatAsState(tab.toFloat(), spring(dampingRatio = .85f, stiffness = 260f), label = "nav")
     val a = P.accent; val b = P.indigo
-    val shape = RoundedCornerShape(rad(26))
-    Box(Modifier.fillMaxWidth().background(P.bg).navigationBarsPadding().padding(horizontal = 14.dp, vertical = 8.dp)) {
-        BoxWithConstraints(
-            Modifier.fillMaxWidth().height(66.dp).shadow(12.dp, shape).clip(shape).background(P.card)
-        ) {
-            val cell = maxWidth / 4
+    Box(Modifier.fillMaxWidth().background(P.bg).navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
+        Box(Modifier.fillMaxWidth().height(68.dp).shadow(16.dp, CircleShape).clip(CircleShape).background(P.card).padding(8.dp)) {
             Canvas(Modifier.matchParentSize()) {
-                val c = cell.toPx(); val pad = 10.dp.toPx(); val h = size.height - 12.dp.toPx()
-                drawRoundRect(a.copy(.14f), Offset(pos.value * c + pad, 6.dp.toPx()), Size(c - pad * 2, h), CornerRadius(18.dp.toPx(), 18.dp.toPx()))
+                val cell = size.width / 4
+                drawRoundRect(Brush.horizontalGradient(listOf(a, b), pos.value * cell, (pos.value + 1) * cell),
+                    Offset(pos.value * cell, 0f), Size(cell, size.height), CornerRadius(size.height / 2))
             }
             Row(Modifier.fillMaxWidth()) {
                 listOf("Beranda" to G.Home, "Repo" to G.Folder, "Push" to G.Up, "Profil" to G.Person).forEachIndexed { i, item ->
                     val on = tab == i
-                    val c by animateColorAsState(if (on) P.accent else P.mute, tween(220), label = "fg")
-                    val pop = animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = .85f, stiffness = 500f), label = "pop")
+                    val fg by animateColorAsState(if (on) P.card else P.mute, tween(320), label = "fg")
+                    val lift by animateFloatAsState(if (on) 1f else 0f, tween(320), label = "lift")
                     Column(
-                        Modifier.weight(1f).height(66.dp).pressable(scale = .9f) {
+                        Modifier.weight(1f).height(52.dp).pressable(scale = .92f) {
                             if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onTab(i)
                         },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
                     ) {
-                        Glyph(item.second, c, 23.dp, filled = on, modifier = Modifier.graphicsLayer {
-                            val v = pop.value
-                            scaleX = 1f + .12f * v; scaleY = 1f + .12f * v
-                            translationY = -2.dp.toPx() * v
-                        })
-                        Spacer(Modifier.height(4.dp))
-                        T(item.first, 11, if (on) FontWeight.Bold else FontWeight.Medium, c, max = 1)
+                        Glyph(item.second, fg, 21.dp, filled = on, modifier = Modifier.graphicsLayer { val z = 1f + .1f * lift; scaleX = z; scaleY = z })
+                        Spacer(Modifier.height(2.dp))
+                        T(item.first, 10, FontWeight.Bold, fg, max = 1)
                     }
                 }
             }

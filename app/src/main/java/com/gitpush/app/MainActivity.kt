@@ -849,9 +849,6 @@ fun effPath(e: Src, strip: Boolean, folder: String): String {
 fun App() {
     val ctx = LocalContext.current
     remember { Cfg.load(ctx) }
-    SeasonMusic()
-    // Cek tanggal tiap menit agar tema berganti tanpa menutup aplikasi
-    LaunchedEffect(Unit) { while (true) { Cfg.date = today(); kotlinx.coroutines.delay(60_000) } }
     LaunchedEffect(Cfg.notifyUpd) { runCatching { UpdateNotifier.schedule(ctx, Cfg.notifyUpd) } }
     val sys = isSystemInDarkTheme()
     val dark = when (Cfg.mode) { 0 -> sys; 1 -> false; else -> true }
@@ -1039,8 +1036,8 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                         tab, Modifier.fillMaxSize(),
                         transitionSpec = {
                             val dir = if (targetState > initialState) 1 else -1
-                            (slideInHorizontally(tween(260, easing = IosEase)) { it / 10 * dir } + fadeIn(tween(200))) togetherWith
-                                (slideOutHorizontally(tween(200, easing = IosEase)) { -it / 10 * dir } + fadeOut(tween(110)))
+                            (slideInHorizontally(tween(380, easing = IosEase)) { it / 6 * dir } + fadeIn(tween(300, delayMillis = 60))) togetherWith
+                                (slideOutHorizontally(tween(380, easing = IosEase)) { -it / 6 * dir } + fadeOut(tween(160)))
                         },
                         label = "tab"
                     ) { t ->
@@ -1312,7 +1309,6 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
     if (preview && full != null) PreviewDialog(full, vm.branch.ifEmpty { defBranch }, vm, onDismiss = { preview = false }) { del ->
         preview = false; start(del)
     }
-    val progA by animateFloatAsState(vm.prog, tween(400, easing = Ease), label = "prog")
     val logScroll = rememberScrollState()
     LaunchedEffect(vm.log.size) { logScroll.animateScrollTo(logScroll.maxValue) }
 
@@ -1409,11 +1405,6 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
                     enabled = ready
                 ) { if (vm.sync) preview = true else start() }
                 if (!vm.sync) EButton("Pratinjau perubahan", kind = BK.Tinted, enabled = ready) { preview = true }
-                AnimatedVisibility(vm.busy || vm.prog > 0f, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
-                    Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(P.fill)) {
-                        Box(Modifier.fillMaxWidth(progA).fillMaxHeight().clip(CircleShape).background(P.accent))
-                    }
-                }
                 AnimatedVisibility(vm.log.isNotEmpty(), enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                     Group(header = "Laporan") {
                         Column(

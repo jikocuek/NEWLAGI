@@ -82,10 +82,6 @@ object Cfg {
     var mode by mutableIntStateOf(0)          // 0 sistem, 1 terang, 2 gelap, 3 AMOLED
     var accent by mutableIntStateOf(0)
     var style by mutableIntStateOf(0)         // 0 iOS, 1 Editorial, 2 Neo Brutalism
-    var seasonal by mutableStateOf(true)  // tema ikut tanggal
-    var music by mutableStateOf(true)
-    var date by mutableStateOf(today())
-    val season: Season? get() = if (seasonal) seasonOf(date) else null
     var haptic by mutableStateOf(true)
     var autoSync by mutableStateOf(true)
     var anim by mutableStateOf(true)
@@ -102,8 +98,6 @@ object Cfg {
         mode = p.getInt("mode", 0).coerceIn(0, 3)
         accent = p.getInt("acc", 0).coerceIn(0, Accents.lastIndex)
         style = p.getInt("sty", 0).coerceIn(0, 2)
-        seasonal = p.getBoolean("season", true)
-        music = p.getBoolean("music", true)
         haptic = p.getBoolean("hap", true)
         autoSync = p.getBoolean("sync", true)
         anim = p.getBoolean("anim", true)
@@ -115,13 +109,13 @@ object Cfg {
     fun save() {
         sp?.edit()
             ?.putInt("mode", mode)?.putInt("acc", accent)?.putInt("sty", style)
-            ?.putBoolean("season", seasonal)?.putBoolean("music", music)?.putBoolean("hap", haptic)?.putBoolean("sync", autoSync)?.putBoolean("anim", anim)
+            ?.putBoolean("hap", haptic)?.putBoolean("sync", autoSync)?.putBoolean("anim", anim)
             ?.putBoolean("aupd", autoUpdate)?.putString("urepo", updateRepo)?.putBoolean("nupd", notifyUpd)
             ?.apply()
     }
 
     fun reset() {
-        mode = 0; accent = 0; style = 0; seasonal = true; music = true; haptic = true; autoSync = true; anim = true; autoUpdate = true; updateRepo = ""; notifyUpd = true
+        mode = 0; accent = 0; style = 0; haptic = true; autoSync = true; anim = true; autoUpdate = true; updateRepo = ""; notifyUpd = true
         save()
     }
 }
@@ -152,8 +146,6 @@ val BrDark = Pal(
 )
 
 fun buildPal(dark: Boolean, amoled: Boolean, accentIdx: Int, style: Int = 0): Pal {
-    // Tema musiman menimpa warna aksen; gaya huruf dan bentuk tetap mengikuti pilihan pengguna.
-    Cfg.season?.let { return seasonPal(it, dark, dark && amoled, style) }
     val b = when (style) { 1 -> if (dark) EdDark else EdLight; 2 -> if (dark) BrDark else BrLight; else -> if (dark) DarkPal else LightPal }
     val a = Accents[accentIdx.coerceIn(0, Accents.lastIndex)]
     val black = dark && amoled
@@ -281,10 +273,6 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit, onUpda
 
             // —— Umum ——
             Group(header = "Umum", modifier = Modifier.reveal(3)) {
-                ToggleRow("Tema musiman otomatis", Cfg.season?.let { "Sedang aktif: ${it.label}" } ?: "Berganti sendiri sesuai tanggal hari raya", Cfg.seasonal) { Cfg.seasonal = it; Cfg.save() }
-                Sep()
-                ToggleRow("Musik musiman", "Diputar saat ada tema perayaan", Cfg.music) { Cfg.music = it; Cfg.save() }
-                Sep()
                 ToggleRow("Getaran haptik", "Getar halus saat menekan tombol", Cfg.haptic) { Cfg.haptic = it; Cfg.save() }
                 Sep()
                 ToggleRow("Animasi & efek gerak", "Motion grafik, efek kartu, dan animasi masuk", Cfg.anim) { Cfg.anim = it; Cfg.save() }
@@ -380,24 +368,4 @@ fun AboutScreen(close: () -> Unit) {
         }
         TopBar("Tentang Aplikasi", collapsed, Modifier.align(Alignment.TopCenter), leading = { BackButton("Kembali", close) })
     }
-}
-
-private fun seasonPal(se: Season, dark: Boolean, black: Boolean, style: Int): Pal {
-    val f = if (style == 1) FontFamily.Serif else Jk
-    val base = if (dark) se.bgDark else se.bgLight
-    val card = if (black) Color(0xFF0E0E10) else if (dark) androidx.compose.ui.graphics.lerp(base, Color.White, .07f) else Color.White
-    val ink = if (dark) Color(0xFFFFF8EE) else Color(0xFF181C1A)
-    return Pal(
-        bg = if (black) Color.Black else base,
-        card = card, ink = ink,
-        mute = androidx.compose.ui.graphics.lerp(ink, base, .35f),
-        rule = if (style == 2) (if (dark) Color.White else Color.Black) else ink.copy(.16f),
-        accent = if (dark) se.accentDark else se.accentLight,
-        danger = if (dark) Color(0xFFFF7A70) else Color(0xFFD32F2F),
-        green = if (dark) Color(0xFF3DDC84) else Color(0xFF1E8E4E),
-        orange = se.gold, indigo = se.second,
-        fill = ink.copy(if (dark) .14f else .07f),
-        bar = (if (black) Color.Black else card).copy(.92f),
-        dark = dark, style = style, font = f, head = f
-    )
 }
