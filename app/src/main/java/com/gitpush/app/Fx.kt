@@ -1,5 +1,7 @@
 package com.gitpush.app
 
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
@@ -100,29 +102,38 @@ fun Skeleton(modifier: Modifier = Modifier) {
 @Composable
 fun TabBar(tab: Int, onTab: (Int) -> Unit) {
     val haptic = LocalHapticFeedback.current
-    val pos = animateFloatAsState(tab.toFloat(), spring(dampingRatio = .8f, stiffness = 320f), label = "nav")
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
-        Box(Modifier.fillMaxWidth().height(68.dp).clip(CircleShape).background(if (Cfg.style == 1) P.bg.copy(alpha = .82f) else P.card.copy(alpha = .78f)).border(1.dp, P.rule, CircleShape).padding(8.dp)) {
-            val ink = P.accent.copy(.15f)
-            Canvas(Modifier.matchParentSize()) {
-                val cell = size.width / 4
-                drawRoundRect(ink, Offset(pos.value * cell, 0f), Size(cell, size.height), CornerRadius(size.height / 2))
-            }
-            Row(Modifier.fillMaxWidth()) {
-                listOf("Beranda" to G.Home, "Repo" to G.Folder, "Push" to G.Up, "Profil" to G.Person).forEachIndexed { i, item ->
-                    val on = tab == i
-                    val fg by animateColorAsState(if (on) P.accent else P.mute, tween(320), label = "fg")
-                    val lift by animateFloatAsState(if (on) 1f else 0f, tween(300, easing = FastOutSlowInEasing), label = "lift")
-                    Column(
-                        Modifier.weight(1f).height(52.dp).pressable(scale = .92f) {
+    val items = listOf("Beranda" to G.Home, "Repo" to G.Folder, "Push" to G.Up, "Profil" to G.Person)
+    val shape = RoundedCornerShape(if (Cfg.style == 2) 34.dp else 28.dp)
+    val surface = when (Cfg.style) { 1 -> P.bg.copy(alpha = .82f); 2 -> P.card; else -> P.card.copy(alpha = .96f) }
+    val edge = if (Cfg.style == 0) P.rule else Color.White.copy(if (P.dark) .22f else .9f)
+    val active = Brush.linearGradient(listOf(P.accent, lerp(P.accent, Color(0xFF7C3AED), .55f)))
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp)) {
+        Row(
+            Modifier.fillMaxWidth().shadow(14.dp, shape).clip(shape).background(surface)
+                .border(if (Cfg.style == 2) 2.5.dp else 1.dp, edge, shape).padding(7.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            items.forEachIndexed { i, (label, glyph) ->
+                val on = tab == i
+                // satu pegas untuk lebar, isi, dan ikon: semuanya bergerak serempak
+                val k by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 1f, stiffness = 500f), label = "nav")
+                val fg = lerp(P.mute, Color.White, k)
+                Row(
+                    Modifier.weight(1f + 1.3f * k).height(50.dp).clip(RoundedCornerShape(22.dp))
+                        .drawBehind { drawRect(active, alpha = k.coerceIn(0f, 1f)) }
+                        .pressable(scale = .9f) {
                             if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             onTab(i)
                         },
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
-                    ) {
-                        Glyph(item.second, fg, 21.dp, filled = on, modifier = Modifier.graphicsLayer { val z = 1f + .1f * lift; scaleX = z; scaleY = z })
-                        Spacer(Modifier.height(2.dp))
-                        T(item.first, 10, FontWeight.Bold, fg, max = 1)
+                    horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Glyph(glyph, fg, 22.dp, filled = on, modifier = Modifier.graphicsLayer {
+                        val z = 1f + .12f * k; scaleX = z; scaleY = z
+                        rotationZ = kotlin.math.sin(k * 3.1415927f) * -14f
+                    })
+                    if (k > .35f) {
+                        Spacer(Modifier.width(7.dp))
+                        T(label, 13, FontWeight.Bold, Color.White.copy(((k - .35f) / .65f).coerceIn(0f, 1f)), max = 1)
                     }
                 }
             }

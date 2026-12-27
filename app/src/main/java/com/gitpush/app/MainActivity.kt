@@ -2,7 +2,6 @@
 
 package com.gitpush.app
 
-import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -289,35 +288,31 @@ fun Modifier.glass(shape: Shape, elevation: Dp = 0.dp, strong: Boolean = false):
     }
 }
 
-/** Tilt-in dua arah: kartu miring saat mendekati tepi atas atau bawah ketika di-scroll, lalu tegak lagi. */
+/**
+ * Tilt-in dua arah yang murni mengikuti posisi scroll, tanpa timer atau animasi susulan.
+ * Kartu hanya miring saat sebagian keluar layar, jadi kartu yang terlihat utuh selalu tegak.
+ */
 fun Modifier.scrollTilt(): Modifier = composed {
     if (!Cfg.anim) return@composed Modifier
-    // Posisi hanya dibaca di lapisan gambar: kartu mengikuti jari di frame yang sama, tanpa rekomposisi.
-    val raw = remember { mutableFloatStateOf(0f) }
-    val amt = remember { androidx.compose.animation.core.Animatable(1f) }
-    LaunchedEffect(Unit) {
-        androidx.compose.runtime.snapshotFlow { raw.floatValue }.collectLatest {
-            // bergerak: efek penuh; berhenti: kartu tegak lagi dengan halus
-            // naik bertahap per frame scroll, jadi tidak meloncat dan tidak tertahan
-            amt.snapTo((amt.value + .2f).coerceAtMost(1f))
-            kotlinx.coroutines.delay(120)
-            amt.animateTo(0f, spring(dampingRatio = 1f, stiffness = 300f))
-        }
-    }
+    // dibaca di lapisan gambar saja, sehingga scroll tidak memicu rekomposisi
+    val tilt = remember { mutableFloatStateOf(0f) }
     Modifier
         .onGloballyPositioned { c ->
             val screen = c.findRootCoordinates().size.height.toFloat()
             val y = c.positionInRoot().y
-            val enter = ((y - screen * .68f) / (screen * .28f)).coerceIn(0f, 1f)     // muncul dari bawah
-            val leave = ((screen * .16f - y) / (screen * .24f)).coerceIn(0f, 1f)    // muncul dari atas
-            raw.floatValue = enter - leave
+            val h = c.size.height.toFloat()
+            val zone = minOf(h, screen * .3f).coerceAtLeast(1f)
+            val enter = ((y + h - screen) / zone).coerceIn(0f, 1f)   // tepi bawah
+            val leave = (-y / zone).coerceIn(0f, 1f)                 // tepi atas
+            tilt.floatValue = enter - leave
         }
         .graphicsLayer {
-            val k = raw.floatValue * amt.value
-            rotationX = 34f * k
-            val z = 1f - .09f * kotlin.math.abs(k)
+            val k = tilt.floatValue
+            rotationX = 30f * k
+            val z = 1f - .08f * kotlin.math.abs(k)
             scaleX = z; scaleY = z
-            alpha = 1f - .3f * kotlin.math.abs(k)
+            alpha = 1f - .25f * kotlin.math.abs(k)
+            compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
             cameraDistance = 12f * density
         }
 }
@@ -325,27 +320,20 @@ fun Modifier.scrollTilt(): Modifier = composed {
 /** Latar layar: Glass dan Clay diberi bulatan warna, tetap buram penuh di bawahnya. */
 fun Modifier.themedBg(): Modifier = composed {
     val bg = P.bg; val st = Cfg.style; val a = P.accent; val dark = P.dark
-    Modifier.drawBehind {
-        drawRect(bg)
-        if (st != 0) {
-            val al = if (st == 1) (if (dark) .45f else .40f) else .18f
-            fun blob(c: Color, x: Float, y: Float) {
-                val o = Offset(size.width * x, size.height * y)
-                drawCircle(Brush.radialGradient(listOf(c.copy(al), Color.Transparent), o, size.width * .8f), size.width * .8f, o)
-            }
-            blob(a, .05f, .12f); blob(Color(0xFF8B5CF6), 1f, .45f); blob(Color(0xFF06B6D4), .1f, .9f)
+    Modifier.drawWithCache {
+        val al = if (st == 1) (if (dark) .45f else .40f) else .18f
+        val blobs = if (st == 0) emptyList() else listOf(
+            Triple(a, .05f, .12f), Triple(Color(0xFF8B5CF6), 1f, .45f), Triple(Color(0xFF06B6D4), .1f, .9f)
+        ).map { (c, x, y) ->
+            val o = Offset(size.width * x, size.height * y)
+            o to Brush.radialGradient(listOf(c.copy(al), Color.Transparent), o, (size.width * .8f).coerceAtLeast(1f))
+        }
+        onDrawBehind {
+            drawRect(bg)
+            blobs.forEach { (o, brush) -> drawCircle(brush, size.width * .8f, o) }
         }
     }
 }
-
-/** Bentuk khas Push: tiga sudut lembut, satu sudut runcing. */
-fun sig(r: Int = 14): Shape = RoundedCornerShape(rad(r + 6))
-
-/** Radius sudut mengikuti tema. */
-fun rad(d: Int): Dp = when (Cfg.style) { 1 -> (d + 4).dp; 2 -> (d + 10).dp; else -> d.dp }
-
-/** Tebal garis pemisah. */
-fun ruleW(): Dp = 0.5.dp
 
 /** Latar polos. */
 @Composable
