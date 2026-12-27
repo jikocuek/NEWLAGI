@@ -1,15 +1,12 @@
 package com.gitpush.app
 
-import com.gitpush.app.R
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.Image
 import android.app.Activity
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -47,8 +44,8 @@ import androidx.core.view.WindowCompat
 /** Ikon aplikasi statis (login, welcome, tentang). */
 @Composable
 fun AppIcon(sz: Dp, modifier: Modifier = Modifier) {
-    Box(modifier.size(sz).clip(RoundedCornerShape(sz * .24f)).background(Color.White), contentAlignment = Alignment.Center) {
-        Image(painterResource(R.drawable.logo), "Logo Push", Modifier.size(sz * .86f))
+    Box(modifier.size(sz).clip(RoundedCornerShape(sz * .24f)).background(Color(0xFFCCFF00)), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(sz)) { drawPushLogo() }
     }
 }
 
@@ -56,9 +53,9 @@ fun AppIcon(sz: Dp, modifier: Modifier = Modifier) {
 @Composable
 fun LogoMotion(sz: Dp, modifier: Modifier = Modifier) {
     val loop = rememberInfiniteTransition(label = "lm").animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing)), label = "lmv")
-    val pop = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = .55f, stiffness = 220f)) }
-    val a = P.accent
+    val intro = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { intro.animateTo(1f, tween(900, easing = LinearEasing)) }
+    val a = if (P.dark) Color(0xFFCCFF00) else Color(0xFF7A9900)
     Box(modifier.size(sz), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(sz)) {
             val v = loop.value; val s = size.minDimension
@@ -73,13 +70,9 @@ fun LogoMotion(sz: Dp, modifier: Modifier = Modifier) {
                 drawLine(a.copy(kotlin.math.sin(q * 3.14159f) * .7f), Offset(x, y), Offset(x, y + s * .06f), s * .014f, StrokeCap.Round)
             }
         }
-        // lapisan logo hanya digambar ulang, tidak disusun ulang tiap frame
-        AppIcon(sz * .62f, Modifier.graphicsLayer {
-            val wave = kotlin.math.sin(loop.value * 6.2831855f)
-            scaleX = pop.value; scaleY = pop.value
-            translationY = -wave * size.height * .06f
-            rotationZ = wave * 2f
-        })
+        Box(Modifier.size(sz * .68f).clip(RoundedCornerShape(sz * .16f)).background(Color(0xFFCCFF00)), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(sz * .68f)) { drawPushLogo(intro.value, loop.value) }
+        }
     }
 }
 

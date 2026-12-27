@@ -1,4 +1,4 @@
-- Logo baru
-- Animasi loading penuh: logo membal, melayang, dan partikel naik
+- Logo baru: panah diagonal hijau neon
+- Animasi loading: panah menyatu lalu meluncur
 - Aplikasi terbuka lebih cepat
 - Ukuran APK dirapikan
