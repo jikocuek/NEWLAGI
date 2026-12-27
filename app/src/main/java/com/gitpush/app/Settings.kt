@@ -393,10 +393,9 @@ fun AboutScreen(close: () -> Unit) {
 }
 
 val WHATS_NEW = listOf(
-    "Logo baru: panah diagonal hijau neon",
-    "Animasi loading: panah menyatu lalu meluncur",
-    "Aplikasi terbuka lebih cepat",
-    "Ukuran APK dirapikan",
+    "Loading baru: logo terbentuk lalu terbang ke halaman welcome",
+    "Login dengan animasi gembok terbuka",
+    "Halaman welcome baru",
 )
 
 /** Daftar poin perubahan, dipakai halaman Tentang dan Pembaruan. */

@@ -1,5 +1,8 @@
 package com.gitpush.app
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -68,57 +71,35 @@ private val WDescs get() = listOf(
 
 @Composable
 fun Welcome(onDone: () -> Unit) {
-    val st = rememberPagerState { WTitles.size }
-    val scope = rememberCoroutineScope()
-    val last by remember { derivedStateOf { st.currentPage == WTitles.lastIndex } }
-    val ph = rememberInfiniteTransition(label = "wph").animateFloat(0f, Tau, infiniteRepeatable(tween(5000, easing = LinearEasing)), label = "wp")
-
-    Box(Modifier.fillMaxSize()) {
-        Aurora(Modifier.fillMaxSize())
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 12.dp)) {
-            Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(30.dp)
-                Spacer(Modifier.width(8.dp))
-                T("Push", 18, FontWeight.Bold, modifier = Modifier.weight(1f))
-                AnimatedVisibility(!last, enter = fadeIn(tween(250)), exit = fadeOut(tween(200))) {
-                    ELink("Lewati", size = 16) { onDone() }
-                }
-            }
-            HorizontalPager(st, Modifier.weight(1f).fillMaxWidth(), key = { it }) { i ->
-                Column(
-                    Modifier.fillMaxSize().graphicsLayer {
-                        val o = (st.currentPage - i) + st.currentPageOffsetFraction
-                        val k = abs(o).coerceAtMost(1f)
-                        alpha = 1f - k * .85f; scaleX = 1f - k * .08f; scaleY = 1f - k * .08f
-                        translationX = o * size.width * .18f
-                    },
-                    verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Box(
-                        Modifier.size(250.dp).graphicsLayer {
-                            val o = (st.currentPage - i) + st.currentPageOffsetFraction
-                            translationX = o * size.width * .35f
-                        }
-                    ) {
-                        when (i) {
-                            0 -> MascotStage(Modifier.fillMaxSize(), wave = true)
-                            1 -> HeroFiles(ph, Modifier.fillMaxSize())
-                            2 -> HeroCommit(ph, Modifier.fillMaxSize())
-                            else -> HeroTheme(ph, Modifier.fillMaxSize())
-                        }
+    Box(Modifier.fillMaxSize().background(P.bg)) {
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(Modifier.weight(1f))
+            DisposableEffect(Unit) { onDispose { LogoSpot.rect = null } }
+            AppIcon(140.dp, Modifier
+                .onGloballyPositioned { LogoSpot.rect = it.boundsInRoot() }
+                .graphicsLayer { alpha = if (LogoSpot.flying) 0f else 1f })
+            Spacer(Modifier.height(28.dp))
+            T("Dorong kodemu", 30, FontWeight.ExtraBold, ls = -0.6f, align = TextAlign.Center, modifier = Modifier.reveal(1))
+            Spacer(Modifier.height(24.dp))
+            listOf(
+                Triple(G.Up, "Push dari HP", "File, folder, atau ZIP dalam satu commit"),
+                Triple(G.Folder, "Kelola repo", "Branch dan file tanpa komputer"),
+                Triple(G.Bolt, "Pantau build", "Lihat GitHub Actions langsung")
+            ).forEachIndexed { i, f ->
+                Row(Modifier.fillMaxWidth().reveal(i * 3 + 3).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    IconTile(f.first, P.accent)
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        T(f.second, 17, FontWeight.Bold)
+                        T(f.third, 14, color = P.mute)
                     }
-                    Spacer(Modifier.height(26.dp))
-                    T(WTitles[i], 32, FontWeight.ExtraBold, ls = -0.6f, lh = 36f, align = TextAlign.Center)
-                    Spacer(Modifier.height(10.dp))
-                    T(WDescs[i], 16, color = P.mute, lh = 23f, align = TextAlign.Center, modifier = Modifier.padding(horizontal = 10.dp))
                 }
             }
-            PagerDots(st)
-            GradientButton(if (last) "Mulai" else "Lanjut", glyph = if (last) G.Check else G.Next) {
-                if (last) onDone()
-                else scope.launch { st.animateScrollToPage(st.currentPage + 1, animationSpec = spring(dampingRatio = .85f, stiffness = 300f)) }
-            }
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.weight(1f))
+            GradientButton("Mulai", glyph = G.Next) { onDone() }
         }
     }
 }

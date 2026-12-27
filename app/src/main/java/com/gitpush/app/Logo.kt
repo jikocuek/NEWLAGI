@@ -1,5 +1,11 @@
 package com.gitpush.app
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -49,29 +55,31 @@ fun AppIcon(sz: Dp, modifier: Modifier = Modifier) {
     }
 }
 
-/** Logo hidup: muncul membal, melayang, cincin berdenyut, dan partikel naik seperti sedang push. */
+/** Loading: ubin logo berputar masuk, cahaya mengelilingi, bar terisi. */
 @Composable
 fun LogoMotion(sz: Dp, modifier: Modifier = Modifier) {
-    val loop = rememberInfiniteTransition(label = "lm").animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing)), label = "lmv")
+    val loop = rememberInfiniteTransition(label = "lm").animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "lmv")
     val intro = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { intro.animateTo(1f, tween(900, easing = LinearEasing)) }
-    val a = if (P.dark) Color(0xFFCCFF00) else Color(0xFF7A9900)
-    Box(modifier.size(sz), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(sz)) {
-            val v = loop.value; val s = size.minDimension
-            repeat(3) { i ->
-                val q = (v + i / 3f) % 1f
-                drawCircle(a.copy(.45f * (1f - q)), s * (.30f + .20f * q), style = Stroke(s * .012f))
+    LaunchedEffect(Unit) { intro.animateTo(1f, tween(1000, easing = LinearEasing)) }
+    val lime = Color(0xFFCCFF00)
+    Column(modifier.size(sz), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+        Box(Modifier.size(sz * .82f), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.size(sz * .78f)) {
+                androidx.compose.ui.graphics.drawscope.rotate(loop.value * 360f) {
+                    drawCircle(androidx.compose.ui.graphics.Brush.sweepGradient(listOf(Color.Transparent, lime)), size.minDimension * .46f, style = Stroke(size.minDimension * .025f))
+                }
             }
-            repeat(7) { i ->
-                val q = (v + i * .618f) % 1f
-                val x = s * (.08f + .84f * ((i * .382f) % 1f))
-                val y = s * (.98f - .9f * q)
-                drawLine(a.copy(kotlin.math.sin(q * 3.14159f) * .7f), Offset(x, y), Offset(x, y + s * .06f), s * .014f, StrokeCap.Round)
+            Box(Modifier.size(sz * .48f).graphicsLayer {
+                val p = outCubic(intro.value)
+                rotationY = -180f * (1f - p); scaleX = .5f + .5f * p; scaleY = scaleX; cameraDistance = 14f * density
+            }.clip(RoundedCornerShape(sz * .13f)).background(lime)) {
+                Canvas(Modifier.size(sz * .48f)) { drawPushLogo(intro.value, loop.value) }
             }
         }
-        Box(Modifier.size(sz * .68f).clip(RoundedCornerShape(sz * .16f)).background(Color(0xFFCCFF00)), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(sz * .68f)) { drawPushLogo(intro.value, loop.value) }
+        Canvas(Modifier.width(sz * .5f).height(sz * .025f)) {
+            val r = androidx.compose.ui.geometry.CornerRadius(size.height)
+            drawRoundRect(lime.copy(.22f), cornerRadius = r)
+            drawRoundRect(lime, size = androidx.compose.ui.geometry.Size(size.width * outCubic(intro.value), size.height), cornerRadius = r)
         }
     }
 }
@@ -121,25 +129,46 @@ fun Splash(ready: Boolean, onReveal: () -> Unit, onDone: () -> Unit) {
         while (!((t >= SPLASH_MIN && isReady) || t >= SPLASH_MAX)) step()
         reveal()
         step()
-        while (exit < 1f) exit = (exit + step() / SPLASH_EXIT).coerceAtMost(1f)
+        while (exit < 1f) exit = (exit + step() / .75f).coerceAtMost(1f)
         done()
     }
+
+    var home by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    DisposableEffect(Unit) { LogoSpot.flying = true; onDispose { LogoSpot.flying = false } }
 
     Box(
         Modifier.fillMaxSize()
             .pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } } }
-            .graphicsLayer { alpha = 1f - exit * exit }
-            .background(Night),
+            .onGloballyPositioned { home = it.boundsInRoot().center },
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            Modifier.graphicsLayer { val z = 1f + .12f * exit; scaleX = z; scaleY = z },
-            horizontalAlignment = Alignment.CenterHorizontally
+        // latar memudar, sementara logo tetap utuh dan terbang ke tempatnya
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - outCubic(exit) }.background(Night))
+        val form = outCubic(seg(t, 0f, .6f))
+        Box(
+            Modifier.size(150.dp).graphicsLayer {
+                val e = FastOutSlowInEasing.transform(exit)
+                val target = LogoSpot.rect
+                var z = .3f + .7f * form
+                if (target != null) {
+                    translationX = (target.center.x - home.x) * e
+                    translationY = (target.center.y - home.y) * e
+                    z *= 1f + (target.width / size.width - 1f) * e
+                } else {
+                    z *= 1f + .25f * e
+                    alpha = 1f - e
+                }
+                scaleX = z; scaleY = z
+                rotationZ = -45f * (1f - form)
+            }.clip(RoundedCornerShape(36.dp)).background(Color(0xFFCCFF00))
         ) {
-            LogoMotion(260.dp)
-            Box(Modifier.padding(top = 4.dp).graphicsLayer {
-                val p = outCubic(seg(t, .2f, .55f)); alpha = p; translationY = (1f - p) * 10.dp.toPx()
-            }) { T("Push", 30, FontWeight.ExtraBold, color = Color.White, ls = -0.6f) }
+            Canvas(Modifier.fillMaxSize()) { drawPushLogo(seg(t, .25f, 1.1f)) }
         }
     }
+}
+
+/** Posisi logo di halaman tujuan, supaya logo dari splash bisa mendarat tepat di sana. */
+object LogoSpot {
+    var rect by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
+    var flying by mutableStateOf(false)
 }
