@@ -17,7 +17,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-// Logo Kodex: huruf "K" utuh satu bidang, lengan atasnya menjadi panah naik (push).
+// Logo Push: huruf "K" utuh satu bidang, lengan atasnya menjadi panah naik (push).
 // Koordinat 108x108, pusat (54,54). Semua fungsi dari waktu, tanpa antrean delay.
 
 private val TileColors = listOf(Color(0xFF26262C), Color(0xFF121216), Color(0xFF050507))
@@ -39,33 +39,31 @@ internal fun DrawScope.drawTile(c: Offset, side: Float, corner: Float, alpha: Fl
     val tl = Offset(c.x - side / 2, c.y - side / 2)
     val br = Offset(c.x + side / 2, c.y + side / 2)
     val sz = Size(side, side); val cr = CornerRadius(side * corner)
-    drawRoundRect(SolidColor(Color(0xFF0A0A0A)), tl, sz, cr, alpha = alpha)
+    drawRoundRect(SolidColor(Color(0xFF007AFF)), tl, sz, cr, alpha = alpha)
     drawRoundRect(
         Brush.linearGradient(listOf(Color.White.copy(.45f), Color.Transparent, Ice.copy(.35f)), tl, br),
         tl, sz, cr, alpha = alpha, style = Stroke(side * .012f)
     )
 }
 
-// Logo: K geometris. Batang dan lengan putih, kaki oranye. Kanvas 108.
-private val Stem = listOf(34f to 30f, 47f to 30f, 47f to 78f, 34f to 78f)
-private val Arm = listOf(47f to 54f, 63f to 30f, 78f to 30f, 55f to 62f, 47f to 62f)
-private val Leg = listOf(55f to 54f, 63f to 50f, 80f to 78f, 65f to 78f)
+// Logo: panah dorong di atas garis dasar. Kanvas 108.
+private val Arrow = listOf(54f to 28f, 77f to 52f, 62f to 52f, 62f to 66f, 46f to 66f, 46f to 52f, 31f to 52f)
+private val Base = listOf(31f to 72f, 77f to 72f, 77f to 80f, 31f to 80f)
 
-/** [reveal] 0..1: tiga bidang meluncur menyatu. */
+/** [reveal] 0..1: garis dasar muncul, lalu panah terdorong naik. */
 internal fun DrawScope.drawMark(c: Offset, k: Float, reveal: Float = 1f, alpha: Float = 1f) {
     if (reveal <= 0f || alpha <= 0f) return
-    fun part(pts: List<Pair<Float, Float>>, color: Color, dy: Float, q: Float) {
+    fun part(pts: List<Pair<Float, Float>>, dy: Float, q: Float) {
         val path = androidx.compose.ui.graphics.Path()
         pts.forEachIndexed { i, (x, y) ->
-            val px = c.x + (x - 56f) * k; val py = c.y + (y - 54f + dy * (1f - q)) * k
+            val px = c.x + (x - 54f) * k; val py = c.y + (y - 54f + dy * (1f - q)) * k
             if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
         }
         path.close()
-        drawPath(path, color, alpha = alpha * q.coerceIn(0f, 1f))
+        drawPath(path, Color.White, alpha = alpha * q.coerceIn(0f, 1f))
     }
-    part(Stem, Color.White, -14f, backOut(seg(reveal, 0.0f, 0.4f)))
-    part(Arm, Color.White, -14f, backOut(seg(reveal, 0.1f, 0.5f)))
-    part(Leg, Color(0xFFFF5A1F), 14f, backOut(seg(reveal, 0.2f, 0.6f)))
+    part(Base, 0f, outCubic(seg(reveal, 0f, .4f)))
+    part(Arrow, 18f, backOut(seg(reveal, .2f, .8f)))
 }
 
 /** Pemuat: logo tersusun, tahan, lalu memudar. */

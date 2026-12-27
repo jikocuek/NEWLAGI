@@ -279,7 +279,7 @@ fun Modifier.glass(shape: Shape, elevation: Dp = 0.dp, strong: Boolean = false):
     }
 }
 
-/** Bentuk khas Kodex: tiga sudut lembut, satu sudut runcing. */
+/** Bentuk khas Push: tiga sudut lembut, satu sudut runcing. */
 fun sig(r: Int = 14): Shape = RoundedCornerShape(rad(r + 6))
 
 /** Bayangan keras (tanpa blur) bergeser ke kanan-bawah, ciri Neo Brutalism. */
@@ -740,7 +740,7 @@ fun fmt(b: Long): String = when {
 }
 
 fun openUrl(ctx: Context, url: String) = ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-const val TOKEN_URL = "https://github.com/settings/tokens/new?scopes=repo,workflow,delete_repo&description=Kodex"
+const val TOKEN_URL = "https://github.com/settings/tokens/new?scopes=repo,workflow,delete_repo&description=Push"
 
 // =====================================================================
 //  Push models & helpers (logika tidak berubah)
@@ -752,7 +752,7 @@ class Src(val path: String, val uri: Uri? = null, val bytes: ByteArray? = null, 
 class PushVM {
     var items by mutableStateOf(listOf<Src>())
     var folder by mutableStateOf("")
-    var msg by mutableStateOf("Update via Kodex")
+    var msg by mutableStateOf("Update via Push")
     var branch by mutableStateOf("")
     var branchRepo by mutableStateOf("")
     var branches by mutableStateOf(listOf<String>())
@@ -1389,7 +1389,7 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
                 Sep()
                 FieldRow("Folder", vm.folder, { vm.folder = it }, "root", mono = true)
                 Sep()
-                FieldRow("Pesan", vm.msg, { vm.msg = it }, "Update via Kodex")
+                FieldRow("Pesan", vm.msg, { vm.msg = it }, "Update via Push")
                 Sep()
                 ToggleRow("Mode sinkron", "Hapus file di folder tujuan yang tidak ada di pilihanmu", vm.sync) { vm.sync = it }
             }
@@ -1503,7 +1503,7 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
                     trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) }, onClick = onAbout
                 )
             }
-            Group(footer = "Kodex $APP_VER · Token tersimpan terenkripsi di perangkat ini.", modifier = Modifier) {
+            Group(footer = "Push $APP_VER · Token tersimpan terenkripsi di perangkat ini.", modifier = Modifier) {
                 Box(Modifier.fillMaxWidth().pressable(hl = true) { logout() }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
                     T("Keluar", 17, FontWeight.Medium, P.danger)
                 }

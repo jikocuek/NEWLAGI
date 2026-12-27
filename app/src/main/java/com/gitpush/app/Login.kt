@@ -72,7 +72,7 @@ fun Login(loading: Boolean, err: String, onRetry: (() -> Unit)? = null, onLogin:
             Row(Modifier.fillMaxWidth().padding(top = 8.dp).reveal(0), verticalAlignment = Alignment.CenterVertically) {
                 AppIcon(44.dp)
                 Spacer(Modifier.width(12.dp))
-                T("Kodex", 22, FontWeight.ExtraBold, ls = -0.5f)
+                T("Push", 22, FontWeight.ExtraBold, ls = -0.5f)
             }
             Spacer(Modifier.height(28.dp))
             T("File di HP,\nlangsung jadi commit.", 30, FontWeight.ExtraBold, ls = -1f, lh = 39f,

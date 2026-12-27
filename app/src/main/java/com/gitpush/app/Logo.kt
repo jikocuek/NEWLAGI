@@ -111,7 +111,7 @@ fun Splash(ready: Boolean, onReveal: () -> Unit, onDone: () -> Unit) {
             Canvas(Modifier.size(240.dp)) { drawLoaderScene((t / SPLASH_LOOP) % 1f) }
             Box(Modifier.padding(top = 4.dp).graphicsLayer {
                 val p = outCubic(seg(t, .2f, .55f)); alpha = p; translationY = (1f - p) * 10.dp.toPx()
-            }) { T("Kodex", 30, FontWeight.ExtraBold, color = Color.White, ls = -0.6f) }
+            }) { T("Push", 30, FontWeight.ExtraBold, color = Color.White, ls = -0.6f) }
         }
     }
 }

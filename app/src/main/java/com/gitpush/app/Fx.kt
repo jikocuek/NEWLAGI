@@ -103,7 +103,7 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit) {
     val pos = animateFloatAsState(tab.toFloat(), spring(dampingRatio = .8f, stiffness = 320f), label = "nav")
     Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
         Box(Modifier.fillMaxWidth().height(68.dp).clip(CircleShape).background(P.card.copy(alpha = .78f)).border(1.dp, P.rule, CircleShape).padding(8.dp)) {
-            val ink = P.ink
+            val ink = P.accent.copy(.15f)
             Canvas(Modifier.matchParentSize()) {
                 val cell = size.width / 4
                 drawRoundRect(ink, Offset(pos.value * cell, 0f), Size(cell, size.height), CornerRadius(size.height / 2))
@@ -111,7 +111,7 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit) {
             Row(Modifier.fillMaxWidth()) {
                 listOf("Beranda" to G.Home, "Repo" to G.Folder, "Push" to G.Up, "Profil" to G.Person).forEachIndexed { i, item ->
                     val on = tab == i
-                    val fg by animateColorAsState(if (on) P.bg else P.mute, tween(320), label = "fg")
+                    val fg by animateColorAsState(if (on) P.accent else P.mute, tween(320), label = "fg")
                     val lift by animateFloatAsState(if (on) 1f else 0f, tween(300, easing = FastOutSlowInEasing), label = "lift")
                     Column(
                         Modifier.weight(1f).height(52.dp).pressable(scale = .92f) {

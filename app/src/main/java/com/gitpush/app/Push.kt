@@ -32,7 +32,7 @@ object Push {
         job?.cancel(); vm.watch?.cancel()
         vm.busy = false; vm.watching = false; vm.picking = false
         vm.items = emptyList(); vm.log.clear(); vm.prog = 0f; vm.done = 0; vm.total = 0
-        vm.sync = false; vm.skipped = 0; vm.folder = ""; vm.msg = "Update via Kodex"; vm.branch = ""; vm.branchRepo = ""; vm.branches = emptyList()
+        vm.sync = false; vm.skipped = 0; vm.folder = ""; vm.msg = "Update via Push"; vm.branch = ""; vm.branchRepo = ""; vm.branches = emptyList()
         vm.note = ""; vm.summary = ""; vm.resultUrl = ""; vm.runState = 0; vm.runText = ""; vm.runUrl = ""; vm.runId = 0L; vm.runRepo = ""
         Incoming.uris = emptyList()
     }
@@ -56,7 +56,7 @@ object Push {
 
     private suspend fun execute(ctx: Context, full: String, br: String, delete: List<String>, buzz: () -> Unit) {
         val snap = vm.items; val strip = vm.strip; val folder = vm.folder
-        val msg = vm.msg.ifBlank { "Update via Kodex" }
+        val msg = vm.msg.ifBlank { "Update via Push" }
         val failed = mutableListOf<Src>()
         val entries = LinkedHashMap<String, String>()   // path -> blob sha
         var unchanged = 0

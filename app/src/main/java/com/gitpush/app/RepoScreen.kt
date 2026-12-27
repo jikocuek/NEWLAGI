@@ -144,7 +144,7 @@ fun RepoDetail(r0: JSONObject, back: String = "Kembali", close: () -> Unit) {
                 EButton(if (busy) "Menghapus…" else "Hapus", Modifier.weight(1f), BK.Danger, enabled = !busy) {
                     scope.launch {
                         busy = true
-                        try { withContext(Dispatchers.IO) { Api.delete(full, f.s("path"), f.s("sha"), "Delete ${f.s("name")} via Kodex", branch) }; tick++ }
+                        try { withContext(Dispatchers.IO) { Api.delete(full, f.s("path"), f.s("sha"), "Delete ${f.s("name")} via Push", branch) }; tick++ }
                         catch (e: Exception) { err = e.message ?: "Gagal menghapus" }
                         del = null
                     }
@@ -221,7 +221,7 @@ fun RepoDetail(r0: JSONObject, back: String = "Kembali", close: () -> Unit) {
                 }
                 1 -> {
                     item {
-                        Group(header = "Branch & unduh", footer = "ZIP kode sumber disimpan di Download/Kodex. Unduhan tetap jalan walau aplikasi ditutup.") {
+                        Group(header = "Branch & unduh", footer = "ZIP kode sumber disimpan di Download/Push. Unduhan tetap jalan walau aplikasi ditutup.") {
                             Selector("Branch", branch, branches) { branch = it; path = "" }
                             Sep()
                             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

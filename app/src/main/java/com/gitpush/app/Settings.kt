@@ -151,15 +151,18 @@ fun buildPal(dark: Boolean, amoled: Boolean, accentIdx: Int, style: Int = 0): Pa
     val black = dark && amoled
     val ac = if (dark) a.dark else a.light
     if (style == 0) {
-        // Hitam-putih dengan satu aksen oranye
-        val o = Color(0xFFFF5A1F)
-        val ink = if (dark) Color(0xFFF5F5F5) else Color(0xFF0A0A0A)
-        val bg = if (black) Color.Black else if (dark) Color(0xFF0A0A0A) else Color.White
+        // Warna sistem iOS
+        val blue = if (dark) Color(0xFF0A84FF) else Color(0xFF007AFF)
+        val ink = if (dark) Color.White else Color.Black
+        val bg = if (dark) Color.Black else Color(0xFFF2F2F7)
+        val card = if (dark) Color(0xFF1C1C1E) else Color.White
         return Pal(
-            bg = bg, card = if (dark) Color(0xFF141414) else Color(0xFFF5F5F5),
-            ink = ink, mute = if (dark) Color(0xFF8F8F8F) else Color(0xFF6B6B6B), rule = ink.copy(.12f),
-            accent = o, danger = b.danger, green = b.green, orange = o, indigo = o,
-            fill = ink.copy(.08f), bar = bg.copy(.96f), dark = dark, style = style, font = Jk, head = Jk
+            bg = bg, card = card, ink = ink, mute = Color(0xFF8E8E93), rule = ink.copy(.10f),
+            accent = blue, danger = if (dark) Color(0xFFFF453A) else Color(0xFFFF3B30),
+            green = if (dark) Color(0xFF30D158) else Color(0xFF34C759),
+            orange = if (dark) Color(0xFFFF9F0A) else Color(0xFFFF9500), indigo = blue,
+            fill = Color(0xFF787880).copy(if (dark) .24f else .12f), bar = bg.copy(.94f),
+            dark = dark, style = style, font = Jk, head = Jk
         )
     }
     fun mix(c: Color, f: Float) = if (style == 0) androidx.compose.ui.graphics.lerp(c, ac, f) else c
@@ -362,7 +365,7 @@ fun AboutScreen(close: () -> Unit) {
             Column(Modifier.reveal(0), horizontalAlignment = Alignment.CenterHorizontally) {
                 AppIcon(104.dp)
                 Spacer(Modifier.height(14.dp))
-                T("Kodex", 32, FontWeight.ExtraBold, ls = -0.8f)
+                T("Push", 32, FontWeight.ExtraBold, ls = -0.8f)
                 T("Versi $APP_VER · build $code", 14, color = P.mute)
                 Spacer(Modifier.height(10.dp))
                 T("Push file dan folder ke GitHub langsung dari ponsel.", 15, color = P.mute, align = TextAlign.Center, lh = 22f)
