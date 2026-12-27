@@ -73,6 +73,7 @@ object UpdateNotifier {
 
 class UpdateWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) {
     override fun doWork(): Result {
+        Cfg.load(applicationContext)
         val sp = applicationContext.getSharedPreferences("gp", 0)
         if (!sp.getBoolean("nupd", true)) return Result.success()
         val token = Vault.load(sp) ?: return Result.success()

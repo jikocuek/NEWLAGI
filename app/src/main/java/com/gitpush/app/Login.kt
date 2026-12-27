@@ -74,7 +74,10 @@ fun Login(loading: Boolean, err: String, onRetry: (() -> Unit)? = null, onCancel
     LaunchedEffect(focusedWindow) {
         if (!focusedWindow || t.isNotEmpty()) return@LaunchedEffect
         val text = runCatching { clip.getText()?.text }.getOrNull() ?: return@LaunchedEffect
-        TOKEN_RX.find(text)?.let { t = it.value; found = true }
+        val skip = ctx.getSharedPreferences("gp", 0).getInt("skip", 0)
+        // token akun yang sudah tersimpan juga dilewati, mis. saat menambah akun kedua
+        val saved = Vault.accounts(ctx.getSharedPreferences("gp", 0)).values
+        TOKEN_RX.find(text)?.let { if (it.value.hashCode() != skip && it.value !in saved) { t = it.value; found = true } }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -132,6 +135,9 @@ fun Login(loading: Boolean, err: String, onRetry: (() -> Unit)? = null, onCancel
 
             Spacer(Modifier.height(8.dp))
             T("Token disimpan terenkripsi di perangkat ini.", 12, color = P.mute, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            if (onCancel == null && !loading) Accounts.names.forEach { name ->
+                ELink("Masuk sebagai @$name") { Accounts.switch(name) }
+            }
             if (onCancel != null) ELink("Batal tambah akun") { onCancel() }
             ELink("Buat token baru") { openUrl(ctx, TOKEN_URL) }
             T("oleh $DEV_NAME", 12, color = P.mute.copy(.8f), modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))

@@ -265,7 +265,7 @@ fun FppOffice(workers: List<Worker>, chats: Map<String, List<Msg>>, close: () ->
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().navigationBarsPadding()) {
                 // panel live chat karyawan terpilih
                 open?.let { name ->
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(rad(26))).background(P.card).padding(16.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(rad(26))).background(if (Cfg.style == 1) P.bg.copy(alpha = .94f) else P.card).padding(16.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             T("Live chat $name", 16, FontWeight.Bold, modifier = Modifier.weight(1f))
                             ELink("Tutup") { open = null }

@@ -39,11 +39,11 @@ object Api {
         }
     }
 
-    private fun once(method: String, url: String, body: JSONObject? = null, accept: String = ACC): String {
+    private fun once(method: String, url: String, body: JSONObject? = null, accept: String = ACC, auth: String = token): String {
         val rb = body?.toString()?.toRequestBody("application/json".toMediaType())
             ?: if (method == "GET") null else "".toRequestBody()
         val req = Request.Builder().url(url)
-            .header("Authorization", "Bearer $token")
+            .header("Authorization", "Bearer $auth")
             .header("Accept", accept)
             .method(method, rb).build()
         http.newCall(req).execute().use {
@@ -64,6 +64,8 @@ object Api {
     private fun enc(p: String) = p.split("/").joinToString("/") { URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
 
     fun me() = JSONObject(call("GET", "$B/user"))
+    /** Memeriksa token tanpa mengganti token yang sedang aktif. */
+    fun me(t: String) = JSONObject(once("GET", "$B/user", auth = t))
     fun repos(): List<JSONObject> {
         val all = mutableListOf<JSONObject>()
         for (page in 1..10) {

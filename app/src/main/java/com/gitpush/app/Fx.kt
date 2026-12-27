@@ -102,7 +102,7 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit) {
     val haptic = LocalHapticFeedback.current
     val pos = animateFloatAsState(tab.toFloat(), spring(dampingRatio = .8f, stiffness = 320f), label = "nav")
     Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
-        Box(Modifier.fillMaxWidth().height(68.dp).clip(CircleShape).background(P.card.copy(alpha = .78f)).border(1.dp, P.rule, CircleShape).padding(8.dp)) {
+        Box(Modifier.fillMaxWidth().height(68.dp).clip(CircleShape).background(if (Cfg.style == 1) P.bg.copy(alpha = .82f) else P.card.copy(alpha = .78f)).border(1.dp, P.rule, CircleShape).padding(8.dp)) {
             val ink = P.accent.copy(.15f)
             Canvas(Modifier.matchParentSize()) {
                 val cell = size.width / 4

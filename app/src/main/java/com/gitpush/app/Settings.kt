@@ -63,7 +63,7 @@ const val DEV_TIKTOK = "kizyei"
 // =====================================================================
 
 /** Urutan: isian pengguna, repo yang membangun APK ini, lalu <login>/NEWLAGI. */
-fun updateSource(custom: String, login: String) = custom.ifBlank { BuildConfig.UPDATE_REPO.ifBlank { "$login/NEWLAGI" } }
+fun updateSource(custom: String, login: String) = custom.ifBlank { BuildConfig.UPDATE_REPO.ifBlank { "${Cfg.owner.ifBlank { login }}/NEWLAGI" } }
 
 class Accent(val name: String, val light: Color, val dark: Color)
 
@@ -89,6 +89,7 @@ object Cfg {
     var anim by mutableStateOf(true)
     var autoUpdate by mutableStateOf(true)
     var updateRepo by mutableStateOf("")
+    var owner = ""            // akun pertama, sumber pembaruan bawaan
     var notifyUpd by mutableStateOf(true)
     var openUpdate by mutableStateOf(false)   // diset saat notifikasi diketuk (tidak disimpan)
     private var sp: SharedPreferences? = null
@@ -97,6 +98,7 @@ object Cfg {
         if (sp != null) return
         val p = ctx.getSharedPreferences("gp", 0)
         sp = p
+        owner = p.getString("uowner", null) ?: p.getString("login", "") ?: ""
         mode = p.getInt("mode", 0).coerceIn(0, 3)
         accent = p.getInt("acc", 0).coerceIn(0, Accents.lastIndex)
         style = p.getInt("sty2", 0).coerceIn(0, 2)

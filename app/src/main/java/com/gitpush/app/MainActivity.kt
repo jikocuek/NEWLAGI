@@ -288,23 +288,29 @@ fun Modifier.glass(shape: Shape, elevation: Dp = 0.dp, strong: Boolean = false):
     }
 }
 
-/** Kartu rebah saat masuk dari bawah atau keluar di atas, tegak di tengah layar. */
+/** Tilt-in dua arah: kartu miring saat mendekati tepi atas atau bawah ketika di-scroll, lalu tegak lagi. */
 fun Modifier.scrollTilt(): Modifier = composed {
     if (!Cfg.anim) return@composed Modifier
-    var k by remember { mutableFloatStateOf(0f) }
+    var raw by remember { mutableFloatStateOf(0f) }
+    val k = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(raw) {
+        k.animateTo(raw, tween(90))
+        kotlinx.coroutines.delay(220)
+        k.animateTo(0f, tween(280))
+    }
     Modifier
         .onGloballyPositioned { c ->
             val screen = c.findRootCoordinates().size.height.toFloat()
             val y = c.positionInRoot().y
-            val enter = ((y - screen * .80f) / (screen * .20f)).coerceIn(0f, 1f)
-            val leave = (-y / c.size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
-            k = enter - leave
+            val enter = ((y - screen * .68f) / (screen * .28f)).coerceIn(0f, 1f)     // muncul dari bawah
+            val leave = ((screen * .16f - y) / (screen * .24f)).coerceIn(0f, 1f)    // muncul dari atas
+            raw = enter - leave
         }
         .graphicsLayer {
-            rotationX = 22f * k
-            val z = 1f - .07f * kotlin.math.abs(k)
+            rotationX = 34f * k.value
+            val z = 1f - .09f * kotlin.math.abs(k.value)
             scaleX = z; scaleY = z
-            alpha = 1f - .3f * kotlin.math.abs(k)
+            alpha = 1f - .3f * kotlin.math.abs(k.value)
             cameraDistance = 12f * density
         }
 }
@@ -939,24 +945,36 @@ fun Root() {
     var err by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     var adding by remember { mutableStateOf(false) }
+    var job by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     fun login(t: String) {
-        scope.launch {
-            loading = true; err = ""; val prev = Api.token; Api.token = t.trim()
+        job?.cancel()
+        job = scope.launch {
+            loading = true; err = ""
             try {
-                val me = withContext(Dispatchers.IO) { Api.me() }
+                val token = t.trim()
+                val me = withContext(Dispatchers.IO) { Api.me(token) }
                 if (user != null && user?.s("login") != me.s("login")) Push.reset()
-                Vault.save(prefs, t.trim())
-                val all = Vault.accounts(prefs) + (me.s("login") to t.trim())
+                Api.token = token
+                Vault.save(prefs, token)
+                val all = Vault.accounts(prefs) + (me.s("login") to token)
                 Vault.putAccounts(prefs, all)
                 Accounts.names = all.keys.sorted()
+                if (Cfg.owner.isBlank()) { Cfg.owner = me.s("login"); prefs.edit().putString("uowner", Cfg.owner).apply() }
                 user = me; adding = false
+            } catch (c: kotlin.coroutines.cancellation.CancellationException) {
+                throw c
             } catch (e: Exception) {
-                err = e.message ?: "Gagal masuk"; Api.token = prev
+                err = e.message ?: "Gagal masuk"
                 if (user != null && !adding) toast(ctx, err)
             }
             loading = false
         }
     }
+    fun cancelAdd() { job?.cancel(); loading = false; err = ""; adding = false }
+    // daftar akun dimuat sejak awal, supaya bisa dipilih walau token aktif sudah kedaluwarsa
+    remember { Accounts.names = Vault.accounts(prefs).keys.sorted() }
+    // token yang baru dikeluarkan tidak diisi otomatis lagi dari papan klip
+    fun forget(token: String?) { if (token != null) prefs.edit().putInt("skip", token.hashCode()).apply() }
     LaunchedEffect(Unit) {
         val t = Vault.load(prefs)
         if (t != null) login(t) else { if (Vault.has(prefs)) Vault.clear(prefs); loading = false }
@@ -965,6 +983,7 @@ fun Root() {
     Accounts.add = { if (!busy()) { err = ""; adding = true } }
     Accounts.switch = { name -> if (!busy()) Vault.accounts(prefs)[name]?.let { login(it) } }
     Accounts.remove = { name ->
+        forget(Vault.accounts(prefs)[name])
         val all = Vault.accounts(prefs) - name
         Vault.putAccounts(prefs, all)
         Accounts.names = all.keys.sorted()
@@ -986,6 +1005,7 @@ fun Root() {
                 else Main(u) {
                     // Keluar hanya menghapus akun aktif; bila masih ada akun lain, langsung beralih.
                     if (!busy()) {
+                        forget(Api.token)
                         val rest = Vault.accounts(prefs) - u.s("login")
                         Vault.putAccounts(prefs, rest); Accounts.names = rest.keys.sorted()
                         Push.reset(); Vault.clear(prefs); Api.token = ""; err = ""
@@ -998,9 +1018,9 @@ fun Root() {
         }
     }
     if (adding) {
-        BackHandler { adding = false }
+        BackHandler { cancelAdd() }
         Box(Modifier.fillMaxSize().themedBg().pointerInput(Unit) { detectTapGestures { } }) {
-            Login(loading, err, onCancel = { adding = false }) { login(it) }
+            Login(loading, err, onCancel = { cancelAdd() }) { login(it) }
         }
     }
     if (booting) Splash(ready = !loading, onReveal = { reveal = true }, onDone = { booting = false })
