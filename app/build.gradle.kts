@@ -4,7 +4,7 @@ plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 android {
     namespace = "com.gitpush.app"
     compileSdk = 34
-    defaultConfig { applicationId = "com.jikocuek.push"; minSdk = 26; targetSdk = 34; versionCode = (project.findProperty("verCode") as String?)?.toIntOrNull() ?: 30; versionName = "9.2"; resourceConfigurations += listOf("en", "id")
+    defaultConfig { applicationId = "com.jikocuek.push"; minSdk = 26; targetSdk = 34; versionCode = (project.findProperty("verCode") as String?)?.toIntOrNull() ?: 30; versionName = "10.1"; resourceConfigurations += listOf("en", "id")
         // diisi otomatis oleh GitHub Actions (pemilik/nama-repo); kosong bila build lokal
         buildConfigField("String", "UPDATE_REPO", "\"${System.getenv("GITHUB_REPOSITORY") ?: ""}\"") }
     buildFeatures { compose = true; buildConfig = true }
@@ -28,7 +28,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = true    // R8 aktif supaya aplikasi lebih ringan dan mulus
-            isShrinkResources = false
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("tetap")   // kunci tetap: APK baru bisa menimpa yang lama
         }

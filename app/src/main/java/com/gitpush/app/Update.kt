@@ -216,38 +216,14 @@ fun UpdateScreen(login: String, close: () -> Unit) {
         ) {
             Spacer(Modifier.height(top - 12.dp))
 
-            // Header hero
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(rad(28)))
-                    .background(Brush.linearGradient(listOf(P.green, P.accent)))
-                    .padding(22.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .size(56.dp)
-                            .clip(RoundedCornerShape(rad(18)))
-                            .background(Color.White.copy(alpha = 0.22f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Glyph(G.Up, Color.White, 28.dp)
-                    }
-                    Spacer(Modifier.width(16.dp))
-                    Column(Modifier.weight(1f)) {
-                        T("Pembaruan", 24, FontWeight.Bold, Color.White, ls = -0.4f, max = 1)
-                        T("Versi $APP_VER · build $cur", 14, color = Color.White.copy(0.85f), max = 1)
-                    }
-                }
-                Spacer(Modifier.height(14.dp))
-                T(
-                    "Sumber: $repo",
-                    13,
-                    color = Color.White.copy(0.8f),
-                    max = 1
-                )
+            // Kepala halaman
+            Column(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                AppIcon(88.dp)
+                Spacer(Modifier.height(12.dp))
+                T("Pembaruan aplikasi", 24, FontWeight.Bold, ls = -0.4f)
+                T("Versi $APP_VER · build $cur", 14, color = P.mute)
             }
+            if (st != 2) Group(header = "Yang baru di versi ini") { NewList(WHATS_NEW) }
 
             // Status card
             Group(header = "Status") {
@@ -296,18 +272,10 @@ fun UpdateScreen(login: String, close: () -> Unit) {
                                     13,
                                     color = P.mute
                                 )
-                                if (i.notes.isNotBlank()) {
-                                    Column(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .heightIn(max = 180.dp)
-                                            .clip(RoundedCornerShape(rad(14)))
-                                            .background(P.fill)
-                                            .verticalScroll(rememberScrollState())
-                                            .padding(14.dp)
-                                    ) {
-                                        T(i.notes.trim(), 13, lh = 19f)
-                                    }
+                                val poin = i.notes.lines().map { it.trim().trimStart('-', '*', '#', '•').trim() }.filter { it.isNotEmpty() }
+                                if (poin.isNotEmpty()) {
+                                    T("Yang baru", 15, FontWeight.Bold)
+                                    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(rad(14))).background(P.fill)) { NewList(poin) }
                                 }
                                 T(
                                     "Aplikasi lama diganti di tempat. Data dan login tetap aman.",

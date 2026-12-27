@@ -1,5 +1,15 @@
 package com.gitpush.app
 
+import com.gitpush.app.R
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.Image
 import android.app.Activity
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -37,20 +47,45 @@ import androidx.core.view.WindowCompat
 /** Ikon aplikasi statis (login, welcome, tentang). */
 @Composable
 fun AppIcon(sz: Dp, modifier: Modifier = Modifier) {
-    Canvas(modifier.size(sz)) {
-        val side = size.minDimension
-        drawTile(center, side, .3f)
-        drawMark(center, side / 74f)
+    Box(modifier.size(sz).clip(RoundedCornerShape(sz * .24f)).background(Color.White), contentAlignment = Alignment.Center) {
+        Image(painterResource(R.drawable.logo), "Logo Push", Modifier.size(sz * .86f))
     }
 }
 
-/** Pemuat berupa logo: cahaya mengalir dan busur berputar, tanpa titik henti. */
+/** Logo hidup: muncul membal, melayang, cincin berdenyut, dan partikel naik seperti sedang push. */
 @Composable
-fun LogoLoader(sz: Dp = 44.dp, modifier: Modifier = Modifier) {
-    val v = rememberInfiniteTransition(label = "ll").animateFloat(0f, 1f, infiniteRepeatable(tween((SPLASH_LOOP * 1000).toInt(), easing = LinearEasing)), label = "llv")
-    val ink = P.ink
-    Canvas(modifier.size(sz)) { drawLoaderScene(v.value, ink) }
+fun LogoMotion(sz: Dp, modifier: Modifier = Modifier) {
+    val loop = rememberInfiniteTransition(label = "lm").animateFloat(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing)), label = "lmv")
+    val pop = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { pop.animateTo(1f, spring(dampingRatio = .55f, stiffness = 220f)) }
+    val a = P.accent
+    Box(modifier.size(sz), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(sz)) {
+            val v = loop.value; val s = size.minDimension
+            repeat(3) { i ->
+                val q = (v + i / 3f) % 1f
+                drawCircle(a.copy(.45f * (1f - q)), s * (.30f + .20f * q), style = Stroke(s * .012f))
+            }
+            repeat(7) { i ->
+                val q = (v + i * .618f) % 1f
+                val x = s * (.08f + .84f * ((i * .382f) % 1f))
+                val y = s * (.98f - .9f * q)
+                drawLine(a.copy(kotlin.math.sin(q * 3.14159f) * .7f), Offset(x, y), Offset(x, y + s * .06f), s * .014f, StrokeCap.Round)
+            }
+        }
+        // lapisan logo hanya digambar ulang, tidak disusun ulang tiap frame
+        AppIcon(sz * .62f, Modifier.graphicsLayer {
+            val wave = kotlin.math.sin(loop.value * 6.2831855f)
+            scaleX = pop.value; scaleY = pop.value
+            translationY = -wave * size.height * .06f
+            rotationZ = wave * 2f
+        })
+    }
 }
+
+/** Pemuat berupa logo. */
+@Composable
+fun LogoLoader(sz: Dp = 44.dp, modifier: Modifier = Modifier) = LogoMotion(sz, modifier)
 
 /**
  * Splash singkat di atas aplikasi: logo tersusun (~0,6 dtk), lalu larut begitu [ready].
@@ -108,7 +143,7 @@ fun Splash(ready: Boolean, onReveal: () -> Unit, onDone: () -> Unit) {
             Modifier.graphicsLayer { val z = 1f + .12f * exit; scaleX = z; scaleY = z },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Canvas(Modifier.size(240.dp)) { drawLoaderScene((t / SPLASH_LOOP) % 1f) }
+            LogoMotion(260.dp)
             Box(Modifier.padding(top = 4.dp).graphicsLayer {
                 val p = outCubic(seg(t, .2f, .55f)); alpha = p; translationY = (1f - p) * 10.dp.toPx()
             }) { T("Push", 30, FontWeight.ExtraBold, color = Color.White, ls = -0.6f) }

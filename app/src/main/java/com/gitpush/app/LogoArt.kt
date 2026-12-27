@@ -24,7 +24,7 @@ private val TileColors = listOf(Color(0xFF26262C), Color(0xFF121216), Color(0xFF
 private val Ice = Color(0xFFE6E9F2)
 internal val Night = Color(0xFF08080A)
 
-internal const val SPLASH_MIN = 1.8f    // intro selesai (detik)
+internal const val SPLASH_MIN = 1.2f    // intro selesai (detik)
 internal const val SPLASH_LOOP = 2f   // satu putaran animasi (detik)
 internal const val SPLASH_MAX = 6f      // batas tunggu bila jaringan lambat
 internal const val SPLASH_EXIT = .28f   // lama transisi ke aplikasi

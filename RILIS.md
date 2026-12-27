@@ -1,0 +1,4 @@
+- Logo baru
+- Animasi loading penuh: logo membal, melayang, dan partikel naik
+- Aplikasi terbuka lebih cepat
+- Ukuran APK dirapikan

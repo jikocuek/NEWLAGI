@@ -52,7 +52,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-const val APP_VER = "8.7"
+const val APP_VER = "10.1"
 const val DEV_NAME = "zychocuwek"
 const val DEV_TIKTOK = "kizyei"
 
@@ -370,10 +370,17 @@ fun AboutScreen(close: () -> Unit) {
                 Spacer(Modifier.height(10.dp))
                 T("Push file dan folder ke GitHub langsung dari ponsel.", 15, color = P.mute, align = TextAlign.Center, lh = 22f)
             }
-            Group(header = "Yang bisa dilakukan", modifier = Modifier.reveal(1)) {
+            Group(header = "Apa yang baru di $APP_VER", modifier = Modifier.reveal(1)) { NewList(WHATS_NEW) }
+            Group(header = "Tentang", modifier = Modifier.reveal(2)) {
+                T("Push mengirim file, folder, atau ZIP dari HP ke repository GitHub dalam satu commit, tanpa komputer. Token tersimpan terenkripsi di perangkat.",
+                    15, lh = 22f, modifier = Modifier.fillMaxWidth().padding(16.dp))
+            }
+            Group(header = "Fitur", modifier = Modifier.reveal(3)) {
                 ListRow("Push file, folder, dan ZIP", leading = { IconTile(G.Up, P.accent) })
                 Sep(58.dp)
-                ListRow("Kelola repo", leading = { IconTile(G.Folder, P.indigo) })
+                ListRow("Pratinjau perubahan dan mode sinkron", leading = { IconTile(G.Doc, P.green) })
+                Sep(58.dp)
+                ListRow("Kelola repo dan branch", leading = { IconTile(G.Folder, P.accent) })
                 Sep(58.dp)
                 ListRow("Pantau build GitHub Actions", leading = { IconTile(G.Bolt, P.orange) })
             }
@@ -384,3 +391,23 @@ fun AboutScreen(close: () -> Unit) {
         TopBar("Tentang Aplikasi", collapsed, Modifier.align(Alignment.TopCenter), leading = { BackButton("Kembali", close) })
     }
 }
+
+val WHATS_NEW = listOf(
+    "Logo baru",
+    "Animasi loading penuh: logo membal, melayang, dan partikel naik",
+    "Aplikasi terbuka lebih cepat",
+    "Ukuran APK dirapikan",
+)
+
+/** Daftar poin perubahan, dipakai halaman Tentang dan Pembaruan. */
+@Composable
+fun NewList(items: List<String>) =
+    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        items.forEach {
+            Row {
+                Glyph(G.Check, P.accent, 16.dp)
+                Spacer(Modifier.width(12.dp))
+                T(it, 15, lh = 20f, modifier = Modifier.weight(1f))
+            }
+        }
+    }
