@@ -103,6 +103,8 @@ fun Aurora(modifier: Modifier = Modifier) {
     val a = P.accent; val dark = P.dark; val bg = P.bg
     Canvas(modifier) {
         drawRect(bg)
+        drawCircle(Brush.radialGradient(listOf(Color(0xFF6D28D9).copy(.22f), Color.Transparent), Offset(size.width, size.height * .55f), size.width), size.width, Offset(size.width, size.height * .55f))
+        drawCircle(Brush.radialGradient(listOf(Color(0xFF00C2A8).copy(.20f), Color.Transparent), Offset(0f, size.height * .9f), size.width), size.width, Offset(0f, size.height * .9f))
         // Satu cahaya lembut yang bergeser pelan di atas layar
         val cx = size.width * (.5f + .25f * cos(t))
         drawCircle(Brush.radialGradient(listOf(a.copy(if (dark) .24f else .16f), Color.Transparent), Offset(cx, 0f), size.width), size.width, Offset(cx, 0f))

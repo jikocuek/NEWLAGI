@@ -271,7 +271,12 @@ fun Modifier.glass(shape: Shape, elevation: Dp = 0.dp, strong: Boolean = false):
         2 -> { val sh = RoundedCornerShape(rad(6)); this.hardShadow(6.dp, P.ink, 4.dp).clip(sh).background(if (strong) P.card else fill).border(2.5.dp, P.ink, sh) }
         // Editorial: kertas datar, sudut nyaris tajam, garis tipis
         1 -> { val sh = RoundedCornerShape(rad(2)); this.clip(sh).background(fill).border(1.dp, P.rule, sh) }
-        else -> { val sh = RoundedCornerShape(14.dp); this.clip(sh).background(fill).border(1.dp, P.rule, sh) }
+        else -> {
+            // Kaca transparan: isi tembus pandang dengan tepi berkilau
+            val sh = RoundedCornerShape(20.dp)
+            this.clip(sh).background(fill.copy(alpha = if (strong) .82f else .55f))
+                .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(if (P.dark) .28f else .9f), P.rule, Color.White.copy(.06f))), sh)
+        }
     }
 }
 
@@ -292,7 +297,7 @@ fun ruleW(): Dp = if (Cfg.style == 2) 2.dp else 0.5.dp
 
 /** Latar polos. */
 @Composable
-fun Backdrop(modifier: Modifier = Modifier) = Box(modifier.fillMaxSize().background(P.bg))
+fun Backdrop(modifier: Modifier = Modifier) = Aurora(modifier.fillMaxSize())
 
 val Jk = FontFamily(
     listOf(400, 500, 600, 700, 800).map { w ->
@@ -344,11 +349,12 @@ fun Modifier.reveal(i: Int = 0): Modifier {
     LaunchedEffect(Unit) {
         shown = true
     }
-    val a = animateFloatAsState(if (shown) 1f else 0f, spring(dampingRatio = 1f, stiffness = 600f), label = "reveal")
+    val a = animateFloatAsState(if (shown) 1f else 0f, spring(dampingRatio = .9f, stiffness = 170f), label = "reveal")
     return this.graphicsLayer {
         val v = a.value
         alpha = v.coerceIn(0f, 1f)
-        translationY = (1f - v) * 10.dp.toPx()
+        translationY = (1f - v) * 32.dp.toPx()
+        scaleX = .96f + .04f * v; scaleY = scaleX
     }
 }
 
@@ -1027,7 +1033,8 @@ fun Main(u: JSONObject, logout: () -> Unit) {
     }
 
     val holder = rememberSaveableStateHolder()
-    Box(Modifier.fillMaxSize().background(P.bg)) {
+    Box(Modifier.fillMaxSize()) {
+        Backdrop()
         AnimatedContent(browse, transitionSpec = { iosNav(targetState != null, if (targetState != null) 1f else 0f) }, label = "browse") { b ->
             if (b != null) Box(Modifier.fillMaxSize().background(P.bg)) { RepoDetail(b, "Kembali") { browse = null } }
             else Column(Modifier.fillMaxSize()) {

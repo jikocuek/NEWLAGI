@@ -47,22 +47,9 @@ fun AppIcon(sz: Dp, modifier: Modifier = Modifier) {
 /** Pemuat berupa logo: cahaya mengalir dan busur berputar, tanpa titik henti. */
 @Composable
 fun LogoLoader(sz: Dp = 44.dp, modifier: Modifier = Modifier) {
-    // Logo diam di tengah, tiga titik commit mengorbit
-    val v = rememberInfiniteTransition(label = "ll").animateFloat(0f, 6.2831855f, infiniteRepeatable(tween(1200, easing = LinearEasing)), label = "llv")
-    val a = P.accent
-    Box(modifier.size(sz), contentAlignment = androidx.compose.ui.Alignment.Center) {
-        AppIcon(sz * .56f)
-        Canvas(Modifier.size(sz)) {
-            val r = size.minDimension * .44f
-            repeat(3) { k ->
-                for (tail in 0..4) {
-                    val t = v.value + k * 2.0943952f - tail * .12f
-                    drawCircle(a.copy(1f - tail * .2f), size.minDimension * (.045f - tail * .006f),
-                        androidx.compose.ui.geometry.Offset(center.x + kotlin.math.cos(t) * r, center.y + kotlin.math.sin(t) * r))
-                }
-            }
-        }
-    }
+    val v = rememberInfiniteTransition(label = "ll").animateFloat(0f, 1f, infiniteRepeatable(tween((SPLASH_LOOP * 1000).toInt(), easing = LinearEasing)), label = "llv")
+    val ink = P.ink
+    Canvas(modifier.size(sz)) { drawLoaderScene(v.value, ink) }
 }
 
 /**
@@ -80,6 +67,11 @@ fun Splash(ready: Boolean, onReveal: () -> Unit, onDone: () -> Unit) {
     val ctx = LocalContext.current
     val view = LocalView.current
     val darkNow by rememberUpdatedState(P.dark)
+    LaunchedEffect(Unit) {
+        val w = (ctx as? Activity)?.window ?: return@LaunchedEffect
+        @Suppress("DEPRECATION") val hz = w.windowManager.defaultDisplay.supportedModes.maxOf { it.refreshRate }
+        w.attributes = w.attributes.apply { preferredRefreshRate = hz }
+    }
     DisposableEffect(Unit) {
         val bars = (ctx as? Activity)?.window?.let { WindowCompat.getInsetsController(it, view) }
         bars?.isAppearanceLightStatusBars = false
@@ -116,10 +108,7 @@ fun Splash(ready: Boolean, onReveal: () -> Unit, onDone: () -> Unit) {
             Modifier.graphicsLayer { val z = 1f + .12f * exit; scaleX = z; scaleY = z },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // ikon muncul membesar dengan titik commit mengorbit
-            LogoLoader(168.dp, Modifier.graphicsLayer {
-                val p = outCubic(seg(t, 0f, .45f)); alpha = p; val z = .7f + .3f * p; scaleX = z; scaleY = z
-            })
+            Canvas(Modifier.size(240.dp)) { drawLoaderScene((t / SPLASH_LOOP) % 1f) }
             Box(Modifier.padding(top = 4.dp).graphicsLayer {
                 val p = outCubic(seg(t, .2f, .55f)); alpha = p; translationY = (1f - p) * 10.dp.toPx()
             }) { T("Kodex", 30, FontWeight.ExtraBold, color = Color.White, ls = -0.6f) }
