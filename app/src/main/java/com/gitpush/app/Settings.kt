@@ -150,6 +150,18 @@ fun buildPal(dark: Boolean, amoled: Boolean, accentIdx: Int, style: Int = 0): Pa
     val a = Accents[accentIdx.coerceIn(0, Accents.lastIndex)]
     val black = dark && amoled
     val ac = if (dark) a.dark else a.light
+    if (style == 0) {
+        // Hitam-putih dengan satu aksen oranye
+        val o = Color(0xFFFF5A1F)
+        val ink = if (dark) Color(0xFFF5F5F5) else Color(0xFF0A0A0A)
+        val bg = if (black) Color.Black else if (dark) Color(0xFF0A0A0A) else Color.White
+        return Pal(
+            bg = bg, card = if (dark) Color(0xFF141414) else Color(0xFFF5F5F5),
+            ink = ink, mute = if (dark) Color(0xFF8F8F8F) else Color(0xFF6B6B6B), rule = ink.copy(.12f),
+            accent = o, danger = b.danger, green = b.green, orange = o, indigo = o,
+            fill = ink.copy(.08f), bar = bg.copy(.96f), dark = dark, style = style, font = Jk, head = Jk
+        )
+    }
     fun mix(c: Color, f: Float) = if (style == 0) androidx.compose.ui.graphics.lerp(c, ac, f) else c
     return Pal(
         bg = if (black) Color.Black else mix(b.bg, if (dark) .07f else .05f),

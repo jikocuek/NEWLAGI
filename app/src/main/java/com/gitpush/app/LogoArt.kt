@@ -39,48 +39,38 @@ internal fun DrawScope.drawTile(c: Offset, side: Float, corner: Float, alpha: Fl
     val tl = Offset(c.x - side / 2, c.y - side / 2)
     val br = Offset(c.x + side / 2, c.y + side / 2)
     val sz = Size(side, side); val cr = CornerRadius(side * corner)
-    drawRoundRect(Brush.linearGradient(listOf(Color(0xFF00C2A8), Color(0xFF2563EB), Color(0xFF6D28D9)), tl, br), tl, sz, cr, alpha = alpha)
+    drawRoundRect(SolidColor(Color(0xFF0A0A0A)), tl, sz, cr, alpha = alpha)
     drawRoundRect(
         Brush.linearGradient(listOf(Color.White.copy(.45f), Color.Transparent, Ice.copy(.35f)), tl, br),
         tl, sz, cr, alpha = alpha, style = Stroke(side * .012f)
     )
 }
 
-// Logo: huruf K dari cabang git. Koordinat pada kanvas 108.
-private val Lines = listOf(listOf(39f to 33f, 39f to 75f), listOf(39f to 58f, 68f to 33f), listOf(50f to 49f, 70f to 75f))
-private val Nodes = listOf(39f to 33f, 39f to 75f, 68f to 33f, 70f to 75f)
+// Logo: K geometris. Batang dan lengan putih, kaki oranye. Kanvas 108.
+private val Stem = listOf(34f to 30f, 47f to 30f, 47f to 78f, 34f to 78f)
+private val Arm = listOf(47f to 54f, 63f to 30f, 78f to 30f, 55f to 62f, 47f to 62f)
+private val Leg = listOf(55f to 54f, 63f to 50f, 80f to 78f, 65f to 78f)
 
-/** [reveal] 0..1: garis tumbuh bergantian lalu titik commit muncul. */
+/** [reveal] 0..1: tiga bidang meluncur menyatu. */
 internal fun DrawScope.drawMark(c: Offset, k: Float, reveal: Float = 1f, alpha: Float = 1f) {
     if (reveal <= 0f || alpha <= 0f) return
-    fun at(p: Pair<Float, Float>) = Offset(c.x + (p.first - 54f) * k, c.y + (p.second - 54f) * k)
-    Lines.forEachIndexed { i, l ->
-        val q = seg(reveal, i * .2f, i * .2f + .5f)
-        if (q > 0f) drawLine(Color.White, at(l[0]), at(l[0]) + (at(l[1]) - at(l[0])) * q, 7f * k, StrokeCap.Round, alpha = alpha)
+    fun part(pts: List<Pair<Float, Float>>, color: Color, dy: Float, q: Float) {
+        val path = androidx.compose.ui.graphics.Path()
+        pts.forEachIndexed { i, (x, y) ->
+            val px = c.x + (x - 56f) * k; val py = c.y + (y - 54f + dy * (1f - q)) * k
+            if (i == 0) path.moveTo(px, py) else path.lineTo(px, py)
+        }
+        path.close()
+        drawPath(path, color, alpha = alpha * q.coerceIn(0f, 1f))
     }
-    Nodes.forEachIndexed { i, n ->
-        val q = seg(reveal, .2f + i * .15f, .5f + i * .15f)
-        if (q > 0f) drawCircle(Color.White, 7f * k * backOut(q), at(n), alpha = alpha)
-    }
+    part(Stem, Color.White, -14f, backOut(seg(reveal, 0.0f, 0.4f)))
+    part(Arm, Color.White, -14f, backOut(seg(reveal, 0.1f, 0.5f)))
+    part(Leg, Color(0xFFFF5A1F), 14f, backOut(seg(reveal, 0.2f, 0.6f)))
 }
 
-/** Pemuat motion graphic (v = 0..1 berulang): ubin berdenyut, gelombang, komet orbit, K tumbuh. */
+/** Pemuat: logo tersusun, tahan, lalu memudar. */
 internal fun DrawScope.drawLoaderScene(v: Float, ink: Color = Color.White) {
-    val s = size.minDimension
-    val c = center
-    val tau = 2f * PI.toFloat()
-    for (i in 0 until 3) {
-        val q = (v + i / 3f) % 1f
-        drawCircle(ink, s * (.28f + .22f * outCubic(q)), c, alpha = .35f * (1f - q), style = Stroke(s * .012f))
-    }
-    for (j in 0 until 3) for (t in 0 until 9) {
-        val a = v * tau * (if (j == 1) -1 else 1) + j * tau / 3f - t * .09f * (if (j == 1) -1 else 1)
-        val r = s * (.38f + .045f * j)
-        drawCircle(if (j == 0) Color(0xFF00C2A8) else if (j == 1) Color(0xFF2563EB) else Color(0xFF8B5CF6),
-            s * .018f * (1f - t / 10f), c + Offset(cos(a) * r, sin(a) * r), alpha = 1f - t / 9f)
-    }
-    val side = s * .52f * (1f + .05f * sin(v * tau * 2f))
-    drawTile(c, side, .3f)
-    // tumbuh, tahan, lalu memudar sebelum mengulang
-    drawMark(c, side / 74f, seg(v, 0f, .6f), 1f - seg(v, .9f, 1f))
+    val side = size.minDimension * .5f
+    drawTile(center, side, .26f)
+    drawMark(center, side / 74f, seg(v, 0f, .5f) * (SPLASH_LOOP / 2f), 1f - seg(v, .88f, 1f))
 }

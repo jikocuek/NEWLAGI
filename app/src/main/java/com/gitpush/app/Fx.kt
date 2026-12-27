@@ -67,20 +67,15 @@ fun IsoStack(modifier: Modifier = Modifier, interactive: Boolean = true) {
 
 private fun Modifier.graphicsLayerFx(block: androidx.compose.ui.graphics.GraphicsLayerScope.() -> Unit) = this.then(Modifier.graphicsLayer(block))
 
-/** Pemuat: deretan balok yang menyala bergelombang. */
+/** Pemuat: satu garis pendek yang meluncur. */
 @Composable
 fun Loader(modifier: Modifier = Modifier.fillMaxWidth()) {
     val t = rememberInfiniteTransition(label = "ld")
-    val v = t.animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing)), label = "ldv")
+    val v = t.animateFloat(-.35f, 1f, infiniteRepeatable(tween(1000, easing = FastOutSlowInEasing)), label = "ldv")
     val a = P.accent; val track = P.fill
-    Canvas(modifier.height(4.dp)) {
-        val n = 16; val gap = 3.dp.toPx(); val w = (size.width - gap * (n - 1)) / n
-        repeat(n) { i ->
-            val k = (sin((v.value - i / n.toFloat()) * 2 * PI.toFloat()) + 1f) / 2f
-            val o = Offset(i * (w + gap), 0f); val sz = Size(w, size.height); val r = CornerRadius(size.height)
-            drawRoundRect(track, o, sz, r)
-            drawRoundRect(a.copy(k * k * k), o, sz, r)
-        }
+    Canvas(modifier.height(3.dp).clip(CircleShape)) {
+        drawRect(track)
+        drawRect(a, Offset(v.value * size.width, 0f), Size(size.width * .35f, size.height))
     }
 }
 
@@ -105,20 +100,19 @@ fun Skeleton(modifier: Modifier = Modifier) {
 @Composable
 fun TabBar(tab: Int, onTab: (Int) -> Unit) {
     val haptic = LocalHapticFeedback.current
-    val pos = animateFloatAsState(tab.toFloat(), spring(dampingRatio = .85f, stiffness = 260f), label = "nav")
-    val a = P.accent; val b = P.indigo
-    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
-        Box(Modifier.fillMaxWidth().height(68.dp).clip(CircleShape).background(P.card.copy(alpha = .72f)).padding(8.dp)) {
+    val pos = animateFloatAsState(tab.toFloat(), tween(400, easing = androidx.compose.animation.core.CubicBezierEasing(.34f, 1.4f, .64f, 1f)), label = "nav")
+    Box(Modifier.fillMaxWidth().background(P.bg).navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
+        Box(Modifier.fillMaxWidth().height(68.dp).clip(CircleShape).background(P.card).padding(8.dp)) {
+            val ink = P.ink
             Canvas(Modifier.matchParentSize()) {
                 val cell = size.width / 4
-                drawRoundRect(Brush.horizontalGradient(listOf(a, b), pos.value * cell, (pos.value + 1) * cell),
-                    Offset(pos.value * cell, 0f), Size(cell, size.height), CornerRadius(size.height / 2))
+                drawRoundRect(ink, Offset(pos.value * cell, 0f), Size(cell, size.height), CornerRadius(size.height / 2))
             }
             Row(Modifier.fillMaxWidth()) {
                 listOf("Beranda" to G.Home, "Repo" to G.Folder, "Push" to G.Up, "Profil" to G.Person).forEachIndexed { i, item ->
                     val on = tab == i
-                    val fg by animateColorAsState(if (on) P.card else P.mute, tween(320), label = "fg")
-                    val lift by animateFloatAsState(if (on) 1f else 0f, tween(320), label = "lift")
+                    val fg by animateColorAsState(if (on) P.bg else P.mute, tween(320), label = "fg")
+                    val lift by animateFloatAsState(if (on) 1f else 0f, tween(400, easing = androidx.compose.animation.core.CubicBezierEasing(.34f, 1.4f, .64f, 1f)), label = "lift")
                     Column(
                         Modifier.weight(1f).height(52.dp).pressable(scale = .92f) {
                             if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
