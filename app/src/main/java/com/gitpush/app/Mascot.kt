@@ -90,6 +90,7 @@ fun Mascot(modifier: Modifier = Modifier, hide: Boolean = false, peek: Boolean =
                     }
                     wing(true)
                     wing(false)
+                }
             }
         }
     }
