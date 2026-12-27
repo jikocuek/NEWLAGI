@@ -335,6 +335,12 @@ fun Modifier.themedBg(): Modifier = composed {
     }
 }
 
+/** Radius sudut mengikuti tema: Glass sedikit lebih bulat, Clay paling empuk. */
+fun rad(d: Int): Dp = when (Cfg.style) { 1 -> (d + 4).dp; 2 -> (d + 10).dp; else -> d.dp }
+
+/** Tebal garis pemisah. */
+fun ruleW(): Dp = 0.5.dp
+
 /** Latar polos. */
 @Composable
 fun Backdrop(modifier: Modifier = Modifier) = Box(modifier.fillMaxSize().themedBg())
