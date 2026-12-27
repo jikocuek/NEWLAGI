@@ -121,7 +121,7 @@ fun UserScreen(login: String, close: () -> Unit) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(P.bg)) {
+    Box(Modifier.fillMaxSize().themedBg()) {
         val s = sel
         if (s != null) {
             RepoDetail(s, "@$login") { sel = null }

@@ -206,7 +206,7 @@ fun UpdateScreen(login: String, close: () -> Unit) {
 
     LaunchedEffect(Unit) { check() }
 
-    Box(Modifier.fillMaxSize().background(P.bg)) {
+    Box(Modifier.fillMaxSize().themedBg()) {
         Column(
             Modifier
                 .fillMaxSize()

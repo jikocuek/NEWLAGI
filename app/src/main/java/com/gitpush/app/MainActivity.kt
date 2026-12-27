@@ -2,6 +2,10 @@
 
 package com.gitpush.app
 
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.composed
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.blur
@@ -248,7 +252,7 @@ class Pal(
     val bg: Color, val card: Color, val ink: Color, val mute: Color, val rule: Color,
     val accent: Color, val danger: Color, val green: Color, val orange: Color, val indigo: Color,
     val fill: Color, val bar: Color, val dark: Boolean,
-    val style: Int = 0,                       // 0 iOS, 1 Editorial, 2 Neo Brutalism
+    val style: Int = 0,                       // 0 iOS, 1 Glass, 2 Clay
     val font: FontFamily = FontFamily.Default, val head: FontFamily = FontFamily.Default   // diisi buildPal
 )
 
@@ -266,37 +270,73 @@ val DarkPal = Pal(
 val LocalPal = staticCompositionLocalOf { LightPal }
 val P: Pal @Composable @ReadOnlyComposable get() = LocalPal.current
 
-/** Permukaan kartu datar. */
+/** Permukaan kartu sesuai tema, sekaligus tilt-in mengikuti scroll. */
 @Composable
 fun Modifier.glass(shape: Shape, elevation: Dp = 0.dp, strong: Boolean = false): Modifier {
-    val fill = if (strong) P.bar else P.card
+    val base = if (strong) this else this.scrollTilt()
+    val dark = P.dark
     return when (Cfg.style) {
-        // Neo Brutalism: kotak tegas, garis tebal hitam, bayangan keras
-        2 -> { val sh = RoundedCornerShape(rad(6)); this.hardShadow(6.dp, P.ink, 4.dp).clip(sh).background(if (strong) P.card else fill).border(2.5.dp, P.ink, sh) }
-        // Editorial: kertas datar, sudut nyaris tajam, garis tipis
-        1 -> { val sh = RoundedCornerShape(rad(2)); this.clip(sh).background(fill).border(1.dp, P.rule, sh) }
-        else -> { val sh = RoundedCornerShape(16.dp); this.clip(sh).background(fill.copy(alpha = .7f)).border(1.dp, P.rule, sh) }
+        // Glass: tembus pandang, tepi berkilau. Dialog/sheet dibuat lebih pekat agar terbaca.
+        1 -> base.clip(shape)
+            .background(if (strong) P.bg.copy(.92f) else P.card)
+            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(if (dark) .45f else .9f), Color.White.copy(.08f), Color.White.copy(if (dark) .25f else .6f))), shape)
+        // Clay: bayangan lembut, sorot di kiri atas, lekukan gelap di kanan bawah
+        2 -> base.shadow(10.dp, shape, ambientColor = Color(0xFF4C3D8F), spotColor = Color(0xFF4C3D8F)).clip(shape)
+            .background(if (dark) Color(0xFF343050) else Color(0xFFFBF9FF))
+            .border(3.dp, Brush.linearGradient(listOf(Color.White.copy(if (dark) .22f else 1f), Color.Transparent, Color(0xFF4C3D8F).copy(.28f))), shape)
+        else -> base.clip(shape).background((if (strong) P.bar else P.card).copy(alpha = if (strong) .94f else .7f)).border(1.dp, P.rule, shape)
+    }
+}
+
+/** Kartu rebah saat masuk dari bawah atau keluar di atas, tegak di tengah layar. */
+fun Modifier.scrollTilt(): Modifier = composed {
+    if (!Cfg.anim) return@composed Modifier
+    var k by remember { mutableFloatStateOf(0f) }
+    Modifier
+        .onGloballyPositioned { c ->
+            val screen = c.findRootCoordinates().size.height.toFloat()
+            val y = c.positionInRoot().y
+            val enter = ((y - screen * .80f) / (screen * .20f)).coerceIn(0f, 1f)
+            val leave = (-y / c.size.height.coerceAtLeast(1)).coerceIn(0f, 1f)
+            k = enter - leave
+        }
+        .graphicsLayer {
+            rotationX = 22f * k
+            val z = 1f - .07f * kotlin.math.abs(k)
+            scaleX = z; scaleY = z
+            alpha = 1f - .3f * kotlin.math.abs(k)
+            cameraDistance = 12f * density
+        }
+}
+
+/** Latar layar: Glass dan Clay diberi bulatan warna, tetap buram penuh di bawahnya. */
+fun Modifier.themedBg(): Modifier = composed {
+    val bg = P.bg; val st = Cfg.style; val a = P.accent; val dark = P.dark
+    Modifier.drawBehind {
+        drawRect(bg)
+        if (st != 0) {
+            val al = if (st == 1) (if (dark) .45f else .40f) else .18f
+            fun blob(c: Color, x: Float, y: Float) {
+                val o = Offset(size.width * x, size.height * y)
+                drawCircle(Brush.radialGradient(listOf(c.copy(al), Color.Transparent), o, size.width * .8f), size.width * .8f, o)
+            }
+            blob(a, .05f, .12f); blob(Color(0xFF8B5CF6), 1f, .45f); blob(Color(0xFF06B6D4), .1f, .9f)
+        }
     }
 }
 
 /** Bentuk khas Push: tiga sudut lembut, satu sudut runcing. */
 fun sig(r: Int = 14): Shape = RoundedCornerShape(rad(r + 6))
 
-/** Bayangan keras (tanpa blur) bergeser ke kanan-bawah, ciri Neo Brutalism. */
-fun Modifier.hardShadow(radius: Dp, color: Color, off: Dp): Modifier = this.drawBehind {
-    val o = off.toPx()
-    drawRoundRect(color, topLeft = Offset(o, o), size = size, cornerRadius = CornerRadius(radius.toPx()))
-}
-
-/** Radius sudut mengikuti gaya: iOS membulat, Editorial hampir tajam, Brutalism sedikit. */
-fun rad(d: Int): Dp = when (Cfg.style) { 1 -> minOf(d, 3).dp; 2 -> minOf(d, 6).dp; else -> d.dp }
+/** Radius sudut mengikuti tema. */
+fun rad(d: Int): Dp = when (Cfg.style) { 1 -> (d + 4).dp; 2 -> (d + 10).dp; else -> d.dp }
 
 /** Tebal garis pemisah. */
-fun ruleW(): Dp = if (Cfg.style == 2) 2.dp else 0.5.dp
+fun ruleW(): Dp = 0.5.dp
 
 /** Latar polos. */
 @Composable
-fun Backdrop(modifier: Modifier = Modifier) = Box(modifier.fillMaxSize().background(P.bg))
+fun Backdrop(modifier: Modifier = Modifier) = Box(modifier.fillMaxSize().themedBg())
 
 val Jk = FontFamily(
     listOf(400, 500, 600, 700, 800).map { w ->
@@ -437,7 +477,7 @@ fun PlusButton(onClick: () -> Unit) =
 @Composable
 fun LargeTitle(title: String, sub: String? = null, modifier: Modifier = Modifier) =
     Column(modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-        T(if (Cfg.style == 2) title.uppercase() else title, 28, FontWeight.Bold, ls = -0.5f, max = 1, family = P.head)
+        T(title, 28, FontWeight.Bold, ls = -0.5f, max = 1, family = P.head)
         if (sub != null) T(sub, 14, color = P.mute, modifier = Modifier.padding(top = 2.dp))
     }
 
@@ -898,19 +938,36 @@ fun Root() {
     var loading by remember { mutableStateOf(Vault.has(prefs)) }
     var err by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    var adding by remember { mutableStateOf(false) }
     fun login(t: String) {
         scope.launch {
             loading = true; err = ""; val prev = Api.token; Api.token = t.trim()
             try {
-                user = withContext(Dispatchers.IO) { Api.me() }
+                val me = withContext(Dispatchers.IO) { Api.me() }
+                if (user != null && user?.s("login") != me.s("login")) Push.reset()
                 Vault.save(prefs, t.trim())
-            } catch (e: Exception) { err = e.message ?: "Gagal masuk"; Api.token = prev }
+                val all = Vault.accounts(prefs) + (me.s("login") to t.trim())
+                Vault.putAccounts(prefs, all)
+                Accounts.names = all.keys.sorted()
+                user = me; adding = false
+            } catch (e: Exception) {
+                err = e.message ?: "Gagal masuk"; Api.token = prev
+                if (user != null && !adding) toast(ctx, err)
+            }
             loading = false
         }
     }
     LaunchedEffect(Unit) {
         val t = Vault.load(prefs)
         if (t != null) login(t) else { if (Vault.has(prefs)) Vault.clear(prefs); loading = false }
+    }
+    fun busy() = (loading || Push.vm.busy).also { if (it) toast(ctx, "Tunggu proses yang sedang berjalan selesai.") }
+    Accounts.add = { if (!busy()) { err = ""; adding = true } }
+    Accounts.switch = { name -> if (!busy()) Vault.accounts(prefs)[name]?.let { login(it) } }
+    Accounts.remove = { name ->
+        val all = Vault.accounts(prefs) - name
+        Vault.putAccounts(prefs, all)
+        Accounts.names = all.keys.sorted()
     }
     val welcomed = remember { prefs.getBoolean("w89", false) }
     var stage by remember { mutableIntStateOf(if (welcomed) 2 else 1) }   // 1 welcome, 2 app
@@ -926,8 +983,24 @@ fun Root() {
             1 -> Welcome { prefs.edit().putBoolean("w89", true).apply(); stage = 2 }
             else -> AnimatedContent(user, transitionSpec = { fadeIn(tween(240, easing = SoftEase)) togetherWith fadeOut(tween(140)) }, label = "root") { u ->
                 if (u == null) Login(loading, err, onRetry = if (err.isNotEmpty() && Vault.has(prefs)) ({ Vault.load(prefs)?.let { login(it) }; Unit }) else null) { login(it) }
-                else Main(u) { Push.reset(); Vault.clear(prefs); Api.token = ""; user = null; err = "" }
+                else Main(u) {
+                    // Keluar hanya menghapus akun aktif; bila masih ada akun lain, langsung beralih.
+                    if (!busy()) {
+                        val rest = Vault.accounts(prefs) - u.s("login")
+                        Vault.putAccounts(prefs, rest); Accounts.names = rest.keys.sorted()
+                        Push.reset(); Vault.clear(prefs); Api.token = ""; err = ""
+                        val next = rest.values.firstOrNull()
+                        user = null
+                        if (next != null) login(next)
+                    }
+                }
             }
+        }
+    }
+    if (adding) {
+        BackHandler { adding = false }
+        Box(Modifier.fillMaxSize().themedBg().pointerInput(Unit) { detectTapGestures { } }) {
+            Login(loading, err, onCancel = { adding = false }) { login(it) }
         }
     }
     if (booting) Splash(ready = !loading, onReveal = { reveal = true }, onDone = { booting = false })
@@ -1039,7 +1112,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Backdrop()
         AnimatedContent(browse, transitionSpec = { iosNav(targetState != null, if (targetState != null) 1f else 0f) }, label = "browse") { b ->
-            if (b != null) Box(Modifier.fillMaxSize().background(P.bg)) { RepoDetail(b, "Kembali") { browse = null } }
+            if (b != null) Box(Modifier.fillMaxSize().themedBg()) { RepoDetail(b, "Kembali") { browse = null } }
             else Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize()) {
                     AnimatedContent(
@@ -1080,7 +1153,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
             label = "overlay"
         ) { sc ->
             if (sc == 0) Box(Modifier.fillMaxSize())
-            else Box(Modifier.fillMaxSize().background(P.bg).pointerInput(Unit) { detectTapGestures { } }) {
+            else Box(Modifier.fillMaxSize().themedBg().pointerInput(Unit) { detectTapGestures { } }) {
                 when (sc) {
                     1 -> SettingsScreen(
                         login = me.s("login"),
@@ -1411,7 +1484,7 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
                     else if (vm.items.isEmpty()) "Pilih file dulu"
                     else if (vm.sync) "Pratinjau & push"
                     else "Push ${vm.items.size} file",
-                    modifier = Modifier.fillMaxWidth().then(if (Cfg.style == 2) Modifier else Modifier.clip(RoundedCornerShape(rad(12))).shimmer(ready)),
+                    modifier = Modifier.fillMaxWidth().then(Modifier.clip(RoundedCornerShape(rad(12))).shimmer(ready)),
                     enabled = ready
                 ) { if (vm.sync) preview = true else start() }
                 if (!vm.sync) EButton("Pratinjau perubahan", kind = BK.Tinted, enabled = ready) { preview = true }
@@ -1496,6 +1569,7 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
                     Stat(u.optInt("following"), "mengikuti", Modifier.weight(1f))
                 }
             }
+            AccountsGroup(u.s("login"))
             Group(modifier = Modifier.reveal(3)) {
                 ListRow(
                     "Pembaruan aplikasi", leading = { IconTile(G.Up, P.green) },

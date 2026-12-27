@@ -78,7 +78,7 @@ fun Welcome(onDone: () -> Unit) {
     LaunchedEffect(Unit) { intro.animateTo(1f, tween(1400, delayMillis = 300, easing = LinearEasing)) }
     val lime = Color(0xFFCCFF00)
     val accent = if (P.dark) lime else Color(0xFF8DB000)
-    Box(Modifier.fillMaxSize().background(P.bg)) {
+    Box(Modifier.fillMaxSize().themedBg()) {
         // latar motion grafik: panah meluncur diagonal dalam beberapa kedalaman
         Canvas(Modifier.fillMaxSize()) {
             val v = loop.value

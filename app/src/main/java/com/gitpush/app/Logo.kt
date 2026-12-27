@@ -51,43 +51,10 @@ import androidx.core.view.WindowCompat
 /** Ikon aplikasi statis (login, welcome, tentang). */
 @Composable
 fun AppIcon(sz: Dp, modifier: Modifier = Modifier) {
-    Box(modifier.size(sz).clip(RoundedCornerShape(sz * .24f)).background(Color(0xFFCCFF00)), contentAlignment = Alignment.Center) {
+    Box(modifier.size(sz), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(sz)) { drawPushLogo() }
     }
 }
-
-/** Loading: ubin logo berputar masuk, cahaya mengelilingi, bar terisi. */
-@Composable
-fun LogoMotion(sz: Dp, modifier: Modifier = Modifier) {
-    val loop = rememberInfiniteTransition(label = "lm").animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "lmv")
-    val intro = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { intro.animateTo(1f, tween(1000, easing = LinearEasing)) }
-    val lime = Color(0xFFCCFF00)
-    Column(modifier.size(sz), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
-        Box(Modifier.size(sz * .82f), contentAlignment = Alignment.Center) {
-            Canvas(Modifier.size(sz * .78f)) {
-                rotate(loop.value * 360f) {
-                    drawCircle(androidx.compose.ui.graphics.Brush.sweepGradient(listOf(Color.Transparent, lime)), size.minDimension * .46f, style = Stroke(size.minDimension * .025f))
-                }
-            }
-            Box(Modifier.size(sz * .48f).graphicsLayer {
-                val p = outCubic(intro.value)
-                rotationY = -180f * (1f - p); scaleX = .5f + .5f * p; scaleY = scaleX; cameraDistance = 14f * density
-            }.clip(RoundedCornerShape(sz * .13f)).background(lime)) {
-                Canvas(Modifier.size(sz * .48f)) { drawPushLogo(intro.value, loop.value) }
-            }
-        }
-        Canvas(Modifier.width(sz * .5f).height(sz * .025f)) {
-            val r = androidx.compose.ui.geometry.CornerRadius(size.height)
-            drawRoundRect(lime.copy(.22f), cornerRadius = r)
-            drawRoundRect(lime, size = androidx.compose.ui.geometry.Size(size.width * outCubic(intro.value), size.height), cornerRadius = r)
-        }
-    }
-}
-
-/** Pemuat berupa logo. */
-@Composable
-fun LogoLoader(sz: Dp = 44.dp, modifier: Modifier = Modifier) = LogoMotion(sz, modifier)
 
 /**
  * Splash singkat di atas aplikasi: logo tersusun (~0,6 dtk), lalu larut begitu [ready].
@@ -161,7 +128,7 @@ fun Splash(ready: Boolean, onReveal: () -> Unit, onDone: () -> Unit) {
                 }
                 scaleX = z; scaleY = z
                 rotationZ = -45f * (1f - form)
-            }.clip(RoundedCornerShape(36.dp)).background(Color(0xFFCCFF00))
+            }
         ) {
             Canvas(Modifier.fillMaxSize()) { drawPushLogo(seg(t, .25f, 1.1f)) }
         }

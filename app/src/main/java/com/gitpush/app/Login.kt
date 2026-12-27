@@ -32,6 +32,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -52,8 +54,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+/** Pola token GitHub: klasik (ghp_, gho_, ghu_) dan fine-grained (github_pat_). */
+private val TOKEN_RX = Regex("(?<![A-Za-z0-9_])(gh[pou]_[A-Za-z0-9]{36,}|github_pat_[A-Za-z0-9_]{50,})")
+
 @Composable
-fun Login(loading: Boolean, err: String, onRetry: (() -> Unit)? = null, onLogin: (String) -> Unit) {
+fun Login(loading: Boolean, err: String, onRetry: (() -> Unit)? = null, onCancel: (() -> Unit)? = null, onLogin: (String) -> Unit) {
     var t by remember { mutableStateOf("") }
     var show by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
@@ -61,6 +66,16 @@ fun Login(loading: Boolean, err: String, onRetry: (() -> Unit)? = null, onLogin:
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
     val line by animateColorAsState(if (focused) P.accent else P.rule, tween(200), label = "lf")
+
+    // Papan klip hanya boleh dibaca saat jendela aplikasi sedang fokus (Android 10+),
+    // jadi dicek setiap kali pengguna kembali, mis. setelah menyalin token di browser.
+    var found by remember { mutableStateOf(false) }
+    val focusedWindow = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(focusedWindow) {
+        if (!focusedWindow || t.isNotEmpty()) return@LaunchedEffect
+        val text = runCatching { clip.getText()?.text }.getOrNull() ?: return@LaunchedEffect
+        TOKEN_RX.find(text)?.let { t = it.value; found = true }
+    }
 
     Box(Modifier.fillMaxSize()) {
         Aurora(Modifier.fillMaxSize())
@@ -102,6 +117,7 @@ fun Login(loading: Boolean, err: String, onRetry: (() -> Unit)? = null, onLogin:
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
+                if (found && t.isNotEmpty()) T("Token dari papan klip sudah diisi. Ketuk Masuk.", 13, color = P.green)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     ELink("Tempel token") { clip.getText()?.let { t = it.text.trim() } }
                     ELink(if (show) "Sembunyikan" else "Tampilkan") { show = !show }
@@ -110,12 +126,13 @@ fun Login(loading: Boolean, err: String, onRetry: (() -> Unit)? = null, onLogin:
                     T(err, 13, color = P.danger)
                 }
                 if (onRetry != null && !loading) ELink("Coba lagi dengan token tersimpan") { onRetry() }
-                if (loading) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LogoLoader(72.dp) }
+                if (loading) Loader(Modifier.fillMaxWidth())
                 GradientButton(if (loading) "Memeriksa…" else "Masuk", enabled = !loading && t.isNotBlank(), glyph = G.Next) { onLogin(t) }
             }
 
             Spacer(Modifier.height(8.dp))
             T("Token disimpan terenkripsi di perangkat ini.", 12, color = P.mute, align = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+            if (onCancel != null) ELink("Batal tambah akun") { onCancel() }
             ELink("Buat token baru") { openUrl(ctx, TOKEN_URL) }
             T("oleh $DEV_NAME", 12, color = P.mute.copy(.8f), modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
         }

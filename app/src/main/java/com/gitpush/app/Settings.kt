@@ -8,6 +8,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.content.SharedPreferences
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.border
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -81,7 +84,7 @@ val ThemeModes = listOf("Sistem", "Terang", "Gelap", "AMOLED")
 object Cfg {
     var mode by mutableIntStateOf(0)          // 0 sistem, 1 terang, 2 gelap, 3 AMOLED
     var accent by mutableIntStateOf(0)
-    var style by mutableIntStateOf(0)         // 0 iOS, 1 Editorial, 2 Neo Brutalism
+    var style by mutableIntStateOf(0)         // 0 iOS, 1 Glass, 2 Clay
     var haptic by mutableStateOf(true)
     var autoSync by mutableStateOf(true)
     var anim by mutableStateOf(true)
@@ -97,7 +100,7 @@ object Cfg {
         sp = p
         mode = p.getInt("mode", 0).coerceIn(0, 3)
         accent = p.getInt("acc", 0).coerceIn(0, Accents.lastIndex)
-        style = p.getInt("sty", 0).coerceIn(0, 2)
+        style = p.getInt("sty2", 0).coerceIn(0, 2)
         haptic = p.getBoolean("hap", true)
         autoSync = p.getBoolean("sync", true)
         anim = p.getBoolean("anim", true)
@@ -108,7 +111,7 @@ object Cfg {
 
     fun save() {
         sp?.edit()
-            ?.putInt("mode", mode)?.putInt("acc", accent)?.putInt("sty", style)
+            ?.putInt("mode", mode)?.putInt("acc", accent)?.putInt("sty2", style)
             ?.putBoolean("hap", haptic)?.putBoolean("sync", autoSync)?.putBoolean("anim", anim)
             ?.putBoolean("aupd", autoUpdate)?.putString("urepo", updateRepo)?.putBoolean("nupd", notifyUpd)
             ?.apply()
@@ -120,64 +123,63 @@ object Cfg {
     }
 }
 
-val StyleNames = listOf("iOS", "Editorial", "Neo Brutalism")
-
-// Editorial: kertas krem hangat, tinta hampir hitam, huruf serif, garis tipis.
-val EdLight = Pal(
-    bg = Color(0xFFF4EFE6), card = Color(0xFFFBF8F2), ink = Color(0xFF1B1814), mute = Color(0xFF6E665A), rule = Color(0x401B1814),
-    accent = Color(0xFFB3261E), danger = Color(0xFFB3261E), green = Color(0xFF2E6B3F), orange = Color(0xFFB86A12), indigo = Color(0xFF3B4A7A),
-    fill = Color(0x141B1814), bar = Color(0xF2F4EFE6), dark = false
-)
-val EdDark = Pal(
-    bg = Color(0xFF14110D), card = Color(0xFF1C1813), ink = Color(0xFFF1EADB), mute = Color(0xFF9C9382), rule = Color(0x40F1EADB),
-    accent = Color(0xFFE8736A), danger = Color(0xFFE8736A), green = Color(0xFF7DBF8A), orange = Color(0xFFE0A050), indigo = Color(0xFF8C9AD6),
-    fill = Color(0x1FF1EADB), bar = Color(0xF214110D), dark = true
-)
-// Neo Brutalism: warna jenuh, garis hitam tebal, bayangan keras.
-val BrLight = Pal(
-    bg = Color(0xFFFFF1C9), card = Color(0xFFFFFFFF), ink = Color(0xFF000000), mute = Color(0xFF4A4A4A), rule = Color(0xFF000000),
-    accent = Color(0xFF3558D4), danger = Color(0xFFFF3B30), green = Color(0xFF00A650), orange = Color(0xFFFF9100), indigo = Color(0xFF0E6E86),
-    fill = Color(0x1A000000), bar = Color(0xFFFFF1C9), dark = false
-)
-val BrDark = Pal(
-    bg = Color(0xFF121212), card = Color(0xFF1F1F1F), ink = Color(0xFFFFFFFF), mute = Color(0xFFBDBDBD), rule = Color(0xFFFFFFFF),
-    accent = Color(0xFF6C8CFF), danger = Color(0xFFFF5A50), green = Color(0xFF2EE887), orange = Color(0xFFFFB347), indigo = Color(0xFF1788A3),
-    fill = Color(0x26FFFFFF), bar = Color(0xFF121212), dark = true
-)
+val StyleNames = listOf("iOS", "Glass", "Clay")
 
 fun buildPal(dark: Boolean, amoled: Boolean, accentIdx: Int, style: Int = 0): Pal {
-    val b = when (style) { 1 -> if (dark) EdDark else EdLight; 2 -> if (dark) BrDark else BrLight; else -> if (dark) DarkPal else LightPal }
     val a = Accents[accentIdx.coerceIn(0, Accents.lastIndex)]
-    val black = dark && amoled
-    val ac = if (dark) a.dark else a.light
-    if (style == 0) {
-        // Warna sistem iOS
-        val blue = if (dark) Color(0xFF0A84FF) else Color(0xFF007AFF)
-        val ink = if (dark) Color.White else Color.Black
-        val bg = if (dark) Color.Black else Color(0xFFF2F2F7)
-        val card = if (dark) Color(0xFF1C1C1E) else Color.White
-        return Pal(
-            bg = bg, card = card, ink = ink, mute = Color(0xFF8E8E93), rule = ink.copy(.10f),
-            accent = blue, danger = if (dark) Color(0xFFFF453A) else Color(0xFFFF3B30),
-            green = if (dark) Color(0xFF30D158) else Color(0xFF34C759),
-            orange = if (dark) Color(0xFFFF9F0A) else Color(0xFFFF9500), indigo = blue,
-            fill = Color(0xFF787880).copy(if (dark) .24f else .12f), bar = bg.copy(.94f),
-            dark = dark, style = style, font = Jk, head = Jk
-        )
+    val blue = if (dark) Color(0xFF0A84FF) else Color(0xFF007AFF)
+    val accent = if (style == 0) blue else if (dark) a.dark else a.light
+    val ink = if (dark) Color.White else Color(0xFF17142B)
+    val bg = when {
+        dark && amoled -> Color.Black
+        style == 1 -> if (dark) Color(0xFF0B1022) else Color(0xFFE6ECFF)
+        style == 2 -> if (dark) Color(0xFF26233A) else Color(0xFFEDE7FA)
+        else -> if (dark) Color.Black else Color(0xFFF2F2F7)
     }
-    fun mix(c: Color, f: Float) = if (style == 0) androidx.compose.ui.graphics.lerp(c, ac, f) else c
+    val card = when (style) {
+        1 -> Color.White.copy(if (dark) .09f else .38f)
+        2 -> if (dark) Color(0xFF343050) else Color(0xFFFBF9FF)
+        else -> if (dark) Color(0xFF1C1C1E) else Color.White
+    }
     return Pal(
-        bg = if (black) Color.Black else mix(b.bg, if (dark) .07f else .05f),
-        card = if (black) Color(0xFF0F0F12) else mix(b.card, if (dark) .09f else .025f),
-        ink = b.ink, mute = b.mute, rule = b.rule,
-        accent = if (dark) a.dark else a.light,
-        danger = b.danger, green = b.green, orange = b.orange, indigo = b.indigo,
-        fill = b.fill,
-        bar = if (black) Color(0xEB0F0F12) else mix(b.bar, .08f),
-        dark = dark, style = style,
-        font = if (style == 1) FontFamily.Serif else Jk,
-        head = if (style == 1) FontFamily.Serif else Jk
+        bg = bg, card = card, ink = ink,
+        mute = if (style == 0) Color(0xFF8E8E93) else ink.copy(.65f), rule = ink.copy(.10f),
+        accent = accent, danger = if (dark) Color(0xFFFF453A) else Color(0xFFD92D20),
+        green = if (dark) Color(0xFF30D158) else Color(0xFF248A3D),
+        orange = if (dark) Color(0xFFFF9F0A) else Color(0xFFC96F00), indigo = if (style == 0) blue else accent,
+        fill = Color(0xFF787880).copy(if (dark) .24f else .12f), bar = bg.copy(.94f),
+        dark = dark, style = style, font = Jk, head = Jk
     )
+}
+
+/** Tiga kartu pratinjau untuk memilih tema. */
+@Composable
+fun ThemePicker() {
+    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        StyleNames.forEachIndexed { i, name ->
+            val on = Cfg.style == i
+            val p = buildPal(P.dark, Cfg.mode == 3, Cfg.accent, i)
+            val shape = RoundedCornerShape(if (i == 2) 24.dp else 16.dp)
+            Column(Modifier.weight(1f).pressable(scale = .94f) { Cfg.style = i; Cfg.save() }, horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(
+                    Modifier.fillMaxWidth().height(104.dp).clip(shape)
+                        .background(if (i == 1) Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFF06B6D4))) else Brush.linearGradient(listOf(p.bg, p.bg)))
+                        .border(if (on) 2.5.dp else 1.dp, if (on) P.accent else P.rule, shape).padding(10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val inner = RoundedCornerShape(if (i == 2) 20.dp else 10.dp)
+                    Box(
+                        Modifier.fillMaxWidth().height(58.dp).then(if (i == 2) Modifier.shadow(8.dp, inner) else Modifier)
+                            .clip(inner).background(p.card)
+                            .border(if (i == 2) 3.dp else 1.dp, Color.White.copy(if (i == 0) 0f else .5f), inner)
+                    )
+                    if (on) Glyph(G.Check, p.accent, 22.dp)
+                }
+                Spacer(Modifier.height(6.dp))
+                T(name, 13, if (on) FontWeight.Bold else FontWeight.Medium, if (on) P.ink else P.mute, max = 1)
+            }
+        }
+    }
 }
 
 // =====================================================================
@@ -243,7 +245,7 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit, onUpda
     val thr = with(LocalDensity.current) { 36.dp.toPx() }
     val collapsed by remember { derivedStateOf { scroll.value > thr } }
     val top = statusTop()
-    Box(Modifier.fillMaxSize().background(P.bg)) {
+    Box(Modifier.fillMaxSize().themedBg()) {
         Column(
             Modifier.fillMaxSize().rubberBand().verticalScroll(scroll).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -273,18 +275,14 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit, onUpda
 
             // —— Gaya tampilan ——
             Group(
-                header = "Gaya tampilan",
+                header = "Pilihan tema",
                 footer = when (Cfg.style) {
-                    1 -> "Editorial: kertas krem, huruf serif, garis tipis ala majalah."
-                    2 -> "Neo Brutalism: warna tegas, garis hitam tebal, bayangan keras."
+                    1 -> "Glassmorphism: kartu kaca tembus pandang di atas warna bergradasi."
+                    2 -> "Claymorphism: bentuk empuk dan timbul seperti tanah liat."
                     else -> "iOS: bersih dan lembut dengan sudut membulat."
                 },
                 modifier = Modifier.reveal(2)
-            ) {
-                Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    Segmented(StyleNames, Cfg.style) { Cfg.style = it; Cfg.save() }
-                }
-            }
+            ) { ThemePicker() }
 
             // —— Umum ——
             Group(header = "Umum", modifier = Modifier.reveal(3)) {
@@ -317,7 +315,7 @@ fun AboutScreen(close: () -> Unit) {
     val thr = with(LocalDensity.current) { 120.dp.toPx() }
     val collapsed by remember { derivedStateOf { scroll.value > thr } }
     val top = statusTop()
-    Box(Modifier.fillMaxSize().background(P.bg)) {
+    Box(Modifier.fillMaxSize().themedBg()) {
         Column(
             Modifier.fillMaxSize().rubberBand().verticalScroll(scroll).padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

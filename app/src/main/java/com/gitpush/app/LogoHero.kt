@@ -33,7 +33,6 @@ fun LogoHero(sz: Dp) {
         p.animateTo(1f, tween(750, easing = CubicBezierEasing(.65f, 0f, .2f, 1f)))
     }
     val loop = rememberInfiniteTransition(label = "hero").animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "heroT")
-    val lime = if (P.dark) Color(0xFFCCFF00) else Color(0xFF8DB000)
     Box(
         Modifier.zIndex(1f).size(sz)
             .onGloballyPositioned { own = it.boundsInRoot(); LogoSpot.rect = own }
@@ -50,16 +49,9 @@ fun LogoHero(sz: Dp) {
             },
         contentAlignment = Alignment.Center
     ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val s = size.minDimension
-            repeat(2) { i ->
-                val q = (loop.value + i / 2f) % 1f
-                drawCircle(lime.copy(.4f * (1f - q) * p.value), s * (.5f + .28f * q), style = Stroke(s * .012f))
-            }
-        }
         Box(Modifier.fillMaxSize().graphicsLayer {
             translationY = kotlin.math.sin(loop.value * 6.2831855f) * size.height * .035f * p.value
-        }.clip(RoundedCornerShape(sz * .24f)).background(Color(0xFFCCFF00))) {
+        }) {
             Canvas(Modifier.fillMaxSize()) { drawPushLogo(1f, loop.value) }
         }
     }

@@ -249,7 +249,7 @@ fun FileViewer(full: String, branch: String, file: JSONObject, canEdit: Boolean 
         }
     )
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        Column(Modifier.fillMaxSize().background(P.bg).systemBarsPadding()) {
+        Column(Modifier.fillMaxSize().themedBg().systemBarsPadding()) {
             Row(Modifier.fillMaxWidth().padding(end = 16.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 BackButton("Tutup") { onClose() }
                 Column(Modifier.weight(1f)) {
@@ -409,7 +409,7 @@ fun FileEditor(
                 EButton("Buang", Modifier.weight(1f), BK.Danger) { ask = false; onClose() }
             }
         }
-        Column(Modifier.fillMaxSize().background(P.bg).systemBarsPadding().imePadding()) {
+        Column(Modifier.fillMaxSize().themedBg().systemBarsPadding().imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                 ELink("Batal", size = 16) { tryClose() }
                 T(if (isNew) "File baru" else "Edit $name", 16, FontWeight.Bold, max = 1, align = TextAlign.Center, modifier = Modifier.weight(1f))

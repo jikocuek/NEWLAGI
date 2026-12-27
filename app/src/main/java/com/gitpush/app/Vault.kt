@@ -62,5 +62,19 @@ object Vault {
         sp.edit().apply { remove(OLD); if (sealed != null) putString(NEW, sealed) else remove(NEW) }.apply()
     }
 
+    /** Semua akun (username ke token), disimpan sebagai satu blok terenkripsi. */
+    fun accounts(sp: SharedPreferences): Map<String, String> {
+        val j = sp.getString("accts", null)?.let { open(it) } ?: return emptyMap()
+        return runCatching {
+            val o = org.json.JSONObject(j)
+            o.keys().asSequence().associateWith { o.getString(it) }
+        }.getOrDefault(emptyMap())
+    }
+
+    fun putAccounts(sp: SharedPreferences, m: Map<String, String>) {
+        val sealed = runCatching { seal(org.json.JSONObject(m).toString()) }.getOrNull() ?: return
+        sp.edit().putString("accts", sealed).apply()
+    }
+
     fun clear(sp: SharedPreferences) { sp.edit().remove(NEW).remove(OLD).apply() }
 }

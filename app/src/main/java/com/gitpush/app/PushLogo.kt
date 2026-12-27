@@ -19,7 +19,7 @@ internal fun DrawScope.drawPushLogo(intro: Float = 1f, loop: Float = -1f) {
         pts.forEachIndexed { i, (x, y) -> if (i == 0) p.moveTo(x * k, y * k) else p.lineTo(x * k, y * k) }
         p.close()
         // geser diagonal: positif = ke kanan atas
-        translate(shift * k, -shift * k) { drawPath(p, Color(0xFF0A0A0A), alpha = alpha.coerceIn(0f, 1f)) }
+        translate(shift * k, -shift * k) { drawPath(p, Color(0xFF8DB000), alpha = alpha.coerceIn(0f, 1f)) }
     }
     fun move(lag: Float): Pair<Float, Float> {
         val a = seg(intro, lag, lag + .6f)
