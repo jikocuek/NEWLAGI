@@ -275,7 +275,7 @@ fun Modifier.glass(shape: Shape, elevation: Dp = 0.dp, strong: Boolean = false):
         2 -> { val sh = RoundedCornerShape(rad(6)); this.hardShadow(6.dp, P.ink, 4.dp).clip(sh).background(if (strong) P.card else fill).border(2.5.dp, P.ink, sh) }
         // Editorial: kertas datar, sudut nyaris tajam, garis tipis
         1 -> { val sh = RoundedCornerShape(rad(2)); this.clip(sh).background(fill).border(1.dp, P.rule, sh) }
-        else -> { val sh = RoundedCornerShape(16.dp); this.clip(sh).background(fill).border(1.dp, P.rule, sh) }
+        else -> { val sh = RoundedCornerShape(16.dp); this.clip(sh).background(fill.copy(alpha = .7f)).border(1.dp, P.rule, sh) }
     }
 }
 
@@ -346,13 +346,15 @@ fun Modifier.reveal(i: Int = 0): Modifier {
     if (!Cfg.anim) return this
     var shown by rememberSaveable { mutableStateOf(false) }   // animasi masuk cukup sekali
     LaunchedEffect(Unit) {
+        kotlinx.coroutines.delay(i.coerceIn(0, 6) * 45L)
         shown = true
     }
-    val a = animateFloatAsState(if (shown) 1f else 0f, androidx.compose.animation.core.tween(320, delayMillis = i.coerceIn(0, 5) * 40, easing = androidx.compose.animation.core.LinearOutSlowInEasing), label = "reveal")
+    val a = animateFloatAsState(if (shown) 1f else 0f, spring(dampingRatio = .78f, stiffness = 260f), label = "reveal")
     return this.graphicsLayer {
         val v = a.value
         alpha = v.coerceIn(0f, 1f)
-        translationY = (1f - v) * 16.dp.toPx()
+        translationY = (1f - v) * 28.dp.toPx()
+        scaleX = .95f + .05f * v; scaleY = scaleX
     }
 }
 
@@ -1035,32 +1037,16 @@ fun Main(u: JSONObject, logout: () -> Unit) {
         Backdrop()
         AnimatedContent(browse, transitionSpec = { iosNav(targetState != null, if (targetState != null) 1f else 0f) }, label = "browse") { b ->
             if (b != null) Box(Modifier.fillMaxSize().background(P.bg)) { RepoDetail(b, "Kembali") { browse = null } }
-            else Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f).fillMaxWidth()) {
+            else Box(Modifier.fillMaxSize()) {
+                Box(Modifier.fillMaxSize()) {
                     AnimatedContent(
                         tab, Modifier.fillMaxSize(),
                         transitionSpec = {
-                            androidx.compose.animation.EnterTransition.None togetherWith fadeOut(tween(450), targetAlpha = .99f)
+                            val dir = if (targetState > initialState) 1 else -1
+                            slideInHorizontally(androidx.compose.animation.core.spring(dampingRatio = .9f, stiffness = 300f, visibilityThreshold = androidx.compose.ui.unit.IntOffset(1, 1))) { it * dir } togetherWith slideOutHorizontally(androidx.compose.animation.core.spring(dampingRatio = .9f, stiffness = 300f, visibilityThreshold = androidx.compose.ui.unit.IntOffset(1, 1))) { -it * dir }
                         },
                         label = "tab"
                     ) { t ->
-                    val q by transition.animateFloat(
-                        transitionSpec = { tween(450, easing = androidx.compose.animation.core.FastOutSlowInEasing) }, label = "bulat"
-                    ) { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
-                    val masuk = transition.targetState == androidx.compose.animation.EnterExitState.Visible
-                    Box(Modifier.fillMaxSize()
-                        .graphicsLayer { if (!masuk) { scaleX = .94f + .06f * q; scaleY = scaleX } }
-                        .drawWithContent {
-                            if (masuk && q < 1f) {
-                                val bulat = androidx.compose.ui.graphics.Path().apply {
-                                    addOval(androidx.compose.ui.geometry.Rect(
-                                        androidx.compose.ui.geometry.Offset(size.width * (t + .5f) / 4f, size.height),
-                                        kotlin.math.hypot(size.width, size.height) * q))
-                                }
-                                clipPath(bulat) { this@drawWithContent.drawContent() }
-                            } else drawContent()
-                        }
-                        .background(P.bg)) {
                     holder.SaveableStateProvider(t) {
                         when (t) {
                             0 -> HomeTab(me, rev, repos, loading, err, synced, ::reload,
@@ -1076,9 +1062,8 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                         }
                     }
                     }
-                    }
                 }
-                TabBar(tab) { tab = it }
+                Box(Modifier.align(Alignment.BottomCenter)) { TabBar(tab) { tab = it } }
             }
         }
         BackHandler(enabled = screen == 0 && browse == null && tab != 0) { tab = 0 }
@@ -1456,7 +1441,7 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
                     ELink("Lihat di GitHub ↗") { openUrl(ctx, vm.resultUrl) }
                 }
                         }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(120.dp))
             Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.ime))
         }
         TopBar("Push", collapsed, Modifier.align(Alignment.TopCenter))
@@ -1523,7 +1508,7 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
                     T("Keluar", 17, FontWeight.Medium, P.danger)
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(120.dp))
         }
         TopBar("Profil", collapsed, Modifier.align(Alignment.TopCenter))
     }

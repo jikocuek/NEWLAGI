@@ -102,7 +102,7 @@ fun HomeTab(
 
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().rubberBand().verticalScroll(scroll).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.fillMaxSize().statusBarsPadding().rubberBand().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Hero(name, u.s("avatar_url"), rev, repos.size, week, synced, scroll)

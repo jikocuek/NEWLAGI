@@ -133,7 +133,7 @@ fun UserScreen(login: String, close: () -> Unit) {
             val list = remember(repos, q) { (repos ?: emptyList()).filter { it.s("name").contains(q, true) || it.s("description").contains(q, true) } }
             LazyColumn(
                 Modifier.fillMaxSize(), state = st,
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = statusTop(), bottom = 80.dp),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = statusTop(), bottom = 130.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 item {

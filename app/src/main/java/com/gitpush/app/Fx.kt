@@ -100,9 +100,9 @@ fun Skeleton(modifier: Modifier = Modifier) {
 @Composable
 fun TabBar(tab: Int, onTab: (Int) -> Unit) {
     val haptic = LocalHapticFeedback.current
-    val pos = animateFloatAsState(tab.toFloat(), tween(300, easing = FastOutSlowInEasing), label = "nav")
-    Box(Modifier.fillMaxWidth().background(P.bg).navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
-        Box(Modifier.fillMaxWidth().height(68.dp).clip(CircleShape).background(P.card).padding(8.dp)) {
+    val pos = animateFloatAsState(tab.toFloat(), spring(dampingRatio = .8f, stiffness = 320f), label = "nav")
+    Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
+        Box(Modifier.fillMaxWidth().height(68.dp).clip(CircleShape).background(P.card.copy(alpha = .78f)).border(1.dp, P.rule, CircleShape).padding(8.dp)) {
             val ink = P.ink
             Canvas(Modifier.matchParentSize()) {
                 val cell = size.width / 4
