@@ -100,7 +100,7 @@ fun Skeleton(modifier: Modifier = Modifier) {
 @Composable
 fun TabBar(tab: Int, onTab: (Int) -> Unit) {
     val haptic = LocalHapticFeedback.current
-    val pos = animateFloatAsState(tab.toFloat(), tween(400, easing = androidx.compose.animation.core.CubicBezierEasing(.34f, 1.4f, .64f, 1f)), label = "nav")
+    val pos = animateFloatAsState(tab.toFloat(), tween(300, easing = FastOutSlowInEasing), label = "nav")
     Box(Modifier.fillMaxWidth().background(P.bg).navigationBarsPadding().padding(horizontal = 18.dp, vertical = 10.dp)) {
         Box(Modifier.fillMaxWidth().height(68.dp).clip(CircleShape).background(P.card).padding(8.dp)) {
             val ink = P.ink
@@ -112,7 +112,7 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit) {
                 listOf("Beranda" to G.Home, "Repo" to G.Folder, "Push" to G.Up, "Profil" to G.Person).forEachIndexed { i, item ->
                     val on = tab == i
                     val fg by animateColorAsState(if (on) P.bg else P.mute, tween(320), label = "fg")
-                    val lift by animateFloatAsState(if (on) 1f else 0f, tween(400, easing = androidx.compose.animation.core.CubicBezierEasing(.34f, 1.4f, .64f, 1f)), label = "lift")
+                    val lift by animateFloatAsState(if (on) 1f else 0f, tween(300, easing = FastOutSlowInEasing), label = "lift")
                     Column(
                         Modifier.weight(1f).height(52.dp).pressable(scale = .92f) {
                             if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)

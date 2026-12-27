@@ -348,12 +348,11 @@ fun Modifier.reveal(i: Int = 0): Modifier {
     LaunchedEffect(Unit) {
         shown = true
     }
-    val a = animateFloatAsState(if (shown) 1f else 0f, androidx.compose.animation.core.tween(500, delayMillis = i.coerceIn(0, 8) * 60, easing = androidx.compose.animation.core.CubicBezierEasing(.34f, 1.56f, .64f, 1f)), label = "reveal")
+    val a = animateFloatAsState(if (shown) 1f else 0f, androidx.compose.animation.core.tween(320, delayMillis = i.coerceIn(0, 5) * 40, easing = androidx.compose.animation.core.LinearOutSlowInEasing), label = "reveal")
     return this.graphicsLayer {
         val v = a.value
         alpha = v.coerceIn(0f, 1f)
-        translationY = (1f - v) * 40.dp.toPx()
-        rotationX = -25f * (1f - v)
+        translationY = (1f - v) * 16.dp.toPx()
     }
 }
 
@@ -1041,17 +1040,16 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                     AnimatedContent(
                         tab, Modifier.fillMaxSize(),
                         transitionSpec = {
-                            androidx.compose.animation.EnterTransition.None togetherWith fadeOut(tween(900), targetAlpha = .99f)
+                            androidx.compose.animation.EnterTransition.None togetherWith fadeOut(tween(450), targetAlpha = .99f)
                         },
                         label = "tab"
                     ) { t ->
                     val q by transition.animateFloat(
-                        transitionSpec = { tween(900, easing = androidx.compose.animation.core.CubicBezierEasing(.87f, 0f, .13f, 1f)) }, label = "bulat"
+                        transitionSpec = { tween(450, easing = androidx.compose.animation.core.FastOutSlowInEasing) }, label = "bulat"
                     ) { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
                     val masuk = transition.targetState == androidx.compose.animation.EnterExitState.Visible
                     Box(Modifier.fillMaxSize()
                         .graphicsLayer { if (!masuk) { scaleX = .94f + .06f * q; scaleY = scaleX } }
-                        .then(if (masuk) Modifier else Modifier.blur((8f * (1f - q)).dp))
                         .drawWithContent {
                             if (masuk && q < 1f) {
                                 val bulat = androidx.compose.ui.graphics.Path().apply {
