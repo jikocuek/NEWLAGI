@@ -295,44 +295,6 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit, onUpda
                 ToggleRow("Sinkron otomatis", "Perbarui profil dan repo di latar belakang", Cfg.autoSync) { Cfg.autoSync = it; Cfg.save() }
             }
 
-            // —— Pembaruan ——
-            Group(
-                header = "Pembaruan",
-                footer = "APK baru menimpa yang lama di tempat (paket & tanda tangan sama). Data dan login tetap aman.",
-                modifier = Modifier.reveal(4)
-            ) {
-                ListRow(
-                    "Periksa pembaruan",
-                    sub = "Versi $APP_VER · build $code",
-                    leading = { IconTile(G.Up, P.green) },
-                    trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) },
-                    onClick = onUpdate
-                )
-                Sep(58.dp)
-                FieldRow("Sumber", Cfg.updateRepo, { Cfg.updateRepo = it.trim(); Cfg.save() }, updateSource("", login), mono = true)
-                Sep()
-                ToggleRow("Cek otomatis", "Periksa rilis baru saat aplikasi dibuka", Cfg.autoUpdate) {
-                    Cfg.autoUpdate = it; Cfg.save()
-                }
-                Sep()
-                ToggleRow("Notifikasi pembaruan", "Beri tahu saat ada versi baru, juga saat aplikasi tertutup", Cfg.notifyUpd) {
-                    Cfg.notifyUpd = it; Cfg.save()
-                    if (it && Build.VERSION.SDK_INT >= 33) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }
-                Sep(58.dp)
-                ListRow(
-                    "Kirim notifikasi uji",
-                    leading = { IconTile(G.Bolt, P.orange) },
-                    onClick = {
-                        if (!UpdateNotifier.notify(ctx, UpdateInfo(0L, "Contoh pembaruan", "Ini notifikasi uji.", "", 0L))) {
-                            // diblokir: buka pengaturan notifikasi aplikasi
-                            ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
-                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName))
-                        }
-                    }
-                )
-            }
-
             Box(Modifier.reveal(6).padding(top = 4.dp)) {
                 EButton("Setel ulang pengaturan", kind = BK.Tinted) { Cfg.reset() }
             }
@@ -393,10 +355,9 @@ fun AboutScreen(close: () -> Unit) {
 }
 
 val WHATS_NEW = listOf(
-    "Kartu muncul dengan efek blur-in",
-    "Loading baru: logo terbentuk lalu terbang ke halaman welcome",
-    "Login dengan animasi gembok terbuka",
-    "Halaman welcome baru",
+    "Welcome baru dengan motion grafik",
+    "Kartu muncul dengan efek tilt-in",
+    "Beranda baru dan menu Pembaruan terpisah",
 )
 
 /** Daftar poin perubahan, dipakai halaman Tentang dan Pembaruan. */
@@ -411,3 +372,39 @@ fun NewList(items: List<String>) =
             }
         }
     }
+
+/** Pengaturan pembaruan, tampil di halaman Pembaruan (bukan di Pengaturan). */
+@Composable
+fun UpdatePrefs(login: String) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val notifPerm = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
+            Group(
+                header = "Atur pembaruan",
+                footer = "APK baru menimpa yang lama di tempat (paket & tanda tangan sama). Data dan login tetap aman.",
+                modifier = Modifier
+            ) {
+                FieldRow("Sumber", Cfg.updateRepo, { Cfg.updateRepo = it.trim(); Cfg.save() }, updateSource("", login), mono = true)
+                Sep()
+                ToggleRow("Cek otomatis", "Periksa rilis baru saat aplikasi dibuka", Cfg.autoUpdate) {
+                    Cfg.autoUpdate = it; Cfg.save()
+                }
+                Sep()
+                ToggleRow("Notifikasi pembaruan", "Beri tahu saat ada versi baru, juga saat aplikasi tertutup", Cfg.notifyUpd) {
+                    Cfg.notifyUpd = it; Cfg.save()
+                    if (it && Build.VERSION.SDK_INT >= 33) notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                Sep(58.dp)
+                ListRow(
+                    "Kirim notifikasi uji",
+                    leading = { IconTile(G.Bolt, P.orange) },
+                    onClick = {
+                        if (!UpdateNotifier.notify(ctx, UpdateInfo(0L, "Contoh pembaruan", "Ini notifikasi uji.", "", 0L))) {
+                            // diblokir: buka pengaturan notifikasi aplikasi
+                            ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, ctx.packageName))
+                        }
+                    }
+                )
+            }
+}

@@ -69,7 +69,7 @@ private fun grow(ms: Int = 1100): State<Float> {
 fun HomeTab(
     u: JSONObject, rev: Int, repos: List<JSONObject>, loading: Boolean, err: String, synced: String, reload: () -> Unit,
     onBrowse: (JSONObject) -> Unit, onPush: (JSONObject?) -> Unit, onCreate: () -> Unit, onRepos: () -> Unit,
-    upd: UpdateInfo?, onUpdate: () -> Unit
+    upd: UpdateInfo?, onUpdate: () -> Unit, onSettings: () -> Unit, onAbout: () -> Unit
 ) {
     val recent = remember(repos) { repos.sortedByDescending { it.s("pushed_at") } }
     val pub = remember(repos) { repos.count { !it.optBoolean("private") } }
@@ -111,7 +111,22 @@ fun HomeTab(
                 T(err, 13, color = P.danger)
                 ELink("Coba lagi") { reload() }
             }
-            if (upd != null) EButton("Pembaruan tersedia · build ${upd.code}", kind = BK.Tinted) { onUpdate() }
+
+            Column(Modifier.reveal(1), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MenuTile("Push file", "Kirim ke repo", G.Up, P.accent, Modifier.weight(1f)) { onPush(null) }
+                    MenuTile("Repository", "${repos.size} repo", G.Folder, P.green, Modifier.weight(1f)) { onRepos() }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MenuTile("Repo baru", "Buat dari HP", G.Doc, P.orange, Modifier.weight(1f)) { onCreate() }
+                    MenuTile("Pembaruan", if (upd != null) "Build ${upd.code} tersedia" else "Versi $APP_VER", G.Bolt,
+                        if (upd != null) P.danger else P.accent, Modifier.weight(1f)) { onUpdate() }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MenuTile("Pengaturan", "Tampilan", G.Gear, P.mute, Modifier.weight(1f)) { onSettings() }
+                    MenuTile("Tentang", "Apa yang baru", G.Info, P.mute, Modifier.weight(1f)) { onAbout() }
+                }
+            }
 
             Row(Modifier.reveal(2), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Donut(pub, repos.size - pub, Modifier.weight(1f))
@@ -174,64 +189,37 @@ private fun Header(text: String) =
 /** Kartu utama: gradasi, gelombang bergerak, orbit, dan parallax saat digulir. */
 @Composable
 private fun Hero(name: String, avatar: String, rev: Int, total: Int, week: Int, synced: String, scroll: ScrollState) {
-    val wave = loopPhase(5200)
-    val a = P.accent; val b = P.indigo
-    val shape = RoundedCornerShape(rad(28))
     val hour = remember(synced) { LocalTime.now().hour }
     val greet = when (hour) { in 4..10 -> "Selamat pagi"; in 11..14 -> "Selamat siang"; in 15..17 -> "Selamat sore"; else -> "Selamat malam" }
-    Box(
-        Modifier.fillMaxWidth().reveal(0)
-            .graphicsLayer {
-                if (Cfg.anim) {
-                    val s = scroll.value.toFloat()
-                    translationY = s * .28f
-                    alpha = (1f - s / (size.height * 1.6f)).coerceIn(0f, 1f)
-                }
+    Column(Modifier.fillMaxWidth().reveal(0)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                T(greet, 15, color = P.mute, max = 1)
+                T(name, 32, FontWeight.ExtraBold, ls = -0.8f, max = 1)
             }
-            .tilt(5f).clip(shape).background(Brush.linearGradient(listOf(a, b)))
-    ) {
-        Canvas(Modifier.matchParentSize()) {
-            val w = size.width; val h = size.height
-            drawRect(Color.Black.copy(.20f))
-            repeat(3) { layer ->
-                val p = Path()
-                val base = h * (.68f + layer * .09f)
-                p.moveTo(0f, h)
-                p.lineTo(0f, base)
-                var x = 0f
-                val step = w / 32f
-                while (x <= w + step) {
-                    p.lineTo(x, base + sin(x / w * TAU * (1.2f + layer * .35f) + wave.value * TAU * (layer + 1)) * 9.dp.toPx())
-                    x += step
-                }
-                p.lineTo(w, h)
-                p.close()
-                drawPath(p, Color.White.copy(.07f + layer * .03f))
-            }
+            Avatar(avatar, rev, name, 52.dp)
         }
-        Column(Modifier.padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+        Spacer(Modifier.height(16.dp))
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFFCCFF00)).padding(20.dp)) {
+            listOf("$total" to "repository", "$week" to "aktif minggu ini").forEach { (n, label) ->
                 Column(Modifier.weight(1f)) {
-                    T(greet, 14, FontWeight.Medium, Color.White.copy(.85f), max = 1)
-                    T(name, 26, FontWeight.ExtraBold, Color.White, ls = -0.5f, max = 1)
-                }
-                SpinRing(62.dp) { Avatar(avatar, rev, name, 50.dp) }
-            }
-            Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    T("$week repo aktif minggu ini", 14, FontWeight.Medium, Color.White.copy(.88f), max = 2)
-                    Spacer(Modifier.height(8.dp))
-                    LivePill(synced, onDark = true)
-                }
-                Canvas(Modifier.size(104.dp)) {
-                    // tiga lapisan 3D yang melayang bergantian
-                    val k = size.minDimension / 68f
-                    val lift = FloatArray(3) { i -> if (Cfg.anim) (sin(wave.value * TAU + i * 1.4f) * 2f + i * 1.5f) else i * 1.5f }
-                    drawIsoStack(k, -20f * k, -22f * k, lift)
+                    T(n, 40, FontWeight.ExtraBold, Color.Black, ls = -1.5f, max = 1)
+                    T(label, 13, FontWeight.SemiBold, Color.Black.copy(.65f), max = 1)
                 }
             }
         }
+        Spacer(Modifier.height(10.dp))
+        LivePill(synced, onDark = false)
+    }
+}
+
+@Composable
+private fun MenuTile(title: String, sub: String, g: G, c: Color, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.pressable(scale = .95f) { onClick() }.glass(RoundedCornerShape(22.dp)).padding(16.dp)) {
+        IconTile(g, c, 40.dp)
+        Spacer(Modifier.height(14.dp))
+        T(title, 16, FontWeight.Bold, max = 1)
+        T(sub, 12, color = P.mute, max = 1)
     }
 }
 

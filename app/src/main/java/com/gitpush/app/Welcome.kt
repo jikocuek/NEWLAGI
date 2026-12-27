@@ -1,5 +1,7 @@
 package com.gitpush.app
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -71,35 +73,56 @@ private val WDescs get() = listOf(
 
 @Composable
 fun Welcome(onDone: () -> Unit) {
+    val loop = rememberInfiniteTransition(label = "wl").animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "wlv")
+    val intro = remember { androidx.compose.animation.core.Animatable(0f) }
+    LaunchedEffect(Unit) { intro.animateTo(1f, tween(1400, delayMillis = 300, easing = LinearEasing)) }
+    val lime = Color(0xFFCCFF00)
+    val accent = if (P.dark) lime else Color(0xFF8DB000)
     Box(Modifier.fillMaxSize().background(P.bg)) {
+        // latar motion grafik: panah meluncur diagonal dalam beberapa kedalaman
+        Canvas(Modifier.fillMaxSize()) {
+            val v = loop.value
+            repeat(14) { i ->
+                val depth = 1 + i % 3
+                val q = (v * depth + i * .618f) % 1f
+                val x = size.width * ((i * .382f + q * .5f) % 1.15f) - size.width * .07f
+                val y = size.height * (1.1f - q * 1.2f)
+                val len = (14 + depth * 9).dp.toPx()
+                val c = accent.copy(.08f + .06f * depth)
+                val sw = (1.5f + depth).dp.toPx()
+                val tip = Offset(x + len, y - len)
+                drawLine(c, Offset(x, y), tip, sw, StrokeCap.Round)
+                drawLine(c, tip, Offset(tip.x - len * .6f, tip.y), sw, StrokeCap.Round)
+                drawLine(c, tip, Offset(tip.x, tip.y + len * .6f), sw, StrokeCap.Round)
+            }
+        }
         Column(
             Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.weight(1f))
-            DisposableEffect(Unit) { onDispose { LogoSpot.rect = null } }
-            AppIcon(140.dp, Modifier
-                .onGloballyPositioned { LogoSpot.rect = it.boundsInRoot() }
-                .graphicsLayer { alpha = if (LogoSpot.flying) 0f else 1f })
-            Spacer(Modifier.height(28.dp))
-            T("Dorong kodemu", 30, FontWeight.ExtraBold, ls = -0.6f, align = TextAlign.Center, modifier = Modifier.reveal(1))
-            Spacer(Modifier.height(24.dp))
-            listOf(
-                Triple(G.Up, "Push dari HP", "File, folder, atau ZIP dalam satu commit"),
-                Triple(G.Folder, "Kelola repo", "Branch dan file tanpa komputer"),
-                Triple(G.Bolt, "Pantau build", "Lihat GitHub Actions langsung")
-            ).forEachIndexed { i, f ->
-                Row(Modifier.fillMaxWidth().reveal(i * 3 + 3).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconTile(f.first, P.accent)
-                    Spacer(Modifier.width(14.dp))
-                    Column {
-                        T(f.second, 17, FontWeight.Bold)
-                        T(f.third, 14, color = P.mute)
-                    }
+            LogoHero(150.dp)
+            Spacer(Modifier.height(36.dp))
+            // judul kinetik: tiap baris naik sambil tegak
+            listOf("Tulis.", "Push.", "Rilis.").forEachIndexed { i, word ->
+                Box(Modifier.graphicsLayer {
+                    val x = seg(intro.value, i * .2f, i * .2f + .45f)
+                    val e = outCubic(x)
+                    alpha = e
+                    translationY = (1f - backOut(x)) * 60.dp.toPx()
+                    rotationX = -75f * (1f - e)
+                }) {
+                    T(word, 52, FontWeight.ExtraBold, if (i == 1) accent else P.ink, ls = -2f, max = 1)
                 }
             }
+            // garis yang tergambar di bawah judul
+            Canvas(Modifier.padding(top = 10.dp).width(160.dp).height(6.dp)) {
+                drawLine(accent, Offset(0f, size.height / 2), Offset(size.width * outCubic(seg(intro.value, .6f, 1f)), size.height / 2), size.height, StrokeCap.Round)
+            }
+            Spacer(Modifier.height(18.dp))
+            T("Kirim kode dari HP ke GitHub, tanpa komputer.", 16, color = P.mute, lh = 23f, align = TextAlign.Center, modifier = Modifier.reveal(6))
             Spacer(Modifier.weight(1f))
-            GradientButton("Mulai", glyph = G.Next) { onDone() }
+            Box(Modifier.reveal(8)) { GradientButton("Mulai", glyph = G.Next) { onDone() } }
         }
     }
 }

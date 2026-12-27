@@ -172,4 +172,5 @@ fun Splash(ready: Boolean, onReveal: () -> Unit, onDone: () -> Unit) {
 object LogoSpot {
     var rect by mutableStateOf<androidx.compose.ui.geometry.Rect?>(null)
     var flying by mutableStateOf(false)
+    var owner by mutableStateOf<Any?>(null)
 }

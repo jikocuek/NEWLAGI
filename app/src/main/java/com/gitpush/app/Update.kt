@@ -350,6 +350,7 @@ fun UpdateScreen(login: String, close: () -> Unit) {
                 }
             }
 
+            UpdatePrefs(login)
             Spacer(Modifier.navigationBarsPadding().height(28.dp))
         }
 

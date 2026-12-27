@@ -69,21 +69,15 @@ fun Login(loading: Boolean, err: String, onRetry: (() -> Unit)? = null, onLogin:
                 .rubberBand().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp).reveal(0), verticalAlignment = Alignment.CenterVertically) {
-                AppIcon(44.dp)
-                Spacer(Modifier.width(12.dp))
-                T("Push", 22, FontWeight.ExtraBold, ls = -0.5f)
-            }
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(36.dp))
+            LogoHero(128.dp)
+            Spacer(Modifier.height(32.dp))
             T("File di HP,\nlangsung jadi commit.", 30, FontWeight.ExtraBold, ls = -1f, lh = 39f,
-                modifier = Modifier.fillMaxWidth().reveal(1))
+                align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().reveal(1))
             Spacer(Modifier.height(10.dp))
             T("Masuk dengan token GitHub untuk mulai push file, folder, atau ZIP.", 15, color = P.mute, lh = 21f,
-                modifier = Modifier.fillMaxWidth().reveal(2))
-            MascotStage(
-                Modifier.fillMaxWidth().height(210.dp).reveal(3),
-                hide = focused && !loading, peek = show, wave = !focused && !loading
-            )
+                align = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth().reveal(2))
+            Spacer(Modifier.height(24.dp))
             Column(
                 Modifier.reveal(4).fillMaxWidth().glass(RoundedCornerShape(rad(28))).padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)

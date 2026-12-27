@@ -349,15 +349,17 @@ fun Modifier.reveal(i: Int = 0): Modifier {
         kotlinx.coroutines.delay(i.coerceIn(0, 6) * 45L)
         shown = true
     }
-    val a = animateFloatAsState(if (shown) 1f else 0f, tween(450, easing = androidx.compose.animation.core.LinearOutSlowInEasing), label = "reveal")
+    val a = animateFloatAsState(if (shown) 1f else 0f, tween(520, easing = androidx.compose.animation.core.CubicBezierEasing(.22f, 1.25f, .36f, 1f)), label = "reveal")
     return this.graphicsLayer {
-        // blur-in: dari buram ke tajam (buram butuh Android 12+, versi lama cukup memudar)
+        // tilt-in: rebah ke belakang lalu tegak
         val v = a.value
-        val r = (1f - v) * 18.dp.toPx()
-        renderEffect = if (android.os.Build.VERSION.SDK_INT >= 31 && r > .5f)
-            androidx.compose.ui.graphics.BlurEffect(r, r, androidx.compose.ui.graphics.TileMode.Decal) else null
-        alpha = v
-        scaleX = 1.04f - .04f * v; scaleY = scaleX
+        alpha = v.coerceIn(0f, 1f)
+        rotationX = 38f * (1f - v)
+        rotationZ = -4f * (1f - v)
+        translationY = (1f - v) * 48.dp.toPx()
+        scaleX = .92f + .08f * v; scaleY = scaleX
+        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
+        cameraDistance = 12f * density
     }
 }
 
@@ -917,9 +919,7 @@ fun Root() {
     Box(Modifier.fillMaxSize()) {
     if (reveal) AnimatedContent(
         stage, Modifier.fillMaxSize(),
-        transitionSpec = {
-            fadeIn(tween(240, easing = SoftEase)) togetherWith fadeOut(tween(140))
-        },
+        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(350)) },
         label = "stage"
     ) { st ->
         when (st) {
@@ -1055,7 +1055,8 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                             0 -> HomeTab(me, rev, repos, loading, err, synced, ::reload,
                                 onBrowse = { browse = it }, onPush = { if (it != null) sel = it; tab = 2 },
                                 onCreate = { createDlg = true }, onRepos = { tab = 1 },
-                                upd = newVer, onUpdate = { updateBack = 0; screen = 3 })
+                                upd = newVer, onUpdate = { updateBack = 0; screen = 3 },
+                                onSettings = { screen = 1 }, onAbout = { aboutBack = 0; screen = 2 })
                             1 -> ReposTab(repos, loading, err, ::reload, onBrowse = { browse = it },
                                 onPush = { sel = it; tab = 2 }, onDelete = { delRepo = it }, onCreate = { createDlg = true })
                             2 -> PushTab(repos, sel, { sel = it }, vm, scope)
@@ -1494,6 +1495,12 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
                     Stat(u.optInt("followers"), "pengikut", Modifier.weight(1f))
                     Stat(u.optInt("following"), "mengikuti", Modifier.weight(1f))
                 }
+            }
+            Group(modifier = Modifier.reveal(3)) {
+                ListRow(
+                    "Pembaruan aplikasi", leading = { IconTile(G.Up, P.green) },
+                    trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) }, onClick = onUpdate
+                )
             }
             Group(modifier = Modifier.reveal(4)) {
                 ListRow(

@@ -1,4 +1,3 @@
-- Kartu muncul dengan efek blur-in
-- Loading baru: logo terbentuk lalu terbang ke halaman welcome
-- Login dengan animasi gembok terbuka
-- Halaman welcome baru
+- Welcome baru dengan motion grafik
+- Kartu muncul dengan efek tilt-in
+- Beranda baru dan menu Pembaruan terpisah
