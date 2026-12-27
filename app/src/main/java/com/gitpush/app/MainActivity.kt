@@ -2,6 +2,9 @@
 
 package com.gitpush.app
 
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.blur
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.ui.graphics.lerp
 
@@ -345,11 +348,12 @@ fun Modifier.reveal(i: Int = 0): Modifier {
     LaunchedEffect(Unit) {
         shown = true
     }
-    val a = animateFloatAsState(if (shown) 1f else 0f, androidx.compose.animation.core.tween(400, delayMillis = i.coerceIn(0, 8) * 100, easing = androidx.compose.animation.core.CubicBezierEasing(.34f, 1.4f, .64f, 1f)), label = "reveal")
+    val a = animateFloatAsState(if (shown) 1f else 0f, androidx.compose.animation.core.tween(500, delayMillis = i.coerceIn(0, 8) * 60, easing = androidx.compose.animation.core.CubicBezierEasing(.34f, 1.56f, .64f, 1f)), label = "reveal")
     return this.graphicsLayer {
         val v = a.value
         alpha = v.coerceIn(0f, 1f)
-        translationY = (1f - v) * 24.dp.toPx()
+        translationY = (1f - v) * 40.dp.toPx()
+        rotationX = -25f * (1f - v)
     }
 }
 
@@ -1037,12 +1041,28 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                     AnimatedContent(
                         tab, Modifier.fillMaxSize(),
                         transitionSpec = {
-                            val dir = if (targetState > initialState) 1 else -1
-                            (slideInHorizontally(tween(400, delayMillis = 100, easing = androidx.compose.animation.core.CubicBezierEasing(.34f, 1.4f, .64f, 1f))) { it / 6 * dir } + fadeIn(tween(300, delayMillis = 100, easing = LinearOutSlowInEasing))) togetherWith
-                                (slideOutHorizontally(tween(400, easing = LinearOutSlowInEasing)) { -it / 6 * dir } + fadeOut(tween(160)))
+                            androidx.compose.animation.EnterTransition.None togetherWith fadeOut(tween(900), targetAlpha = .99f)
                         },
                         label = "tab"
                     ) { t ->
+                    val q by transition.animateFloat(
+                        transitionSpec = { tween(900, easing = androidx.compose.animation.core.CubicBezierEasing(.87f, 0f, .13f, 1f)) }, label = "bulat"
+                    ) { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
+                    val masuk = transition.targetState == androidx.compose.animation.EnterExitState.Visible
+                    Box(Modifier.fillMaxSize()
+                        .graphicsLayer { if (!masuk) { scaleX = .94f + .06f * q; scaleY = scaleX } }
+                        .then(if (masuk) Modifier else Modifier.blur((8f * (1f - q)).dp))
+                        .drawWithContent {
+                            if (masuk && q < 1f) {
+                                val bulat = androidx.compose.ui.graphics.Path().apply {
+                                    addOval(androidx.compose.ui.geometry.Rect(
+                                        androidx.compose.ui.geometry.Offset(size.width * (t + .5f) / 4f, size.height),
+                                        kotlin.math.hypot(size.width, size.height) * q))
+                                }
+                                clipPath(bulat) { this@drawWithContent.drawContent() }
+                            } else drawContent()
+                        }
+                        .background(P.bg)) {
                     holder.SaveableStateProvider(t) {
                         when (t) {
                             0 -> HomeTab(me, rev, repos, loading, err, synced, ::reload,
@@ -1056,6 +1076,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                                 onSettings = { screen = 1 }, onAbout = { aboutBack = 0; screen = 2 },
                                 upd = newVer, onUpdate = { updateBack = 0; screen = 3 })
                         }
+                    }
                     }
                     }
                 }
@@ -1451,7 +1472,10 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
 @Composable
 fun Stat(n: Int, label: String, modifier: Modifier = Modifier) =
     Column(modifier.padding(vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        T("$n", 22, FontWeight.Bold, ls = -0.3f, max = 1)
+        var mulai by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { mulai = true }
+        val angka by animateFloatAsState(if (mulai) n.toFloat() else 0f, tween(900), label = "angka")
+        T("${angka.toInt()}", 22, FontWeight.Bold, ls = -0.3f, max = 1)
         T(label, 12, color = P.mute, max = 1)
     }
 
