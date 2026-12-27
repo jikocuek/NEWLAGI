@@ -2,6 +2,7 @@
 
 package com.gitpush.app
 
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -291,12 +292,17 @@ fun Modifier.glass(shape: Shape, elevation: Dp = 0.dp, strong: Boolean = false):
 /** Tilt-in dua arah: kartu miring saat mendekati tepi atas atau bawah ketika di-scroll, lalu tegak lagi. */
 fun Modifier.scrollTilt(): Modifier = composed {
     if (!Cfg.anim) return@composed Modifier
-    var raw by remember { mutableFloatStateOf(0f) }
-    val k = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(raw) {
-        k.animateTo(raw, tween(90))
-        kotlinx.coroutines.delay(220)
-        k.animateTo(0f, tween(280))
+    // Posisi hanya dibaca di lapisan gambar: kartu mengikuti jari di frame yang sama, tanpa rekomposisi.
+    val raw = remember { mutableFloatStateOf(0f) }
+    val amt = remember { androidx.compose.animation.core.Animatable(1f) }
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.snapshotFlow { raw.floatValue }.collectLatest {
+            // bergerak: efek penuh; berhenti: kartu tegak lagi dengan halus
+            // naik bertahap per frame scroll, jadi tidak meloncat dan tidak tertahan
+            amt.snapTo((amt.value + .2f).coerceAtMost(1f))
+            kotlinx.coroutines.delay(120)
+            amt.animateTo(0f, spring(dampingRatio = 1f, stiffness = 300f))
+        }
     }
     Modifier
         .onGloballyPositioned { c ->
@@ -304,13 +310,14 @@ fun Modifier.scrollTilt(): Modifier = composed {
             val y = c.positionInRoot().y
             val enter = ((y - screen * .68f) / (screen * .28f)).coerceIn(0f, 1f)     // muncul dari bawah
             val leave = ((screen * .16f - y) / (screen * .24f)).coerceIn(0f, 1f)    // muncul dari atas
-            raw = enter - leave
+            raw.floatValue = enter - leave
         }
         .graphicsLayer {
-            rotationX = 34f * k.value
-            val z = 1f - .09f * kotlin.math.abs(k.value)
+            val k = raw.floatValue * amt.value
+            rotationX = 34f * k
+            val z = 1f - .09f * kotlin.math.abs(k)
             scaleX = z; scaleY = z
-            alpha = 1f - .3f * kotlin.math.abs(k.value)
+            alpha = 1f - .3f * kotlin.math.abs(k)
             cameraDistance = 12f * density
         }
 }
@@ -392,10 +399,9 @@ fun Modifier.reveal(i: Int = 0): Modifier {
     if (!Cfg.anim) return this
     var shown by rememberSaveable { mutableStateOf(false) }   // animasi masuk cukup sekali
     LaunchedEffect(Unit) {
-        kotlinx.coroutines.delay(i.coerceIn(0, 6) * 45L)
         shown = true
     }
-    val a = animateFloatAsState(if (shown) 1f else 0f, tween(520, easing = androidx.compose.animation.core.CubicBezierEasing(.22f, 1.25f, .36f, 1f)), label = "reveal")
+    val a = animateFloatAsState(if (shown) 1f else 0f, tween(240, easing = IosEase), label = "reveal")
     return this.graphicsLayer {
         // tilt-in: rebah ke belakang lalu tegak
         val v = a.value
@@ -698,7 +704,7 @@ fun Avatar(url: String, rev: Int, name: String, size: Dp, border: Color? = null,
             .then(if (border != null) Modifier.border(2.dp, border, CircleShape) else Modifier),
         contentAlignment = Alignment.Center
     ) {
-        Crossfade(raw, animationSpec = tween(500), label = "avatar") { b ->
+        Crossfade(raw, animationSpec = tween(200), label = "avatar") { b ->
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 if (b != null) {
                     val ib = remember(b) { b.asImageBitmap() }

@@ -97,7 +97,7 @@ fun Splash(ready: Boolean, onReveal: () -> Unit, onDone: () -> Unit) {
         while (!((t >= SPLASH_MIN && isReady) || t >= SPLASH_MAX)) step()
         reveal()
         step()
-        while (exit < 1f) exit = (exit + step() / .75f).coerceAtMost(1f)
+        while (exit < 1f) exit = (exit + step() / .4f).coerceAtMost(1f)
         done()
     }
 
@@ -130,7 +130,7 @@ fun Splash(ready: Boolean, onReveal: () -> Unit, onDone: () -> Unit) {
                 rotationZ = -45f * (1f - form)
             }
         ) {
-            Canvas(Modifier.fillMaxSize()) { drawPushLogo(seg(t, .25f, 1.1f)) }
+            Canvas(Modifier.fillMaxSize()) { drawPushLogo(seg(t, .1f, .65f)) }
         }
     }
 }

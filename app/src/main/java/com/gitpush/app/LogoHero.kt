@@ -30,7 +30,7 @@ fun LogoHero(sz: Dp) {
     val p = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         LogoSpot.owner = id
-        p.animateTo(1f, tween(750, easing = CubicBezierEasing(.65f, 0f, .2f, 1f)))
+        p.animateTo(1f, tween(420, easing = CubicBezierEasing(.65f, 0f, .2f, 1f)))
     }
     val loop = rememberInfiniteTransition(label = "hero").animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "heroT")
     Box(

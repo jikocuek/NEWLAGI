@@ -75,7 +75,7 @@ private val WDescs get() = listOf(
 fun Welcome(onDone: () -> Unit) {
     val loop = rememberInfiniteTransition(label = "wl").animateFloat(0f, 1f, infiniteRepeatable(tween(9000, easing = LinearEasing)), label = "wlv")
     val intro = remember { androidx.compose.animation.core.Animatable(0f) }
-    LaunchedEffect(Unit) { intro.animateTo(1f, tween(1400, delayMillis = 300, easing = LinearEasing)) }
+    LaunchedEffect(Unit) { intro.animateTo(1f, tween(1000, easing = LinearEasing)) }
     val lime = Color(0xFFCCFF00)
     val accent = if (P.dark) lime else Color(0xFF8DB000)
     Box(Modifier.fillMaxSize().themedBg()) {
