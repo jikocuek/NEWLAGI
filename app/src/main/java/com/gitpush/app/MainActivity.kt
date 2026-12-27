@@ -349,12 +349,15 @@ fun Modifier.reveal(i: Int = 0): Modifier {
         kotlinx.coroutines.delay(i.coerceIn(0, 6) * 45L)
         shown = true
     }
-    val a = animateFloatAsState(if (shown) 1f else 0f, spring(dampingRatio = .78f, stiffness = 260f), label = "reveal")
+    val a = animateFloatAsState(if (shown) 1f else 0f, tween(450, easing = androidx.compose.animation.core.LinearOutSlowInEasing), label = "reveal")
     return this.graphicsLayer {
+        // blur-in: dari buram ke tajam (buram butuh Android 12+, versi lama cukup memudar)
         val v = a.value
-        alpha = v.coerceIn(0f, 1f)
-        translationY = (1f - v) * 28.dp.toPx()
-        scaleX = .95f + .05f * v; scaleY = scaleX
+        val r = (1f - v) * 18.dp.toPx()
+        renderEffect = if (android.os.Build.VERSION.SDK_INT >= 31 && r > .5f)
+            androidx.compose.ui.graphics.BlurEffect(r, r, androidx.compose.ui.graphics.TileMode.Decal) else null
+        alpha = v
+        scaleX = 1.04f - .04f * v; scaleY = scaleX
     }
 }
 

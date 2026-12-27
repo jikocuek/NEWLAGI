@@ -1,5 +1,6 @@
 package com.gitpush.app
 
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.layout.boundsInRoot
@@ -65,7 +66,7 @@ fun LogoMotion(sz: Dp, modifier: Modifier = Modifier) {
     Column(modifier.size(sz), horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
         Box(Modifier.size(sz * .82f), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(sz * .78f)) {
-                androidx.compose.ui.graphics.drawscope.rotate(loop.value * 360f) {
+                rotate(loop.value * 360f) {
                     drawCircle(androidx.compose.ui.graphics.Brush.sweepGradient(listOf(Color.Transparent, lime)), size.minDimension * .46f, style = Stroke(size.minDimension * .025f))
                 }
             }

@@ -393,6 +393,7 @@ fun AboutScreen(close: () -> Unit) {
 }
 
 val WHATS_NEW = listOf(
+    "Kartu muncul dengan efek blur-in",
     "Loading baru: logo terbentuk lalu terbang ke halaman welcome",
     "Login dengan animasi gembok terbuka",
     "Halaman welcome baru",

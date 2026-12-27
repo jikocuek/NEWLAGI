@@ -1,3 +1,4 @@
+- Kartu muncul dengan efek blur-in
 - Loading baru: logo terbentuk lalu terbang ke halaman welcome
 - Login dengan animasi gembok terbuka
 - Halaman welcome baru
