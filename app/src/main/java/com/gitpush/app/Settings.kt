@@ -54,7 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
-const val APP_VER = "10.1"
+const val APP_VER = "10.2"
 const val DEV_NAME = "zychocuwek"
 const val DEV_TIKTOK = "kizyei"
 
@@ -65,17 +65,17 @@ const val DEV_TIKTOK = "kizyei"
 /** Urutan: isian pengguna, repo yang membangun APK ini, lalu <login>/NEWLAGI. */
 fun updateSource(custom: String, login: String) = custom.ifBlank { BuildConfig.UPDATE_REPO.ifBlank { "${Cfg.owner.ifBlank { login }}/NEWLAGI" } }
 
-class Accent(val name: String, val light: Color, val dark: Color)
+class Accent(val name: String, val light: Color, val dark: Color, val pairLight: Color = light, val pairDark: Color = dark)
 
 val Accents = listOf(
-    Accent("Zamrud", Color(0xFF087A66), Color(0xFF14A085)),
-    Accent("Ungu", Color(0xFF7C4DFF), Color(0xFFA98BFF)),
-    Accent("Pink", Color(0xFFE0307A), Color(0xFFFF6FA5)),
-    Accent("Merah", Color(0xFFE5392F), Color(0xFFFF6B61)),
-    Accent("Oranye", Color(0xFFF07A00), Color(0xFFFFA038)),
-    Accent("Hijau", Color(0xFF1FA05A), Color(0xFF4BDB8A)),
-    Accent("Tosca", Color(0xFF0A9EA8), Color(0xFF45D8E2)),
-    Accent("Biru", Color(0xFF3558D4), Color(0xFF6C8CFF))
+    Accent("Zamrud", Color(0xFF009B72), Color(0xFF10E89E), Color(0xFF0088B8), Color(0xFF00C8FF)),
+    Accent("Biru", Color(0xFF0A6BFF), Color(0xFF3898FF), Color(0xFF009CB8), Color(0xFF28D6FF)),
+    Accent("Tosca", Color(0xFF0096A6), Color(0xFF2CE0EC), Color(0xFF008E6B), Color(0xFF10E89E)),
+    Accent("Hijau", Color(0xFF199B55), Color(0xFF3FE08A), Color(0xFF0E8E9E), Color(0xFF24D3DF)),
+    Accent("Oranye", Color(0xFFE86F00), Color(0xFFFFA038), Color(0xFFD94A2A), Color(0xFFFF7252)),
+    Accent("Pink", Color(0xFFD82E74), Color(0xFFFF6BA3), Color(0xFFEB5757), Color(0xFFFF9070)),
+    Accent("Merah", Color(0xFFDC362E), Color(0xFFFF6B61), Color(0xFFE67700), Color(0xFFFFA94D)),
+    Accent("Indigo", Color(0xFF3B5BDB), Color(0xFF748FFC), Color(0xFF0C8599), Color(0xFF3BC9DB))
 )
 
 val ThemeModes = listOf("Sistem", "Terang", "Gelap", "AMOLED")
@@ -83,7 +83,7 @@ val ThemeModes = listOf("Sistem", "Terang", "Gelap", "AMOLED")
 object Cfg {
     var mode by mutableIntStateOf(0)          // 0 sistem, 1 terang, 2 gelap, 3 AMOLED
     var accent by mutableIntStateOf(0)
-    var style by mutableIntStateOf(0)         // 0 iOS, 1 Glass, 2 Clay
+    var style by mutableIntStateOf(0)         // 0 Modern, 1 Glass, 2 Clay
     var haptic by mutableStateOf(true)
     var autoSync by mutableStateOf(true)
     var anim by mutableStateOf(true)
@@ -124,31 +124,35 @@ object Cfg {
     }
 }
 
-val StyleNames = listOf("iOS", "Glass", "Clay")
+val StyleNames = listOf("Modern", "Glass", "Clay")
 
 fun buildPal(dark: Boolean, amoled: Boolean, accentIdx: Int, style: Int = 0): Pal {
     val a = Accents[accentIdx.coerceIn(0, Accents.lastIndex)]
-    val blue = if (dark) Color(0xFF0A84FF) else Color(0xFF007AFF)
-    val accent = if (style == 0) blue else if (dark) a.dark else a.light
-    val ink = if (dark) Color.White else Color(0xFF17142B)
+    val accent = if (dark) a.dark else a.light
+    val indigo = if (dark) a.pairDark else a.pairLight
+    val ink = if (dark) Color(0xFFF2F6F8) else Color(0xFF0E171D)
     val bg = when {
         dark && amoled -> Color.Black
-        style == 1 -> if (dark) Color(0xFF0B1022) else Color(0xFFE6ECFF)
-        style == 2 -> if (dark) Color(0xFF26233A) else Color(0xFFEDE7FA)
-        else -> if (dark) Color.Black else Color(0xFFF2F2F7)
+        style == 1 -> if (dark) Color(0xFF070D14) else Color(0xFFEAF2F4)
+        style == 2 -> if (dark) Color(0xFF141D26) else Color(0xFFEBF2F0)
+        else -> if (dark) Color(0xFF070B0F) else Color(0xFFF4F7F6)
     }
     val card = when (style) {
-        1 -> Color.White.copy(if (dark) .09f else .38f)
-        2 -> if (dark) Color(0xFF343050) else Color(0xFFFBF9FF)
-        else -> if (dark) Color(0xFF1C1C1E) else Color.White
+        1 -> if (dark) Color(0x18FFFFFF) else Color(0x9EFFFFFF)
+        2 -> if (dark) Color(0xFF1A2530) else Color(0xFFFAFCFB)
+        else -> if (dark) Color(0xFF10171F) else Color.White
     }
     return Pal(
         bg = bg, card = card, ink = ink,
-        mute = if (style == 0) Color(0xFF8E8E93) else ink.copy(.65f), rule = ink.copy(.10f),
-        accent = accent, danger = if (dark) Color(0xFFFF453A) else Color(0xFFD92D20),
-        green = if (dark) Color(0xFF30D158) else Color(0xFF248A3D),
-        orange = if (dark) Color(0xFFFF9F0A) else Color(0xFFC96F00), indigo = if (style == 0) blue else accent,
-        fill = Color(0xFF787880).copy(if (dark) .24f else .12f), bar = bg.copy(.94f),
+        mute = if (dark) Color(0xFF8396A3) else Color(0xFF5D6E79),
+        rule = if (dark) Color.White.copy(0.09f) else ink.copy(0.09f),
+        accent = accent,
+        danger = if (dark) Color(0xFFFF5A52) else Color(0xFFD92D20),
+        green = if (dark) Color(0xFF10E89E) else Color(0xFF009B72),
+        orange = if (dark) Color(0xFFFFA938) else Color(0xFFD97706),
+        indigo = indigo,
+        fill = if (dark) Color(0x2890A4B4) else Color(0x160E171D),
+        bar = bg.copy(alpha = 0.92f),
         dark = dark, style = style, font = Jk, head = Jk
     )
 }
@@ -161,18 +165,18 @@ fun ThemePicker() {
             val on = Cfg.style == i
             val p = buildPal(P.dark, Cfg.mode == 3, Cfg.accent, i)
             val shape = RoundedCornerShape(if (i == 2) 24.dp else 16.dp)
-            Column(Modifier.weight(1f).pressable(scale = .94f) { Cfg.style = i; Cfg.save() }, horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.weight(1f).pressable(scale = 0.94f) { Cfg.style = i; Cfg.save() }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(
                     Modifier.fillMaxWidth().height(104.dp).clip(shape)
-                        .background(if (i == 1) Brush.linearGradient(listOf(Color(0xFF7C3AED), Color(0xFF06B6D4))) else Brush.linearGradient(listOf(p.bg, p.bg)))
-                        .border(if (on) 2.5.dp else 1.dp, if (on) P.accent else P.rule, shape).padding(10.dp),
+                        .background(if (i == 1) Brush.linearGradient(listOf(p.accent.copy(0.65f), p.indigo.copy(0.65f))) else Brush.linearGradient(listOf(p.bg, p.bg)))
+                        .border(if (on) 2.dp else 1.dp, if (on) P.accent else P.rule, shape).padding(10.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    val inner = RoundedCornerShape(if (i == 2) 20.dp else 10.dp)
+                    val inner = RoundedCornerShape(if (i == 2) 20.dp else 11.dp)
                     Box(
                         Modifier.fillMaxWidth().height(58.dp).then(if (i == 2) Modifier.shadow(8.dp, inner) else Modifier)
                             .clip(inner).background(p.card)
-                            .border(if (i == 2) 3.dp else 1.dp, Color.White.copy(if (i == 0) 0f else .5f), inner)
+                            .border(if (i == 2) 2.dp else 1.dp, Color.White.copy(if (i == 0) 0.1f else 0.45f), inner)
                     )
                     if (on) Glyph(G.Check, p.accent, 22.dp)
                 }
@@ -354,9 +358,10 @@ fun AboutScreen(close: () -> Unit) {
 }
 
 val WHATS_NEW = listOf(
-    "Welcome baru dengan motion grafik",
-    "Kartu muncul dengan efek tilt-in",
-    "Beranda baru dan menu Pembaruan terpisah",
+    "Logo baru Push dengan animasi Kinetic Ascent",
+    "Layar loading APK, Welcome 4 halaman & Login baru",
+    "Transisi halaman, tab bar meluncur & scroll lebih mulus",
+    "Beranda & daftar repo dengan tema obsidian-emerald baru"
 )
 
 /** Daftar poin perubahan, dipakai halaman Tentang dan Pembaruan. */

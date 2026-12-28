@@ -258,88 +258,119 @@ class Pal(
 
 // Liquid Glass: permukaan translusen di atas latar berwarna, tepi spekular, kontras tinggi untuk teks.
 val LightPal = Pal(
-    bg = Color(0xFFF3F4EF), card = Color(0xFFFFFFFF), ink = Color(0xFF101613), mute = Color(0xFF626D68),
-    rule = Color(0x1F3C3C43), accent = Color(0xFF087A66), danger = Color(0xFFFF3B30), green = Color(0xFF34C759),
-    orange = Color(0xFFFF9500), indigo = Color(0xFF0E6E86), fill = Color(0x1F767680), bar = Color(0xEBF3F4EF), dark = false
+    bg = Color(0xFFF4F7F6), card = Color(0xFFFFFFFF), ink = Color(0xFF0E171D), mute = Color(0xFF5D6E79),
+    rule = Color(0x180E171D), accent = Color(0xFF009B72), danger = Color(0xFFD92D20), green = Color(0xFF009B72),
+    orange = Color(0xFFD97706), indigo = Color(0xFF0088B8), fill = Color(0x160E171D), bar = Color(0xEBF4F7F6), dark = false
 )
 val DarkPal = Pal(
-    bg = Color(0xFF0A0F0E), card = Color(0xFF121A18), ink = Color(0xFFFFFFFF), mute = Color(0xFF8A9A95),
-    rule = Color(0x29FFFFFF), accent = Color(0xFF14A085), danger = Color(0xFFFF453A), green = Color(0xFF30D158),
-    orange = Color(0xFFFF9F0A), indigo = Color(0xFF1788A3), fill = Color(0x33767680), bar = Color(0xEB121A18), dark = true
+    bg = Color(0xFF070B0F), card = Color(0xFF10171F), ink = Color(0xFFF2F6F8), mute = Color(0xFF8396A3),
+    rule = Color(0x17FFFFFF), accent = Color(0xFF10E89E), danger = Color(0xFFFF5A52), green = Color(0xFF10E89E),
+    orange = Color(0xFFFFA938), indigo = Color(0xFF00C8FF), fill = Color(0x2890A4B4), bar = Color(0xEB0E151D), dark = true
 )
 val LocalPal = staticCompositionLocalOf { LightPal }
 val P: Pal @Composable @ReadOnlyComposable get() = LocalPal.current
 
-/** Permukaan kartu sesuai tema, sekaligus tilt-in mengikuti scroll. */
+/** Radius sudut adaptif mengikuti gaya tema aktif (Modern, Glass, Clay). */
+fun rad(base: Int): Dp = when (Cfg.style) {
+    1 -> (base + 4).coerceAtMost(32).dp
+    2 -> (base + 8).coerceAtMost(36).dp
+    else -> base.dp
+}
+
+/** Ketebalan garis pemisah tipis sesuai gaya tema aktif. */
+fun ruleW(): Dp = if (Cfg.style == 2) 1.dp else 0.7.dp
+
+/** Permukaan kartu sesuai tema dengan efek kedalaman halus. */
 @Composable
 fun Modifier.glass(shape: Shape, elevation: Dp = 0.dp, strong: Boolean = false): Modifier {
     val base = if (strong) this else this.scrollTilt()
     val dark = P.dark
     return when (Cfg.style) {
-        // Glass: tembus pandang, tepi berkilau. Dialog/sheet dibuat lebih pekat agar terbaca.
         1 -> base.clip(shape)
-            .background(if (strong) P.bg.copy(.92f) else P.card)
-            .border(1.dp, Brush.linearGradient(listOf(Color.White.copy(if (dark) .45f else .9f), Color.White.copy(.08f), Color.White.copy(if (dark) .25f else .6f))), shape)
-        // Clay: bayangan lembut, sorot di kiri atas, lekukan gelap di kanan bawah
-        2 -> base.shadow(10.dp, shape, ambientColor = Color(0xFF4C3D8F), spotColor = Color(0xFF4C3D8F)).clip(shape)
-            .background(if (dark) Color(0xFF343050) else Color(0xFFFBF9FF))
-            .border(3.dp, Brush.linearGradient(listOf(Color.White.copy(if (dark) .22f else 1f), Color.Transparent, Color(0xFF4C3D8F).copy(.28f))), shape)
-        else -> base.clip(shape).background((if (strong) P.bar else P.card).copy(alpha = if (strong) .94f else .7f)).border(1.dp, P.rule, shape)
+            .background(if (strong) P.bg.copy(0.95f) else P.card)
+            .border(
+                1.dp,
+                Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(if (dark) 0.28f else 0.85f),
+                        Color.White.copy(0.05f),
+                        P.accent.copy(if (dark) 0.14f else 0.18f)
+                    )
+                ),
+                shape
+            )
+        2 -> base.shadow(8.dp, shape, ambientColor = P.accent.copy(0.16f), spotColor = Color.Black.copy(0.24f)).clip(shape)
+            .background(P.card)
+            .border(
+                2.dp,
+                Brush.linearGradient(
+                    listOf(
+                        Color.White.copy(if (dark) 0.16f else 0.95f),
+                        Color.Transparent,
+                        Color.Black.copy(if (dark) 0.28f else 0.10f)
+                    )
+                ),
+                shape
+            )
+        else -> base.clip(shape)
+            .background(if (strong) P.bar.copy(alpha = 0.98f) else P.card.copy(alpha = if (dark) 0.94f else 0.98f))
+            .border(0.8.dp, P.rule, shape)
     }
 }
 
 /**
- * Tilt-in dua arah yang murni mengikuti posisi scroll, tanpa timer atau animasi susulan.
- * Kartu hanya miring saat sebagian keluar layar, jadi kartu yang terlihat utuh selalu tegak.
+ * Efek scroll sangat halus di lapisan gambar saja (tanpa memicu rekomposisi).
+ * Kartu hanya miring tipis saat masuk/keluar tepi layar, sehingga scroll terasa 120Hz mulus.
  */
 fun Modifier.scrollTilt(): Modifier = composed {
     if (!Cfg.anim) return@composed Modifier
-    // dibaca di lapisan gambar saja, sehingga scroll tidak memicu rekomposisi
     val tilt = remember { mutableFloatStateOf(0f) }
     Modifier
         .onGloballyPositioned { c ->
-            val screen = c.findRootCoordinates().size.height.toFloat()
+            val root = c.findRootCoordinates()
+            val screen = root.size.height.toFloat().coerceAtLeast(1f)
             val y = c.positionInRoot().y
             val h = c.size.height.toFloat()
-            val zone = minOf(h, screen * .3f).coerceAtLeast(1f)
-            val enter = ((y + h - screen) / zone).coerceIn(0f, 1f)   // tepi bawah
-            val leave = (-y / zone).coerceIn(0f, 1f)                 // tepi atas
+            val zone = minOf(h, screen * 0.22f).coerceAtLeast(1f)
+            val enter = ((y + h - screen) / zone).coerceIn(0f, 1f)
+            val leave = (-y / zone).coerceIn(0f, 1f)
             tilt.floatValue = enter - leave
         }
         .graphicsLayer {
             val k = tilt.floatValue
-            rotationX = 30f * k
-            val z = 1f - .08f * kotlin.math.abs(k)
+            rotationX = 6f * k
+            val z = 1f - 0.025f * kotlin.math.abs(k)
             scaleX = z; scaleY = z
-            alpha = 1f - .25f * kotlin.math.abs(k)
+            alpha = 1f - 0.14f * kotlin.math.abs(k)
             compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
-            cameraDistance = 12f * density
+            cameraDistance = 16f * density
         }
 }
 
-/** Latar layar: Glass dan Clay diberi bulatan warna, tetap buram penuh di bawahnya. */
+/** Latar layar selaras palet merek (obsidian/light neutral + pendar emerald-cyan lembut). */
 fun Modifier.themedBg(): Modifier = composed {
-    val bg = P.bg; val st = Cfg.style; val a = P.accent; val dark = P.dark
+    val bg = P.bg; val st = Cfg.style; val a = P.accent; val b = P.indigo; val dark = P.dark
     Modifier.drawWithCache {
-        val al = if (st == 1) (if (dark) .45f else .40f) else .18f
-        val blobs = if (st == 0) emptyList() else listOf(
-            Triple(a, .05f, .12f), Triple(Color(0xFF8B5CF6), 1f, .45f), Triple(Color(0xFF06B6D4), .1f, .9f)
+        val al = when (st) {
+            1 -> if (dark) 0.26f else 0.22f
+            2 -> if (dark) 0.14f else 0.12f
+            else -> if (dark) 0.10f else 0.07f
+        }
+        val blobs = listOf(
+            Triple(a, 0.12f, 0.08f),
+            Triple(b, 0.94f, 0.42f),
+            Triple(a, 0.18f, 0.92f)
         ).map { (c, x, y) ->
             val o = Offset(size.width * x, size.height * y)
-            o to Brush.radialGradient(listOf(c.copy(al), Color.Transparent), o, (size.width * .8f).coerceAtLeast(1f))
+            val r = (size.width * 0.85f).coerceAtLeast(1f)
+            o to (r to Brush.radialGradient(listOf(c.copy(al), Color.Transparent), o, r))
         }
         onDrawBehind {
             drawRect(bg)
-            blobs.forEach { (o, brush) -> drawCircle(brush, size.width * .8f, o) }
+            blobs.forEach { (o, pair) -> drawCircle(pair.second, pair.first, o) }
         }
     }
 }
-
-/** Radius sudut mengikuti tema: Glass sedikit lebih bulat, Clay paling empuk. */
-fun rad(d: Int): Dp = when (Cfg.style) { 1 -> (d + 4).dp; 2 -> (d + 10).dp; else -> d.dp }
-
-/** Tebal garis pemisah. */
-fun ruleW(): Dp = 0.5.dp
 
 /** Latar polos. */
 @Composable
@@ -387,25 +418,29 @@ fun T(
     textAlign = align, maxLines = max, overflow = TextOverflow.Ellipsis
 )
 
-/** Staggered fade + gentle rise — soft, no bounce, no lag. */
+/** Masuk bertahap lembut (fade + naik halus), benar-benar mengikuti indeks i. */
 @Composable
 fun Modifier.reveal(i: Int = 0): Modifier {
     if (!Cfg.anim) return this
-    var shown by rememberSaveable { mutableStateOf(false) }   // animasi masuk cukup sekali
+    var shown by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        shown = true
+        if (!shown) {
+            if (i > 0) delay((i.coerceAtMost(8) * 45L))
+            shown = true
+        }
     }
-    val a = animateFloatAsState(if (shown) 1f else 0f, tween(240, easing = IosEase), label = "reveal")
+    val a = animateFloatAsState(
+        if (shown) 1f else 0f,
+        tween(360, easing = IosEase),
+        label = "reveal"
+    )
     return this.graphicsLayer {
-        // tilt-in: rebah ke belakang lalu tegak
         val v = a.value
         alpha = v.coerceIn(0f, 1f)
-        rotationX = 38f * (1f - v)
-        rotationZ = -4f * (1f - v)
-        translationY = (1f - v) * 48.dp.toPx()
-        scaleX = .92f + .08f * v; scaleY = scaleX
-        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(.5f, 0f)
-        cameraDistance = 12f * density
+        translationY = (1f - v) * 20.dp.toPx()
+        val z = 0.975f + 0.025f * v
+        scaleX = z; scaleY = z
+        compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
     }
 }
 
@@ -530,10 +565,15 @@ fun ListRow(
 @Composable
 fun EButton(text: String, modifier: Modifier = Modifier.fillMaxWidth(), kind: BK = BK.Primary, enabled: Boolean = true, onClick: () -> Unit) {
     val a by animateFloatAsState(if (enabled) 1f else .4f, tween(200), label = "ba")
-    val bg = when (kind) { BK.Primary -> P.accent; BK.Danger -> P.danger; BK.Tinted -> P.accent.copy(.15f) }
-    Box(modifier.graphicsLayer { alpha = a }.pressable(enabled, onClick = onClick).clip(RoundedCornerShape(rad(12))).background(bg)
+    val bg = when (kind) { BK.Primary -> P.accent; BK.Danger -> P.danger; BK.Tinted -> P.accent.copy(.14f) }
+    val fg = when (kind) {
+        BK.Tinted -> P.accent
+        BK.Danger -> Color.White
+        BK.Primary -> if (bg.red * 0.299f + bg.green * 0.587f + bg.blue * 0.114f > 0.58f) Color(0xFF06130E) else Color.White
+    }
+    Box(modifier.graphicsLayer { alpha = a }.pressable(enabled, onClick = onClick).clip(RoundedCornerShape(rad(14))).background(bg)
         .padding(vertical = 14.dp, horizontal = 22.dp), contentAlignment = Alignment.Center) {
-        T(text, 15, FontWeight.Bold, if (kind == BK.Tinted) P.accent else Color.White, max = 1)
+        T(text, 15, FontWeight.Bold, fg, max = 1)
     }
 }
 
@@ -995,12 +1035,22 @@ fun Root() {
     Box(Modifier.fillMaxSize()) {
     if (reveal) AnimatedContent(
         stage, Modifier.fillMaxSize(),
-        transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(350)) },
+        transitionSpec = {
+            (fadeIn(tween(340, easing = IosEase)) + scaleIn(tween(340, easing = IosEase), initialScale = 0.98f)) togetherWith
+                fadeOut(tween(240, easing = IosEase))
+        },
         label = "stage"
     ) { st ->
         when (st) {
             1 -> Welcome { prefs.edit().putBoolean("w89", true).apply(); stage = 2 }
-            else -> AnimatedContent(user, transitionSpec = { fadeIn(tween(240, easing = SoftEase)) togetherWith fadeOut(tween(140)) }, label = "root") { u ->
+            else -> AnimatedContent(
+                user,
+                transitionSpec = {
+                    (fadeIn(tween(320, easing = IosEase)) + scaleIn(tween(320, easing = IosEase), initialScale = 0.98f)) togetherWith
+                        fadeOut(tween(200, easing = IosEase))
+                },
+                label = "root"
+            ) { u ->
                 if (u == null) Login(loading, err, onRetry = if (err.isNotEmpty() && Vault.has(prefs)) ({ Vault.load(prefs)?.let { login(it) }; Unit }) else null) { login(it) }
                 else Main(u) {
                     // Keluar hanya menghapus akun aktif; bila masih ada akun lain, langsung beralih.
@@ -1017,7 +1067,11 @@ fun Root() {
             }
         }
     }
-    if (adding) {
+    AnimatedVisibility(
+        adding,
+        enter = slideInVertically(tween(IOS_MS, easing = IosEase)) { it / 6 } + fadeIn(tween(240, easing = IosEase)),
+        exit = slideOutVertically(tween(240, easing = IosEase)) { it / 6 } + fadeOut(tween(200, easing = IosEase))
+    ) {
         BackHandler { cancelAdd() }
         Box(Modifier.fillMaxSize().themedBg().pointerInput(Unit) { detectTapGestures { } }) {
             Login(loading, err, onCancel = { cancelAdd() }) { login(it) }
@@ -1137,10 +1191,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                 Box(Modifier.fillMaxSize()) {
                     AnimatedContent(
                         tab, Modifier.fillMaxSize(),
-                        transitionSpec = {
-                            val dir = if (targetState > initialState) 1 else -1
-                            slideInHorizontally(androidx.compose.animation.core.spring(dampingRatio = .9f, stiffness = 300f, visibilityThreshold = androidx.compose.ui.unit.IntOffset(1, 1))) { it * dir } togetherWith slideOutHorizontally(androidx.compose.animation.core.spring(dampingRatio = .9f, stiffness = 300f, visibilityThreshold = androidx.compose.ui.unit.IntOffset(1, 1))) { -it * dir }
-                        },
+                        transitionSpec = { tabNav(targetState > initialState) },
                         label = "tab"
                     ) { t ->
                     holder.SaveableStateProvider(t) {
@@ -1574,17 +1625,22 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
         ) {
             Spacer(Modifier.height(top - 20.dp))
             LargeTitle("Profil")
-            Column(Modifier.fillMaxWidth().reveal(1).glass(RoundedCornerShape(rad(14))).padding(16.dp)) {
+            Column(Modifier.fillMaxWidth().reveal(1).glass(RoundedCornerShape(rad(20))).padding(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(u.s("avatar_url"), rev, shown, 64.dp)
+                    SpinRing(72.dp) {
+                        Avatar(u.s("avatar_url"), rev, shown, 60.dp)
+                    }
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
-                        T(shown, 20, FontWeight.Bold, max = 1)
+                        T(shown, 21, FontWeight.ExtraBold, ls = -0.3f, max = 1)
                         T("@${u.s("login")}", 14, color = P.mute, max = 1)
                     }
                 }
                 if (u.s("bio").isNotEmpty()) T(u.s("bio"), 14, color = P.mute, lh = 20f, modifier = Modifier.padding(top = 12.dp))
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Spacer(Modifier.height(10.dp))
+                Sep(0.dp)
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+                    Stat(total, "repo", Modifier.weight(1f))
                     Stat(u.optInt("followers"), "pengikut", Modifier.weight(1f))
                     Stat(u.optInt("following"), "mengikuti", Modifier.weight(1f))
                 }
@@ -1592,8 +1648,19 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
             AccountsGroup(u.s("login"))
             Group(modifier = Modifier.reveal(3)) {
                 ListRow(
-                    "Pembaruan aplikasi", leading = { IconTile(G.Up, P.green) },
-                    trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) }, onClick = onUpdate
+                    "Pembaruan aplikasi",
+                    sub = if (upd != null) "Build ${upd.code} tersedia" else "Versi $APP_VER (terbaru)",
+                    leading = { IconTile(G.Up, if (upd != null) P.orange else P.green) },
+                    trailing = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (upd != null) {
+                                Box(Modifier.size(8.dp).clip(CircleShape).background(P.orange))
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Glyph(G.Next, P.mute.copy(.6f), 14.dp)
+                        }
+                    },
+                    onClick = onUpdate
                 )
             }
             Group(modifier = Modifier.reveal(4)) {

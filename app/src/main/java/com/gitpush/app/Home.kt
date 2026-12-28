@@ -186,39 +186,79 @@ fun HomeTab(
 private fun Header(text: String) =
     T(text, 13, FontWeight.SemiBold, P.mute, max = 1, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
 
-/** Kartu utama: gradasi, gelombang bergerak, orbit, dan parallax saat digulir. */
+/** Kartu utama: gradasi emerald-obsidian lembut, pendar halus, dan parallax saat digulir. */
 @Composable
 private fun Hero(name: String, avatar: String, rev: Int, total: Int, week: Int, synced: String, scroll: ScrollState) {
     val hour = remember(synced) { LocalTime.now().hour }
     val greet = when (hour) { in 4..10 -> "Selamat pagi"; in 11..14 -> "Selamat siang"; in 15..17 -> "Selamat sore"; else -> "Selamat malam" }
+    val shift = (scroll.value * 0.14f).coerceAtMost(24f)
+    val a = P.accent; val b = P.indigo
+    val dark = P.dark
+    val cardShape = RoundedCornerShape(rad(24))
+    val heroStart = if (dark) Color(0xFF0E1C1A) else Color(0xFF0D2B27)
+    val heroEnd = if (dark) Color(0xFF0B1622) else Color(0xFF0B2738)
+
     Column(Modifier.fillMaxWidth().reveal(0)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                T(greet, 15, color = P.mute, max = 1)
-                T(name, 32, FontWeight.ExtraBold, ls = -0.8f, max = 1)
+                T(greet, 14, FontWeight.Medium, P.mute, max = 1)
+                T(name, 30, FontWeight.ExtraBold, ls = -0.8f, max = 1)
             }
-            Avatar(avatar, rev, name, 52.dp)
+            SpinRing(58.dp) {
+                Avatar(avatar, rev, name, 48.dp)
+            }
         }
         Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFFCCFF00)).padding(20.dp)) {
-            listOf("$total" to "repository", "$week" to "aktif minggu ini").forEach { (n, label) ->
-                Column(Modifier.weight(1f)) {
-                    T(n, 40, FontWeight.ExtraBold, Color.Black, ls = -1.5f, max = 1)
-                    T(label, 13, FontWeight.SemiBold, Color.Black.copy(.65f), max = 1)
+        Box(
+            Modifier.fillMaxWidth()
+                .graphicsLayer { translationY = shift }
+                .clip(cardShape)
+                .background(Brush.linearGradient(listOf(heroStart, heroEnd)))
+        ) {
+            Canvas(Modifier.matchParentSize()) {
+                val c1 = Offset(size.width * 0.92f, size.height * 0.12f)
+                val c2 = Offset(size.width * 0.10f, size.height * 0.95f)
+                drawCircle(Brush.radialGradient(listOf(a.copy(0.32f), Color.Transparent), c1, size.width * 0.65f), size.width * 0.65f, c1)
+                drawCircle(Brush.radialGradient(listOf(b.copy(0.24f), Color.Transparent), c2, size.width * 0.52f), size.width * 0.52f, c2)
+            }
+            Column(
+                Modifier.fillMaxWidth()
+                    .background(Color.Transparent)
+                    .padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AppIcon(24.dp)
+                        Spacer(Modifier.width(8.dp))
+                        T("Ringkasan GitHub", 13, FontWeight.SemiBold, Color.White.copy(0.84f), max = 1)
+                    }
+                    LivePill(synced, onDark = true)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    listOf(countUp(total) to "repository", countUp(week) to "aktif minggu ini").forEach { (n, label) ->
+                        Column(Modifier.weight(1f)) {
+                            T("$n", 38, FontWeight.ExtraBold, Color.White, ls = -1.4f, max = 1)
+                            T(label, 12, FontWeight.Medium, Color.White.copy(0.68f), max = 1)
+                        }
+                    }
                 }
             }
         }
-        Spacer(Modifier.height(10.dp))
-        LivePill(synced, onDark = false)
     }
 }
 
 @Composable
 private fun MenuTile(title: String, sub: String, g: G, c: Color, modifier: Modifier, onClick: () -> Unit) {
-    Column(modifier.pressable(scale = .95f) { onClick() }.glass(RoundedCornerShape(22.dp)).padding(16.dp)) {
-        IconTile(g, c, 40.dp)
+    Column(modifier.pressable(scale = 0.955f) { onClick() }.glass(RoundedCornerShape(rad(20))).padding(16.dp)) {
+        IconTile(g, c, 38.dp)
         Spacer(Modifier.height(14.dp))
-        T(title, 16, FontWeight.Bold, max = 1)
+        T(title, 15, FontWeight.Bold, max = 1)
+        Spacer(Modifier.height(2.dp))
         T(sub, 12, color = P.mute, max = 1)
     }
 }
@@ -377,7 +417,10 @@ private fun Carousel(list: List<JSONObject>, onBrowse: (JSONObject) -> Unit, onP
                 Spacer(Modifier.height(10.dp))
                 Box(
                     Modifier.pressable(scale = .92f) { onPush(r) }.clip(CircleShape).background(P.accent).padding(horizontal = 16.dp, vertical = 7.dp)
-                ) { T("Push", 13, FontWeight.Bold, Color.White, max = 1) }
+                ) {
+                    val fg = if (P.accent.red * 0.299f + P.accent.green * 0.587f + P.accent.blue * 0.114f > 0.58f) Color(0xFF06130E) else Color.White
+                    T("Push", 13, FontWeight.Bold, fg, max = 1)
+                }
             }
         }
     }

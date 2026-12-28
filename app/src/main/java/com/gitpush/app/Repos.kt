@@ -31,7 +31,7 @@ import java.time.Instant
 import kotlin.math.PI
 import kotlin.math.sin
 
-/** Kartu repo: orbit warna bahasa, cahaya yang bernapas, dan berkas tepi untuk repo yang baru di-push. */
+/** Kartu repo bersih & ringan untuk scroll 120Hz yang mulus. */
 @Composable
 fun RepoCard(r: JSONObject, onBrowse: () -> Unit, onPush: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
     val lang = r.s("language")
@@ -41,39 +41,40 @@ fun RepoCard(r: JSONObject, onBrowse: () -> Unit, onPush: () -> Unit, onDelete: 
     val hot = remember(pushed) {
         runCatching { System.currentTimeMillis() - Instant.parse(pushed).toEpochMilli() < 86_400_000L }.getOrDefault(false)
     }
-    val ph = loopPhase(4200)
+    val btnFg = if (P.accent.red * 0.299f + P.accent.green * 0.587f + P.accent.blue * 0.114f > 0.58f) Color(0xFF06130E) else Color.White
     Column(
         modifier.fillMaxWidth().padding(bottom = 12.dp)
-            .glass(RoundedCornerShape(rad(14)))
+            .glass(RoundedCornerShape(rad(18)))
             .drawBehind {
-                val breathe = .5f + .5f * sin(ph.value * TAU)
-                val at = Offset(size.width, 0f)
-                val reach = size.width * (.45f + .10f * breathe)
-                drawCircle(Brush.radialGradient(listOf(tint.copy(.14f + .10f * breathe), Color.Transparent), at, reach), reach, at)
-                drawRect(Brush.verticalGradient(listOf(tint, tint.copy(.25f))), Offset.Zero, Size(4.dp.toPx(), size.height))
+                val at = Offset(size.width * 0.96f, 0f)
+                drawCircle(
+                    Brush.radialGradient(listOf(tint.copy(if (P.dark) 0.14f else 0.10f), Color.Transparent), at, size.width * 0.45f),
+                    size.width * 0.45f, at
+                )
             }
-            .pressable(hl = true, onClick = onBrowse).padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 12.dp)
+            .pressable(hl = true, onClick = onBrowse)
+            .padding(horizontal = 16.dp, vertical = 14.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(46.dp), contentAlignment = Alignment.Center) {
-                Canvas(Modifier.matchParentSize()) {
-                    val w = 2.dp.toPx()
-                    drawCircle(tint.copy(.16f))
-                    drawArc(tint, ph.value * 360f, 100f, false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
-                }
-                Glyph(if (locked) G.Lock else G.Folder, tint, 22.dp, filled = true)
+            Box(
+                Modifier.size(42.dp).clip(RoundedCornerShape(rad(12))).background(tint.copy(0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Glyph(if (locked) G.Lock else G.Folder, tint, 20.dp, filled = true)
             }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                T(r.s("name"), 17, FontWeight.Bold, max = 1)
+                T(r.s("name"), 16, FontWeight.Bold, max = 1)
                 T(listOf(lang, ago(pushed)).filter { it.isNotEmpty() }.joinToString(" · "), 12, color = P.mute, max = 1)
             }
-            if (hot) Box(Modifier.clip(CircleShape).background(P.green.copy(.16f)).padding(horizontal = 9.dp, vertical = 4.dp)) {
+            if (hot) Box(Modifier.clip(CircleShape).background(P.green.copy(0.15f)).padding(horizontal = 9.dp, vertical = 4.dp)) {
                 T("Baru", 11, FontWeight.Bold, P.green, max = 1)
             }
         }
-        if (r.s("description").isNotEmpty()) T(r.s("description"), 13, color = P.mute, lh = 18f, max = 2, modifier = Modifier.padding(top = 8.dp))
-        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (r.s("description").isNotEmpty()) {
+            T(r.s("description"), 13, color = P.mute, lh = 18f, max = 2, modifier = Modifier.padding(top = 9.dp))
+        }
+        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             T(
                 listOf(
                     if (locked) "Privat" else "Publik",
@@ -83,12 +84,12 @@ fun RepoCard(r: JSONObject, onBrowse: () -> Unit, onPush: () -> Unit, onDelete: 
                 12, color = P.mute, max = 1, modifier = Modifier.weight(1f)
             )
             ELink("Hapus", P.mute, size = 13) { onDelete() }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(10.dp))
             Box(
-                Modifier.pressable(scale = .9f, onClick = onPush).clip(CircleShape)
+                Modifier.pressable(scale = 0.92f, onClick = onPush).clip(CircleShape)
                     .background(Brush.horizontalGradient(listOf(P.accent, P.indigo)))
                     .padding(horizontal = 18.dp, vertical = 8.dp)
-            ) { T("Push", 13, FontWeight.Bold, Color.White, max = 1) }
+            ) { T("Push", 13, FontWeight.Bold, btnFg, max = 1) }
         }
     }
 }

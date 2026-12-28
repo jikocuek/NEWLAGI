@@ -55,8 +55,9 @@ fun PushStep(n: Int, title: String, done: Boolean, modifier: Modifier = Modifier
                 if (done) drawCircle(dot) else drawCircle(dot, size.minDimension / 2 - 1.dp.toPx(), style = Stroke(2.dp.toPx()))
                 if (done) {
                     val s = size.width
-                    drawLine(Color.White, Offset(s * .28f, s * .52f), Offset(s * .43f, s * .67f), 2.dp.toPx(), StrokeCap.Round)
-                    drawLine(Color.White, Offset(s * .43f, s * .67f), Offset(s * .73f, s * .36f), 2.dp.toPx(), StrokeCap.Round)
+                    val chk = if (a.luminance() > 0.58f) Color(0xFF06130E) else Color.White
+                    drawLine(chk, Offset(s * .28f, s * .52f), Offset(s * .43f, s * .67f), 2.2.dp.toPx(), StrokeCap.Round)
+                    drawLine(chk, Offset(s * .43f, s * .67f), Offset(s * .73f, s * .36f), 2.2.dp.toPx(), StrokeCap.Round)
                 }
             }
             Spacer(Modifier.width(10.dp))

@@ -1,3 +1,4 @@
-- Welcome baru dengan motion grafik
-- Kartu muncul dengan efek tilt-in
-- Beranda baru dan menu Pembaruan terpisah
+- Logo baru Push dengan animasi Kinetic Ascent
+- Layar loading APK, Welcome 4 halaman & Login baru
+- Transisi halaman, tab bar meluncur & scroll lebih mulus
+- Beranda & daftar repo dengan tema obsidian-emerald baru
