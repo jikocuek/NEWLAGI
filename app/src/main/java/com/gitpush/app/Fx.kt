@@ -117,6 +117,7 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit) {
                 items.forEachIndexed { i, (label, glyph) ->
                     val on = tab == i
                     val fg = if (on) P.accent else P.mute
+                    val pop by animateFloatAsState(if (on) 1.18f else 1f, spring(dampingRatio = 0.4f, stiffness = 500f), label = "pop$i")
                     Column(
                         Modifier.weight(1f).height(64.dp).pressable(scale = 0.94f) {
                             if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -125,7 +126,7 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Glyph(glyph, fg, 22.dp, filled = on)
+                        Glyph(glyph, fg, 22.dp, filled = on, modifier = Modifier.graphicsLayer { scaleX = pop; scaleY = pop })
                         Spacer(Modifier.height(4.dp))
                         T(label, 11, if (on) FontWeight.Bold else FontWeight.Medium, fg, max = 1)
                     }

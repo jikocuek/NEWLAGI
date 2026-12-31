@@ -1,8 +1,4 @@
-- Navbar baru bergaya sliding bar
-- Kartu Beranda sejajar dan dikelompokkan (Menu, Ringkasan)
-- Judul notifikasi tidak lagi menulis "Push selesai" saat push gagal atau saat hanya mengunduh
-- APK pembaruan yang tidak lengkap ditolak
-- Folder atau file yang tidak terbaca tidak lagi membuat aplikasi force close
-- Semua branch tampil (sebelumnya maksimal 100)
-- Cache gambar aman dipakai bersamaan
-- Sisa unduhan gagal dihapus di Android lama
+- Error build di Repos.kt dan Welcome.kt diperbaiki
+- Konfeti saat push berhasil
+- Ikon navbar memantul saat dipilih
+- Kartu tips di Beranda (ketuk untuk ganti)

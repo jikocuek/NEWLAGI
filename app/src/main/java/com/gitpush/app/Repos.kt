@@ -42,13 +42,14 @@ fun RepoCard(r: JSONObject, onBrowse: () -> Unit, onPush: () -> Unit, onDelete: 
         runCatching { System.currentTimeMillis() - Instant.parse(pushed).toEpochMilli() < 86_400_000L }.getOrDefault(false)
     }
     val btnFg = if (P.accent.red * 0.299f + P.accent.green * 0.587f + P.accent.blue * 0.114f > 0.58f) Color(0xFF06130E) else Color.White
+    val glow = if (P.dark) 0.14f else 0.10f
     Column(
         modifier.fillMaxWidth().padding(bottom = 12.dp)
             .glass(RoundedCornerShape(rad(18)))
             .drawBehind {
                 val at = Offset(size.width * 0.96f, 0f)
                 drawCircle(
-                    Brush.radialGradient(listOf(tint.copy(if (P.dark) 0.14f else 0.10f), Color.Transparent), at, size.width * 0.45f),
+                    Brush.radialGradient(listOf(tint.copy(glow), Color.Transparent), at, size.width * 0.45f),
                     size.width * 0.45f, at
                 )
             }

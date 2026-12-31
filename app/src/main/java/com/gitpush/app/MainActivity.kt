@@ -1212,6 +1212,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                     }
                 }
                 Box(Modifier.align(Alignment.BottomCenter)) { TabBar(tab) { tab = it } }
+                Confetti()
             }
         }
         BackHandler(enabled = screen == 0 && browse == null && tab != 0) { tab = 0 }

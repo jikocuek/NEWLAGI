@@ -89,11 +89,11 @@ fun Welcome(onDone: () -> Unit) {
     Box(Modifier.fillMaxSize()) {
         Aurora(Modifier.fillMaxSize())
 
+        val accent = P.accent
+        val second = P.indigo
         // Lapisan dekoratif halus bergerak mengikuti geseran halaman (parallax)
         Canvas(Modifier.fillMaxSize()) {
             val offset = (pager.currentPage + pager.currentPageOffsetFraction) / (Slides.size - 1).toFloat()
-            val accent = P.accent
-            val second = P.indigo
             repeat(10) { i ->
                 val depth = 1 + i % 3
                 val px = size.width * (((i * 0.37f) - offset * 0.18f * depth) % 1f + 1f) % size.width
