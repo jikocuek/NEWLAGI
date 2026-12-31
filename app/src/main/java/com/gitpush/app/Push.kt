@@ -132,6 +132,7 @@ object Push {
             vm.skipped = if (vm.items.isEmpty()) 0 else vm.skipped + removed
         }
         if (commitOk && failed.isEmpty()) vm.sync = false   // sinkron berlaku sekali saja
+        if (ok > 0) History.add(ctx, full, br, ok)
         if (ok > 0) { vm.resultUrl = "https://github.com/$full/tree/$br"; if (Cfg.haptic) runCatching { buzz() } }
         val watchSha = newSha
                 if (watchSha != null) {

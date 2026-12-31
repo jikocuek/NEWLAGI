@@ -107,6 +107,7 @@ fun HomeTab(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Hero(name, u.s("avatar_url"), rev, repos.size, week, synced, scroll)
+            HistoryCard()
             if (loading) Loader(Modifier.fillMaxWidth().height(3.dp))
             if (err.isNotEmpty()) {
                 T(err, 13, color = P.danger)
@@ -116,17 +117,17 @@ fun HomeTab(
             Column(Modifier.reveal(1), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 T("Menu", 13, FontWeight.SemiBold, P.mute, max = 1, modifier = Modifier.padding(start = 4.dp))
                 Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MenuTile("Push file", "Kirim ke repo", G.Up, P.accent, Modifier.weight(1f).fillMaxHeight()) { onPush(null) }
+                    MenuTile("Push file", "", G.Up, P.accent, Modifier.weight(1f).fillMaxHeight()) { onPush(null) }
                     MenuTile("Repository", "${repos.size} repo", G.Folder, P.green, Modifier.weight(1f).fillMaxHeight()) { onRepos() }
                 }
                 Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MenuTile("Repo baru", "Buat dari HP", G.Doc, P.orange, Modifier.weight(1f).fillMaxHeight()) { onCreate() }
+                    MenuTile("Repo baru", "", G.Doc, P.orange, Modifier.weight(1f).fillMaxHeight()) { onCreate() }
                     MenuTile("Pembaruan", if (upd != null) "Build ${upd.code} tersedia" else "Versi $APP_VER", G.Bolt,
                         if (upd != null) P.danger else P.accent, Modifier.weight(1f).fillMaxHeight()) { onUpdate() }
                 }
                 Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MenuTile("Pengaturan", "Tampilan", G.Gear, P.mute, Modifier.weight(1f).fillMaxHeight()) { onSettings() }
-                    MenuTile("Tentang", "Apa yang baru", G.Info, P.mute, Modifier.weight(1f).fillMaxHeight()) { onAbout() }
+                    MenuTile("Pengaturan", "", G.Gear, P.mute, Modifier.weight(1f).fillMaxHeight()) { onSettings() }
+                    MenuTile("Tentang", "", G.Info, P.mute, Modifier.weight(1f).fillMaxHeight()) { onAbout() }
                 }
             }
 
@@ -264,7 +265,7 @@ private fun MenuTile(title: String, sub: String, g: G, c: Color, modifier: Modif
         Spacer(Modifier.height(14.dp))
         T(title, 15, FontWeight.Bold, max = 1)
         Spacer(Modifier.height(2.dp))
-        T(sub, 12, color = P.mute, max = 1)
+        if (sub.isNotEmpty()) T(sub, 12, color = P.mute, max = 1)
     }
 }
 

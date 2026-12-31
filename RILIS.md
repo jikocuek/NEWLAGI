@@ -1,3 +1,1 @@
-- Tema kaca: kartu dan navbar transparan
-- Animasi menyatu navbar lebih mulus
-- Welcome dengan motion grafis, login beranimasi
+- Welcome dan login dibuat lebih tenang dan profesional

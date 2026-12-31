@@ -89,7 +89,7 @@ fun Aurora(modifier: Modifier = Modifier) {
     val t = if (Cfg.anim) rememberInfiniteTransition(label = "au").animateFloat(
         0f, (2 * PI).toFloat(), infiniteRepeatable(tween(14000, easing = LinearEasing)), label = "aut"
     ) else null
-    val a = P.accent; val bg = P.bg; val al = if (P.dark) 0.36f else 0.28f
+    val a = P.accent; val bg = P.bg; val al = if (P.dark) 0.18f else 0.12f
     Canvas(modifier) {
         val v = t?.value ?: 0f
         drawRect(bg)

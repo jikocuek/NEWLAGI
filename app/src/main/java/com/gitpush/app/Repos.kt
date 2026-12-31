@@ -33,7 +33,7 @@ import kotlin.math.sin
 
 /** Kartu repo bersih & ringan untuk scroll 120Hz yang mulus. */
 @Composable
-fun RepoCard(r: JSONObject, onBrowse: () -> Unit, onPush: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+fun RepoCard(r: JSONObject, onBrowse: () -> Unit, onPush: () -> Unit, onDelete: () -> Unit, onRename: () -> Unit, modifier: Modifier = Modifier) {
     val lang = r.s("language")
     val tint = if (lang.isNotEmpty()) langColor(lang) else P.accent
     val locked = r.optBoolean("private")
@@ -84,6 +84,8 @@ fun RepoCard(r: JSONObject, onBrowse: () -> Unit, onPush: () -> Unit, onDelete: 
                 ).joinToString("  ·  "),
                 12, color = P.mute, max = 1, modifier = Modifier.weight(1f)
             )
+            ELink("Ubah", P.mute, size = 13) { onRename() }
+            Spacer(Modifier.width(6.dp))
             ELink("Hapus", P.mute, size = 13) { onDelete() }
             Spacer(Modifier.width(10.dp))
             Box(
@@ -98,7 +100,7 @@ fun RepoCard(r: JSONObject, onBrowse: () -> Unit, onPush: () -> Unit, onDelete: 
 @Composable
 fun ReposTab(
     repos: List<JSONObject>, loading: Boolean, err: String, reload: () -> Unit,
-    onBrowse: (JSONObject) -> Unit, onPush: (JSONObject) -> Unit, onDelete: (JSONObject) -> Unit, onCreate: () -> Unit
+    onBrowse: (JSONObject) -> Unit, onPush: (JSONObject) -> Unit, onDelete: (JSONObject) -> Unit, onCreate: () -> Unit, onRename: (JSONObject) -> Unit
 ) {
     var q by rememberSaveable { mutableStateOf("") }
     var filter by rememberSaveable { mutableIntStateOf(0) }   // 0 semua, 1 publik, 2 privat
@@ -153,7 +155,7 @@ fun ReposTab(
             if (loading && repos.isEmpty()) items(3) { Box(Modifier.padding(bottom = 12.dp)) { Skeleton(Modifier.fillMaxWidth().height(120.dp)) } }
             itemsIndexed(list, key = { _, r -> r.optLong("id") }) { i, r ->
                 val id = r.optLong("id")
-                RepoCard(r, { onBrowse(r) }, { onPush(r) }, { onDelete(r) }, Modifier.animateItem())
+                RepoCard(r, { onBrowse(r) }, { onPush(r) }, { onDelete(r) }, { onRename(r) }, Modifier.animateItem())
             }
         }
     }

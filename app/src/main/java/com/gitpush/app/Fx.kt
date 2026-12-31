@@ -1,5 +1,15 @@
 package com.gitpush.app
 
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.BlurEffect
+import androidx.compose.ui.graphics.rememberGraphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.layer.GraphicsLayer
+import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
@@ -125,7 +135,11 @@ object NavScroll : NestedScrollConnection {
 }
 
 @Composable
-fun TabBar(tab: Int, onTab: (Int) -> Unit) {
+fun TabBar(tab: Int, back: GraphicsLayer, backPos: Offset, onTab: (Int) -> Unit) {
+    val glassLayer = rememberGraphicsLayer()
+    var barPos by remember { mutableStateOf(Offset.Zero) }
+    val bgColor = P.bg
+    val canBlur = Build.VERSION.SDK_INT >= 31
     val haptic = LocalHapticFeedback.current
     val items = listOf("Beranda" to G.Home, "Repo" to G.Folder, "Push" to G.Up, "Profil" to G.Person)
     val mini = NavState.mini
@@ -138,8 +152,18 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit) {
     ) {
         val slot = (maxWidth - 12.dp) / items.size
         Row(
-            Modifier.clip(CircleShape)
-                .background(if (dark) Color(0xFF1C2126).copy(0.68f) else Color.White.copy(0.66f))
+            Modifier.onGloballyPositioned { barPos = it.positionInRoot() }.clip(CircleShape)
+                .drawBehind {
+                    if (canBlur) {
+                        glassLayer.renderEffect = BlurEffect(48f, 48f, TileMode.Clamp)
+                        glassLayer.record(IntSize(size.width.toInt(), size.height.toInt())) {
+                            drawRect(bgColor)
+                            translate(backPos.x - barPos.x, backPos.y - barPos.y) { drawLayer(back) }
+                        }
+                        drawLayer(glassLayer)
+                    }
+                }
+                .background(if (dark) Color(0xFF1C2126).copy(if (canBlur) 0.5f else 0.86f) else Color.White.copy(if (canBlur) 0.48f else 0.86f))
                 .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(if (dark) 0.34f else 1f), Color.White.copy(0.06f))), CircleShape)
                 .padding(6.dp)
         ) {

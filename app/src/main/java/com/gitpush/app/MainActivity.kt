@@ -2,6 +2,8 @@
 
 package com.gitpush.app
 
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.findRootCoordinates
@@ -325,7 +327,7 @@ fun Modifier.scrollTilt(): Modifier = composed {
 fun Modifier.themedBg(): Modifier = composed {
     val bg = P.bg; val st = Cfg.style; val a = P.accent; val b = P.indigo; val dark = P.dark
     Modifier.drawWithCache {
-        val al = if (dark) 0.30f else 0.24f
+        val al = if (dark) 0.14f else 0.10f
         val blobs = listOf(
             Triple(a, 0.12f, 0.08f),
             Triple(b, 0.94f, 0.42f),
@@ -1143,6 +1145,15 @@ fun Main(u: JSONObject, logout: () -> Unit) {
 
     if (createDlg) CreateRepoDialog({ createDlg = false }, { tab = 1; reload() })
 
+    var renRepo by remember { mutableStateOf<JSONObject?>(null) }
+    renRepo?.let { r ->
+        RenameRepoDialog(r, onDismiss = { renRepo = null }) { new ->
+            val full = r.s("full_name")
+            repos = repos.map { if (it.s("full_name") == full) new else it }
+            if (sel?.s("full_name") == full) sel = new
+            renRepo = null
+        }
+    }
     delRepo?.let { r ->
         DeleteRepoDialog(r, onDismiss = { delRepo = null }) {
             val full = r.s("full_name")
@@ -1154,13 +1165,17 @@ fun Main(u: JSONObject, logout: () -> Unit) {
 
     val holder = rememberSaveableStateHolder()
     Box(Modifier.fillMaxSize()) {
+        val back = rememberGraphicsLayer()
+        var backPos by remember { mutableStateOf(Offset.Zero) }
         Backdrop()
         AnimatedContent(browse, transitionSpec = { iosNav(targetState != null, if (targetState != null) 1f else 0f) }, label = "browse") { b ->
             if (b != null) Box(Modifier.fillMaxSize().themedBg()) { RepoDetail(b, "Kembali") { browse = null } }
             else Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize()) {
                     AnimatedContent(
-                        tab, Modifier.fillMaxSize().nestedScroll(NavScroll),
+                        tab, Modifier.fillMaxSize().nestedScroll(NavScroll)
+                            .onGloballyPositioned { backPos = it.positionInRoot() }
+                            .drawWithContent { back.record { this@drawWithContent.drawContent() }; drawLayer(back) },
                         transitionSpec = { tabNav(targetState > initialState) },
                         label = "tab"
                     ) { t ->
@@ -1172,7 +1187,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                                 upd = newVer, onUpdate = { updateBack = 0; screen = 3 },
                                 onSettings = { screen = 1 }, onAbout = { aboutBack = 0; screen = 2 })
                             1 -> ReposTab(repos, loading, err, ::reload, onBrowse = { browse = it },
-                                onPush = { sel = it; tab = 2 }, onDelete = { delRepo = it }, onCreate = { createDlg = true })
+                                onPush = { sel = it; tab = 2 }, onDelete = { delRepo = it }, onCreate = { createDlg = true }, onRename = { renRepo = it })
                             2 -> PushTab(repos, sel, { sel = it }, vm, scope)
                             else -> ProfileTab(me, rev, repos.size, synced, logout,
                                 onSettings = { screen = 1 }, onAbout = { aboutBack = 0; screen = 2 },
@@ -1181,7 +1196,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                     }
                     }
                 }
-                Box(Modifier.align(Alignment.BottomCenter)) { TabBar(tab) { tab = it } }
+                Box(Modifier.align(Alignment.BottomCenter)) { TabBar(tab, back, backPos) { tab = it } }
             }
         }
         BackHandler(enabled = screen == 0 && browse == null && tab != 0) { tab = 0 }
@@ -1501,7 +1516,7 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
             }
 
             PushStep(2, "Tentukan tujuan", full != null, Modifier.reveal(2)) {
-            Group(footer = "Folder kosong berarti langsung ke root repository.") {
+            Group(footer = null) {
                 Selector("Repository", full ?: "Pilih", repos.map { it.s("full_name") }) { n ->
                     repos.firstOrNull { it.s("full_name") == n }?.let(onSel)
                 }
@@ -1646,7 +1661,7 @@ fun ProfileTab(u: JSONObject, rev: Int, total: Int, synced: String, logout: () -
                     trailing = { Glyph(G.Next, P.mute.copy(.6f), 14.dp) }, onClick = onAbout
                 )
             }
-            Group(footer = "Push $APP_VER · Token tersimpan terenkripsi di perangkat ini.", modifier = Modifier) {
+            Group(footer = null, modifier = Modifier) {
                 Box(Modifier.fillMaxWidth().pressable(hl = true) { logout() }.padding(vertical = 14.dp), contentAlignment = Alignment.Center) {
                     T("Keluar", 17, FontWeight.Medium, P.danger)
                 }

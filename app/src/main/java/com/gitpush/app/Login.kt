@@ -104,14 +104,14 @@ fun Login(
     val guideRot by animateFloatAsState(if (showGuide) 90f else 0f, tween(220, easing = IosEase), label = "gr")
 
     val enter = remember { Animatable(if (Cfg.anim) 0f else 1f) }
-    LaunchedEffect(Unit) { enter.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = 90f)) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, tween(500, easing = IosEase)) }
 
     Box(Modifier.fillMaxSize()) {
         Aurora(Modifier.fillMaxSize())
 
         Column(
             Modifier.fillMaxSize().graphicsLayer {
-                alpha = enter.value.coerceIn(0f, 1f); translationY = (1f - enter.value) * 90.dp.toPx()
+                alpha = enter.value.coerceIn(0f, 1f); translationY = (1f - enter.value) * 24.dp.toPx()
             }.statusBarsPadding().navigationBarsPadding().imePadding()
                 .rubberBand().verticalScroll(scroll)
                 .padding(horizontal = 24.dp, vertical = 14.dp),
@@ -127,7 +127,7 @@ fun Login(
             }
 
             Spacer(Modifier.height(12.dp))
-            LogoHero(112.dp, showHalo = true)
+            LogoHero(80.dp, showHalo = false)
             Spacer(Modifier.height(22.dp))
 
             // Judul & subtitle
@@ -366,12 +366,6 @@ fun Login(
                 openUrl(ctx, TOKEN_URL)
             }
 
-            Spacer(Modifier.height(18.dp))
-            T(
-                "Token hanya disimpan terenkripsi di perangkat ini.\nPush v$APP_VER · oleh $DEV_NAME",
-                12, color = P.mute.copy(0.75f), align = TextAlign.Center, lh = 18f,
-                modifier = Modifier.padding(bottom = 12.dp)
-            )
         }
     }
 }

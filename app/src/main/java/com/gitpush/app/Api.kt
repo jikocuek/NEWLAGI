@@ -83,6 +83,7 @@ object Api {
         }
     }.getOrNull()?.also { imgCache[url] = it }
     fun deleteRepo(full: String) { call("DELETE", "$B/repos/$full") }
+    fun renameRepo(full: String, name: String) = JSONObject(call("PATCH", "$B/repos/$full", JSONObject().put("name", name)))
     fun createRepo(n: String, d: String, priv: Boolean) = JSONObject(call("POST", "$B/user/repos",
         JSONObject().put("name", n).put("description", d).put("private", priv).put("auto_init", true)))
     fun branches(full: String): List<String> {

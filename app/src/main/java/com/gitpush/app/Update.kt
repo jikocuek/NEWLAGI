@@ -339,7 +339,7 @@ fun UpdateScreen(login: String, close: () -> Unit) {
             // Info singkat
             Group(
                 header = "Catatan",
-                footer = "APK baru memakai applicationId dan keystore yang sama, jadi Android memasangnya sebagai upgrade di tempat."
+                footer = null
             ) {
                 Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
                     T(

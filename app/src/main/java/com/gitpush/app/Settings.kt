@@ -261,7 +261,7 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit, onUpda
             // —— Tema & Aksen ——
             Group(
                 header = "Tema",
-                footer = "AMOLED memakai hitam pekat, hemat baterai di layar OLED.",
+                footer = null,
                 modifier = Modifier.reveal(1)
             ) {
                 Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -281,11 +281,7 @@ fun SettingsScreen(login: String, close: () -> Unit, onAbout: () -> Unit, onUpda
             // —— Gaya tampilan ——
             Group(
                 header = "Pilihan tema",
-                footer = when (Cfg.style) {
-                    1 -> "Glassmorphism: kartu kaca tembus pandang di atas warna bergradasi."
-                    2 -> "Claymorphism: bentuk empuk dan timbul seperti tanah liat."
-                    else -> "iOS: bersih dan lembut dengan sudut membulat."
-                },
+                footer = null,
                 modifier = Modifier.reveal(2)
             ) { ThemePicker() }
 
@@ -332,14 +328,8 @@ fun AboutScreen(close: () -> Unit) {
                 Spacer(Modifier.height(14.dp))
                 T("Push", 32, FontWeight.ExtraBold, ls = -0.8f)
                 T("Versi $APP_VER · build $code", 14, color = P.mute)
-                Spacer(Modifier.height(10.dp))
-                T("Push file dan folder ke GitHub langsung dari ponsel.", 15, color = P.mute, align = TextAlign.Center, lh = 22f)
             }
             Group(header = "Apa yang baru di $APP_VER", modifier = Modifier.reveal(1)) { NewList(WHATS_NEW) }
-            Group(header = "Tentang", modifier = Modifier.reveal(2)) {
-                T("Push mengirim file, folder, atau ZIP dari HP ke repository GitHub dalam satu commit, tanpa komputer. Token tersimpan terenkripsi di perangkat.",
-                    15, lh = 22f, modifier = Modifier.fillMaxWidth().padding(16.dp))
-            }
             Group(header = "Fitur", modifier = Modifier.reveal(3)) {
                 ListRow("Push file, folder, dan ZIP", leading = { IconTile(G.Up, P.accent) })
                 Sep(58.dp)
@@ -385,7 +375,7 @@ fun UpdatePrefs(login: String) {
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
             Group(
                 header = "Atur pembaruan",
-                footer = "APK baru menimpa yang lama di tempat (paket & tanda tangan sama). Data dan login tetap aman.",
+                footer = null,
                 modifier = Modifier
             ) {
                 FieldRow("Sumber", Cfg.updateRepo, { Cfg.updateRepo = it.trim(); Cfg.save() }, updateSource("", login), mono = true)
