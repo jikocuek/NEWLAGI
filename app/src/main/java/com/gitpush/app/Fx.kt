@@ -1,5 +1,9 @@
 package com.gitpush.app
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.unit.lerp
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -126,34 +130,35 @@ fun TabBar(tab: Int, onTab: (Int) -> Unit) {
     val items = listOf("Beranda" to G.Home, "Repo" to G.Folder, "Push" to G.Up, "Profil" to G.Person)
     val mini = NavState.mini
     LaunchedEffect(tab) { NavState.mini = false }
+    val p by animateFloatAsState(if (mini) 1f else 0f, spring(dampingRatio = 0.9f, stiffness = 220f), label = "mini")
+    val dark = P.dark
     BoxWithConstraints(
         Modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp).fillMaxWidth(),
         contentAlignment = Alignment.Center
     ) {
         val slot = (maxWidth - 12.dp) / items.size
         Row(
-            Modifier.shadow(12.dp, CircleShape).clip(CircleShape)
-                .background(if (P.dark) Color(0xFF202429) else Color.White).padding(6.dp)
+            Modifier.clip(CircleShape)
+                .background(if (dark) Color(0xFF1C2126).copy(0.68f) else Color.White.copy(0.66f))
+                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(if (dark) 0.34f else 1f), Color.White.copy(0.06f))), CircleShape)
+                .padding(6.dp)
         ) {
             items.forEachIndexed { i, (label, glyph) ->
                 val on = tab == i
-                val w by animateDpAsState(
-                    if (!mini) slot else if (on) 128.dp else 0.dp,
-                    spring(dampingRatio = 0.85f, stiffness = 420f), label = "w$i"
-                )
-                val fill by animateColorAsState(if (on) P.accent.copy(0.14f) else Color.Transparent, tween(200), label = "tab$i")
+                val sel by animateFloatAsState(if (on) 1f else 0f, spring(stiffness = 300f), label = "sel$i")
+                val w = lerp(slot, if (on) 96.dp else 0.dp, p.coerceIn(0f, 1f))
                 val fg = if (on) P.accent else P.mute
-                val cell = Modifier.width(w.coerceAtLeast(0.dp)).height(if (mini) 40.dp else 52.dp).clip(CircleShape)
-                    .background(fill).pressable(scale = 0.94f) {
-                        if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        if (mini) NavState.mini = false else onTab(i)
-                    }
-                if (mini) Row(cell, Arrangement.Center, Alignment.CenterVertically) {
-                    Glyph(glyph, fg, 18.dp, filled = on)
-                    Spacer(Modifier.width(8.dp))
-                    T(label, 13, FontWeight.Bold, fg, max = 1)
-                } else Column(cell, Arrangement.Center, Alignment.CenterHorizontally) {
-                    Glyph(glyph, fg, 20.dp, filled = on)
+                Column(
+                    Modifier.width(w).height(lerp(54.dp, 46.dp, p.coerceIn(0f, 1f)))
+                        .graphicsLayer { alpha = if (on) 1f else (1f - p * 1.6f).coerceIn(0f, 1f) }
+                        .clip(CircleShape).background(P.accent.copy(0.18f * sel))
+                        .pressable(scale = 0.92f) {
+                            if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            if (mini) NavState.mini = false else onTab(i)
+                        },
+                    Arrangement.Center, Alignment.CenterHorizontally
+                ) {
+                    Glyph(glyph, fg, 20.dp, filled = on, modifier = Modifier.graphicsLayer { scaleX = 1f + 0.12f * sel; scaleY = scaleX })
                     Spacer(Modifier.height(2.dp))
                     T(label, 11, if (on) FontWeight.Bold else FontWeight.Medium, fg, max = 1)
                 }

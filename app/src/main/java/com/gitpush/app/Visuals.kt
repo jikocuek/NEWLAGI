@@ -86,8 +86,21 @@ fun DrawScope.drawIsoStack(
 /** Latar aurora emerald-cyan halus selaras palet merek (tanpa ungu bertabrakan). */
 @Composable
 fun Aurora(modifier: Modifier = Modifier) {
-    val bg = P.bg
-    Canvas(modifier) { drawRect(bg) }
+    val t = if (Cfg.anim) rememberInfiniteTransition(label = "au").animateFloat(
+        0f, (2 * PI).toFloat(), infiniteRepeatable(tween(14000, easing = LinearEasing)), label = "aut"
+    ) else null
+    val a = P.accent; val bg = P.bg; val al = if (P.dark) 0.36f else 0.28f
+    Canvas(modifier) {
+        val v = t?.value ?: 0f
+        drawRect(bg)
+        fun blob(x: Float, y: Float, c: Color) {
+            val o = Offset(size.width * x, size.height * y); val r = size.width * 0.8f
+            drawCircle(Brush.radialGradient(listOf(c.copy(al), Color.Transparent), o, r), r, o)
+        }
+        blob(0.2f + 0.2f * cos(v), 0.14f + 0.07f * sin(v), a)
+        blob(0.85f - 0.15f * sin(v), 0.5f + 0.1f * cos(v), Color(0xFF3B7BD6))
+        blob(0.3f + 0.2f * sin(v), 0.9f - 0.06f * cos(v), a)
+    }
 }
 
 /** Tombol utama bergradasi tajam dengan kontras teks adaptif & sorot spekular lembut. */

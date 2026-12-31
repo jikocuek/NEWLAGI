@@ -1,4 +1,3 @@
-- Tampilan lebih bersih: warna solid, tanpa aurora dan pendar
-- Logo, welcome, dan animasi loading baru
-- Navbar mengambang tanpa garis
-- Navbar menyatu jadi satu pil saat layar digulir ke bawah
+- Tema kaca: kartu dan navbar transparan
+- Animasi menyatu navbar lebih mulus
+- Welcome dengan motion grafis, login beranimasi

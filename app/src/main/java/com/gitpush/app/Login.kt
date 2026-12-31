@@ -1,5 +1,6 @@
 package com.gitpush.app
 
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -102,11 +103,16 @@ fun Login(
     val scroll = rememberScrollState()
     val guideRot by animateFloatAsState(if (showGuide) 90f else 0f, tween(220, easing = IosEase), label = "gr")
 
+    val enter = remember { Animatable(if (Cfg.anim) 0f else 1f) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, spring(dampingRatio = 0.75f, stiffness = 90f)) }
+
     Box(Modifier.fillMaxSize()) {
         Aurora(Modifier.fillMaxSize())
 
         Column(
-            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()
+            Modifier.fillMaxSize().graphicsLayer {
+                alpha = enter.value.coerceIn(0f, 1f); translationY = (1f - enter.value) * 90.dp.toPx()
+            }.statusBarsPadding().navigationBarsPadding().imePadding()
                 .rubberBand().verticalScroll(scroll)
                 .padding(horizontal = 24.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally

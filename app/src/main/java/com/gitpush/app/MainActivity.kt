@@ -284,39 +284,12 @@ fun ruleW(): Dp = if (Cfg.style == 2) 1.dp else 0.7.dp
 /** Permukaan kartu sesuai tema dengan efek kedalaman halus. */
 @Composable
 fun Modifier.glass(shape: Shape, elevation: Dp = 0.dp, strong: Boolean = false): Modifier {
-    val base = if (strong) this else this.scrollTilt()
     val dark = P.dark
-    return when (Cfg.style) {
-        1 -> base.clip(shape)
-            .background(if (strong) P.bg.copy(0.95f) else P.card)
-            .border(
-                1.dp,
-                Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(if (dark) 0.28f else 0.85f),
-                        Color.White.copy(0.05f),
-                        P.accent.copy(if (dark) 0.14f else 0.18f)
-                    )
-                ),
-                shape
-            )
-        2 -> base.shadow(8.dp, shape, ambientColor = P.accent.copy(0.16f), spotColor = Color.Black.copy(0.24f)).clip(shape)
-            .background(P.card)
-            .border(
-                2.dp,
-                Brush.linearGradient(
-                    listOf(
-                        Color.White.copy(if (dark) 0.16f else 0.95f),
-                        Color.Transparent,
-                        Color.Black.copy(if (dark) 0.28f else 0.10f)
-                    )
-                ),
-                shape
-            )
-        else -> base.clip(shape)
-            .background(if (strong) P.bar.copy(alpha = 0.98f) else P.card.copy(alpha = if (dark) 0.94f else 0.98f))
-            .border(0.8.dp, P.rule, shape)
-    }
+    val fill = if (strong) P.bg.copy(0.92f) else Color.White.copy(if (dark) 0.07f else 0.55f)
+    val edge = Brush.linearGradient(
+        listOf(Color.White.copy(if (dark) 0.30f else 0.95f), Color.White.copy(0.04f), Color.White.copy(if (dark) 0.14f else 0.60f))
+    )
+    return (if (strong) this else this.scrollTilt()).clip(shape).background(fill).border(1.dp, edge, shape)
 }
 
 /**
@@ -352,11 +325,7 @@ fun Modifier.scrollTilt(): Modifier = composed {
 fun Modifier.themedBg(): Modifier = composed {
     val bg = P.bg; val st = Cfg.style; val a = P.accent; val b = P.indigo; val dark = P.dark
     Modifier.drawWithCache {
-        val al = when (st) {
-            1 -> if (dark) 0.26f else 0.22f
-            2 -> if (dark) 0.14f else 0.12f
-            else -> if (dark) 0.10f else 0.07f
-        }
+        val al = if (dark) 0.30f else 0.24f
         val blobs = listOf(
             Triple(a, 0.12f, 0.08f),
             Triple(b, 0.94f, 0.42f),
