@@ -129,8 +129,9 @@ object Updater {
                 }
             }
         }
-        if (part.length() < 100_000) { part.delete(); throw Exception("File unduhan tidak valid") }
-        out.delete(); part.renameTo(out)
+        if (part.length() < 100_000 || (info.size > 0 && part.length() != info.size)) { part.delete(); throw Exception("Unduhan tidak lengkap, coba lagi") }
+        out.delete()
+        if (!part.renameTo(out)) throw Exception("Gagal menyimpan file pembaruan")
         onProgress(1f)
         return out
     }

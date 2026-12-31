@@ -1408,7 +1408,7 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
                 var held = vm.items.sumOf { it.bytes?.size?.toLong() ?: 0L }
                 us.forEach { u ->
                     if (!readNow) runCatching { ctx.contentResolver.takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                    val (n, sz) = fileInfo(ctx, u)
+                    val (n, sz) = runCatching { fileInfo(ctx, u) }.getOrElse { sk++; return@forEach }
                     if (isJunk(n)) return@forEach
                     if (auto && n.endsWith(".zip", true)) {
                         try { val r = extractZip(ctx, u, (MAX_TOTAL - held).coerceAtLeast(0L)); out += r.first; held += r.first.sumOf { it.size }; sk += r.second; zips++ }
@@ -1439,10 +1439,12 @@ fun PushTab(repos: List<JSONObject>, sel: JSONObject?, onSel: (JSONObject) -> Un
             var sk = 0
             val out = withContext(Dispatchers.IO) {
                 val l = mutableListOf<Src>()
-                DocumentFile.fromTreeUri(ctx, u)?.let { r ->
-                    val top = r.name ?: "folder"
-                    sk = walk(r, top, l, top.takeIf { it !in KEEP_DIRS })
-                }
+                runCatching {
+                    DocumentFile.fromTreeUri(ctx, u)?.let { r ->
+                        val top = r.name ?: "folder"
+                        sk = walk(r, top, l, top.takeIf { it !in KEEP_DIRS })
+                    }
+                }.onFailure { sk++ }   // folder tidak terbaca: jangan force close
                 l
             }
             addAll(out, sk, 0)

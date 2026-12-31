@@ -75,7 +75,7 @@ object Api {
         }
         return all
     }
-    val imgCache = HashMap<String, android.graphics.Bitmap>()
+    val imgCache = java.util.concurrent.ConcurrentHashMap<String, android.graphics.Bitmap>()
     fun image(url: String): android.graphics.Bitmap? = runCatching {
         http.newCall(Request.Builder().url(url).build()).execute().use { r ->
             if (!r.isSuccessful) null
@@ -86,8 +86,13 @@ object Api {
     fun createRepo(n: String, d: String, priv: Boolean) = JSONObject(call("POST", "$B/user/repos",
         JSONObject().put("name", n).put("description", d).put("private", priv).put("auto_init", true)))
     fun branches(full: String): List<String> {
-        val a = JSONArray(call("GET", "$B/repos/$full/branches?per_page=100"))
-        return (0 until a.length()).map { a.getJSONObject(it).getString("name") }
+        val all = mutableListOf<String>()
+        for (page in 1..10) {
+            val a = JSONArray(call("GET", "$B/repos/$full/branches?per_page=100&page=$page"))
+            all += (0 until a.length()).map { a.getJSONObject(it).getString("name") }
+            if (a.length() < 100) break
+        }
+        return all
     }
     fun list(full: String, path: String, branch: String): List<JSONObject> {
         val a = JSONArray(call("GET", "$B/repos/$full/contents/${enc(path)}?ref=${enc(branch)}"))

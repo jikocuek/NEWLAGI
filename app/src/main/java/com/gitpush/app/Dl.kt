@@ -88,7 +88,7 @@ object Dl {
             } else {
                 val dir = File(ctx.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "Push").apply { mkdirs() }
                 val f = File(dir, fname)
-                f.outputStream().use { copy(it) }
+                try { f.outputStream().use { copy(it) } } catch (e: Exception) { f.delete(); throw e }
                 where = f.absolutePath
             }
             prog = 1f

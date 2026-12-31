@@ -52,18 +52,19 @@ class PushService : Service() {
             if (sawPush) parts += vm.summary.ifEmpty { "Push selesai" } + tail
             if (sawDl) parts += Dl.summary
             val done = parts.joinToString("\n").ifEmpty { "Selesai" }
-            runCatching { nm.notify(DONE_ID, build(done, 0, false, finished = true)) }
+            val title = if (sawPush) "Hasil push" else "Hasil unduhan"
+            runCatching { nm.notify(DONE_ID, build(done, 0, false, title)) }
             stopSelf()
         }
         return START_NOT_STICKY
     }
 
-    private fun build(text: String, pct: Int, ongoing: Boolean, finished: Boolean = false): Notification {
+    private fun build(text: String, pct: Int, ongoing: Boolean, title: String = "Push sedang bekerja"): Notification {
         val open = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val pi = PendingIntent.getActivity(this, 1, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val b = NotificationCompat.Builder(this, CH)
             .setSmallIcon(R.drawable.ic_notif)
-            .setContentTitle(if (finished) "Push selesai" else "Push sedang bekerja")
+            .setContentTitle(title)
             .setContentText(text)
             .setColor(0xFF087A66.toInt())
             .setContentIntent(pi)

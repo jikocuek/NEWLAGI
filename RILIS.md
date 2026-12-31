@@ -1,4 +1,8 @@
-- Logo baru Push dengan animasi Kinetic Ascent
-- Layar loading APK, Welcome 4 halaman & Login baru
-- Transisi halaman, tab bar meluncur & scroll lebih mulus
-- Beranda & daftar repo dengan tema obsidian-emerald baru
+- Navbar baru bergaya sliding bar
+- Kartu Beranda sejajar dan dikelompokkan (Menu, Ringkasan)
+- Judul notifikasi tidak lagi menulis "Push selesai" saat push gagal atau saat hanya mengunduh
+- APK pembaruan yang tidak lengkap ditolak
+- Folder atau file yang tidak terbaca tidak lagi membuat aplikasi force close
+- Semua branch tampil (sebelumnya maksimal 100)
+- Cache gambar aman dipakai bersamaan
+- Sisa unduhan gagal dihapus di Android lama

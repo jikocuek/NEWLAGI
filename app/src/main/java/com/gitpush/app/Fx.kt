@@ -103,83 +103,38 @@ fun Skeleton(modifier: Modifier = Modifier) {
     }
 }
 
-/** Navbar dok mengambang dengan pil aktif yang meluncur mulus menggunakan spring geometry. */
+/** Navbar menempel di bawah: empat kolom sama lebar dengan garis penanda yang meluncur. */
 @Composable
 fun TabBar(tab: Int, onTab: (Int) -> Unit) {
     val haptic = LocalHapticFeedback.current
     val items = listOf("Beranda" to G.Home, "Repo" to G.Folder, "Push" to G.Up, "Profil" to G.Person)
-    val shape = RoundedCornerShape(if (Cfg.style == 2) 32.dp else 28.dp)
-    val surface = when (Cfg.style) {
-        1 -> P.bg.copy(alpha = 0.84f)
-        2 -> P.card
-        else -> if (P.dark) Color(0xEC10171E) else Color(0xF2FFFFFF)
-    }
-    val edge = when (Cfg.style) {
-        0 -> if (P.dark) Color.White.copy(0.12f) else P.rule
-        else -> Color.White.copy(if (P.dark) 0.20f else 0.85f)
-    }
-    val pillBrush = Brush.linearGradient(listOf(P.accent, P.indigo))
-    val activeFg = if (P.accent.luminance() > 0.58f) Color(0xFF06110D) else Color.White
-
-    Box(
-        Modifier.fillMaxWidth().navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        BoxWithConstraints(
-            Modifier.fillMaxWidth().widthIn(max = 420.dp)
-                .shadow(if (P.dark) 18.dp else 12.dp, shape, ambientColor = Color.Black.copy(0.28f), spotColor = Color.Black.copy(0.24f))
-                .clip(shape)
-                .background(surface)
-                .border(if (Cfg.style == 2) 2.dp else 1.dp, edge, shape)
-                .padding(6.dp)
-        ) {
-            val slotW = maxWidth / items.size
-            val indicatorX by animateDpAsState(
-                targetValue = slotW * tab,
-                animationSpec = spring(dampingRatio = 0.82f, stiffness = 460f),
-                label = "tabX"
-            )
-            // Pil indikator yang meluncur halus di belakang tab aktif
-            Box(
-                Modifier.offset(x = indicatorX).width(slotW).height(52.dp)
-                    .clip(RoundedCornerShape(22.dp))
-                    .background(pillBrush)
-                    .drawBehind {
-                        drawRect(Brush.verticalGradient(listOf(Color.White.copy(0.22f), Color.Transparent)))
-                    }
-            )
+    Column(Modifier.fillMaxWidth().background(if (P.dark) Color(0xFF10171E) else Color.White)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(P.rule))
+        BoxWithConstraints(Modifier.fillMaxWidth().navigationBarsPadding()) {
+            val slot = maxWidth / items.size
+            val x by animateDpAsState(slot * tab, spring(dampingRatio = 0.82f, stiffness = 460f), label = "tabX")
             Row(Modifier.fillMaxWidth()) {
                 items.forEachIndexed { i, (label, glyph) ->
                     val on = tab == i
-                    val k by animateFloatAsState(
-                        if (on) 1f else 0f,
-                        spring(dampingRatio = 0.85f, stiffness = 480f),
-                        label = "nav_$i"
-                    )
-                    val fg = lerp(P.mute, activeFg, k)
+                    val fg = if (on) P.accent else P.mute
                     Column(
-                        Modifier.weight(1f).height(52.dp).clip(RoundedCornerShape(22.dp))
-                            .pressable(scale = 0.92f) {
-                                if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onTab(i)
-                            },
+                        Modifier.weight(1f).height(64.dp).pressable(scale = 0.94f) {
+                            if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onTab(i)
+                        },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Glyph(
-                            glyph, fg, 20.dp, filled = on,
-                            modifier = Modifier.graphicsLayer {
-                                val z = 1f + 0.08f * k
-                                scaleX = z; scaleY = z
-                                translationY = -1.dp.toPx() * k
-                            }
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        T(label, 10, if (on) FontWeight.Bold else FontWeight.Medium, fg, max = 1)
+                        Glyph(glyph, fg, 22.dp, filled = on)
+                        Spacer(Modifier.height(4.dp))
+                        T(label, 11, if (on) FontWeight.Bold else FontWeight.Medium, fg, max = 1)
                     }
                 }
             }
+            Box(
+                Modifier.offset(x = x + (slot - 36.dp) / 2).width(36.dp).height(3.dp)
+                    .clip(RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp)).background(P.accent)
+            )
         }
     }
 }

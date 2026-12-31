@@ -113,24 +113,28 @@ fun HomeTab(
             }
 
             Column(Modifier.reveal(1), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MenuTile("Push file", "Kirim ke repo", G.Up, P.accent, Modifier.weight(1f)) { onPush(null) }
-                    MenuTile("Repository", "${repos.size} repo", G.Folder, P.green, Modifier.weight(1f)) { onRepos() }
+                T("Menu", 13, FontWeight.SemiBold, P.mute, max = 1, modifier = Modifier.padding(start = 4.dp))
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MenuTile("Push file", "Kirim ke repo", G.Up, P.accent, Modifier.weight(1f).fillMaxHeight()) { onPush(null) }
+                    MenuTile("Repository", "${repos.size} repo", G.Folder, P.green, Modifier.weight(1f).fillMaxHeight()) { onRepos() }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MenuTile("Repo baru", "Buat dari HP", G.Doc, P.orange, Modifier.weight(1f)) { onCreate() }
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MenuTile("Repo baru", "Buat dari HP", G.Doc, P.orange, Modifier.weight(1f).fillMaxHeight()) { onCreate() }
                     MenuTile("Pembaruan", if (upd != null) "Build ${upd.code} tersedia" else "Versi $APP_VER", G.Bolt,
-                        if (upd != null) P.danger else P.accent, Modifier.weight(1f)) { onUpdate() }
+                        if (upd != null) P.danger else P.accent, Modifier.weight(1f).fillMaxHeight()) { onUpdate() }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MenuTile("Pengaturan", "Tampilan", G.Gear, P.mute, Modifier.weight(1f)) { onSettings() }
-                    MenuTile("Tentang", "Apa yang baru", G.Info, P.mute, Modifier.weight(1f)) { onAbout() }
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    MenuTile("Pengaturan", "Tampilan", G.Gear, P.mute, Modifier.weight(1f).fillMaxHeight()) { onSettings() }
+                    MenuTile("Tentang", "Apa yang baru", G.Info, P.mute, Modifier.weight(1f).fillMaxHeight()) { onAbout() }
                 }
             }
 
-            Row(Modifier.reveal(2), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Donut(pub, repos.size - pub, Modifier.weight(1f))
-                Tile(fmt(kb * 1024), "Ukuran total", G.Folder, Modifier.weight(1f))
+            Column(Modifier.reveal(2)) {
+                Header("Ringkasan")
+                Row(Modifier.height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Donut(pub, repos.size - pub, Modifier.weight(1f).fillMaxHeight())
+                    Tile(fmt(kb * 1024), "Ukuran total", G.Folder, Modifier.weight(1f).fillMaxHeight())
+                }
             }
 
             if (repos.isNotEmpty()) ActivityBars(days, Modifier.reveal(3))
