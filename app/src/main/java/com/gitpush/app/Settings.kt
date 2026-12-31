@@ -68,14 +68,14 @@ fun updateSource(custom: String, login: String) = custom.ifBlank { BuildConfig.U
 class Accent(val name: String, val light: Color, val dark: Color, val pairLight: Color = light, val pairDark: Color = dark)
 
 val Accents = listOf(
-    Accent("Zamrud", Color(0xFF009B72), Color(0xFF10E89E), Color(0xFF0088B8), Color(0xFF00C8FF)),
-    Accent("Biru", Color(0xFF0A6BFF), Color(0xFF3898FF), Color(0xFF009CB8), Color(0xFF28D6FF)),
-    Accent("Tosca", Color(0xFF0096A6), Color(0xFF2CE0EC), Color(0xFF008E6B), Color(0xFF10E89E)),
-    Accent("Hijau", Color(0xFF199B55), Color(0xFF3FE08A), Color(0xFF0E8E9E), Color(0xFF24D3DF)),
-    Accent("Oranye", Color(0xFFE86F00), Color(0xFFFFA038), Color(0xFFD94A2A), Color(0xFFFF7252)),
-    Accent("Pink", Color(0xFFD82E74), Color(0xFFFF6BA3), Color(0xFFEB5757), Color(0xFFFF9070)),
-    Accent("Merah", Color(0xFFDC362E), Color(0xFFFF6B61), Color(0xFFE67700), Color(0xFFFFA94D)),
-    Accent("Indigo", Color(0xFF3B5BDB), Color(0xFF748FFC), Color(0xFF0C8599), Color(0xFF3BC9DB))
+    Accent("Zamrud", Color(0xFF1F6F54), Color(0xFF6CCBA6)),
+    Accent("Biru", Color(0xFF2457C5), Color(0xFF8AAEF5)),
+    Accent("Tosca", Color(0xFF0F6B72), Color(0xFF6FC3C9)),
+    Accent("Hijau", Color(0xFF3F6B2A), Color(0xFFA3C985)),
+    Accent("Oranye", Color(0xFFA8530F), Color(0xFFE8A86B)),
+    Accent("Pink", Color(0xFFA63D62), Color(0xFFE795B0)),
+    Accent("Merah", Color(0xFFA93A32), Color(0xFFEC938A)),
+    Accent("Indigo", Color(0xFF4A4A9C), Color(0xFFA9A9E8))
 )
 
 val ThemeModes = listOf("Sistem", "Terang", "Gelap", "AMOLED")
@@ -130,21 +130,21 @@ fun buildPal(dark: Boolean, amoled: Boolean, accentIdx: Int, style: Int = 0): Pa
     val a = Accents[accentIdx.coerceIn(0, Accents.lastIndex)]
     val accent = if (dark) a.dark else a.light
     val indigo = if (dark) a.pairDark else a.pairLight
-    val ink = if (dark) Color(0xFFF2F6F8) else Color(0xFF0E171D)
+    val ink = if (dark) Color(0xFFECEEF0) else Color(0xFF15181C)
     val bg = when {
         dark && amoled -> Color.Black
         style == 1 -> if (dark) Color(0xFF070D14) else Color(0xFFEAF2F4)
         style == 2 -> if (dark) Color(0xFF141D26) else Color(0xFFEBF2F0)
-        else -> if (dark) Color(0xFF070B0F) else Color(0xFFF4F7F6)
+        else -> if (dark) Color(0xFF0F1113) else Color(0xFFF5F6F7)
     }
     val card = when (style) {
         1 -> if (dark) Color(0x18FFFFFF) else Color(0x9EFFFFFF)
         2 -> if (dark) Color(0xFF1A2530) else Color(0xFFFAFCFB)
-        else -> if (dark) Color(0xFF10171F) else Color.White
+        else -> if (dark) Color(0xFF181B1F) else Color.White
     }
     return Pal(
         bg = bg, card = card, ink = ink,
-        mute = if (dark) Color(0xFF8396A3) else Color(0xFF5D6E79),
+        mute = if (dark) Color(0xFF959CA4) else Color(0xFF5F6670),
         rule = if (dark) Color.White.copy(0.09f) else ink.copy(0.09f),
         accent = accent,
         danger = if (dark) Color(0xFFFF5A52) else Color(0xFFD92D20),

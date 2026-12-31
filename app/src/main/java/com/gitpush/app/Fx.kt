@@ -1,5 +1,8 @@
 package com.gitpush.app
 
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
@@ -75,7 +78,7 @@ fun Loader(modifier: Modifier = Modifier.fillMaxWidth()) {
         val x = v.value * size.width
         val w = size.width * 0.36f
         drawRoundRect(
-            Brush.horizontalGradient(listOf(Color.Transparent, a, b, Color.Transparent), x, x + w),
+            Brush.horizontalGradient(listOf(a, a), x, x + w),
             Offset(x, 0f), Size(w, size.height), CornerRadius(size.height / 2f)
         )
     }
@@ -103,39 +106,58 @@ fun Skeleton(modifier: Modifier = Modifier) {
     }
 }
 
-/** Navbar menempel di bawah: empat kolom sama lebar dengan garis penanda yang meluncur. */
+object NavState { var mini by mutableStateOf(false) }
+
+/** Gulir ke bawah: navbar menyatu jadi satu pil. Gulir ke atas: terbuka lagi. */
+object NavScroll : NestedScrollConnection {
+    private var sum = 0f
+    override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+        val dy = consumed.y
+        if (dy * sum < 0f) sum = 0f
+        sum += dy
+        if (sum < -48f) NavState.mini = true else if (sum > 32f || available.y > 0f) NavState.mini = false
+        return Offset.Zero
+    }
+}
+
 @Composable
 fun TabBar(tab: Int, onTab: (Int) -> Unit) {
     val haptic = LocalHapticFeedback.current
     val items = listOf("Beranda" to G.Home, "Repo" to G.Folder, "Push" to G.Up, "Profil" to G.Person)
-    Column(Modifier.fillMaxWidth().background(if (P.dark) Color(0xFF10171E) else Color.White)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(P.rule))
-        BoxWithConstraints(Modifier.fillMaxWidth().navigationBarsPadding()) {
-            val slot = maxWidth / items.size
-            val x by animateDpAsState(slot * tab, spring(dampingRatio = 0.82f, stiffness = 460f), label = "tabX")
-            Row(Modifier.fillMaxWidth()) {
-                items.forEachIndexed { i, (label, glyph) ->
-                    val on = tab == i
-                    val fg = if (on) P.accent else P.mute
-                    val pop by animateFloatAsState(if (on) 1.18f else 1f, spring(dampingRatio = 0.4f, stiffness = 500f), label = "pop$i")
-                    Column(
-                        Modifier.weight(1f).height(64.dp).pressable(scale = 0.94f) {
-                            if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onTab(i)
-                        },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Glyph(glyph, fg, 22.dp, filled = on, modifier = Modifier.graphicsLayer { scaleX = pop; scaleY = pop })
-                        Spacer(Modifier.height(4.dp))
-                        T(label, 11, if (on) FontWeight.Bold else FontWeight.Medium, fg, max = 1)
+    val mini = NavState.mini
+    LaunchedEffect(tab) { NavState.mini = false }
+    BoxWithConstraints(
+        Modifier.navigationBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp).fillMaxWidth(),
+        contentAlignment = Alignment.Center
+    ) {
+        val slot = (maxWidth - 12.dp) / items.size
+        Row(
+            Modifier.shadow(12.dp, CircleShape).clip(CircleShape)
+                .background(if (P.dark) Color(0xFF202429) else Color.White).padding(6.dp)
+        ) {
+            items.forEachIndexed { i, (label, glyph) ->
+                val on = tab == i
+                val w by animateDpAsState(
+                    if (!mini) slot else if (on) 128.dp else 0.dp,
+                    spring(dampingRatio = 0.85f, stiffness = 420f), label = "w$i"
+                )
+                val fill by animateColorAsState(if (on) P.accent.copy(0.14f) else Color.Transparent, tween(200), label = "tab$i")
+                val fg = if (on) P.accent else P.mute
+                val cell = Modifier.width(w.coerceAtLeast(0.dp)).height(if (mini) 40.dp else 52.dp).clip(CircleShape)
+                    .background(fill).pressable(scale = 0.94f) {
+                        if (Cfg.haptic) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        if (mini) NavState.mini = false else onTab(i)
                     }
+                if (mini) Row(cell, Arrangement.Center, Alignment.CenterVertically) {
+                    Glyph(glyph, fg, 18.dp, filled = on)
+                    Spacer(Modifier.width(8.dp))
+                    T(label, 13, FontWeight.Bold, fg, max = 1)
+                } else Column(cell, Arrangement.Center, Alignment.CenterHorizontally) {
+                    Glyph(glyph, fg, 20.dp, filled = on)
+                    Spacer(Modifier.height(2.dp))
+                    T(label, 11, if (on) FontWeight.Bold else FontWeight.Medium, fg, max = 1)
                 }
             }
-            Box(
-                Modifier.offset(x = x + (slot - 36.dp) / 2).width(36.dp).height(3.dp)
-                    .clip(RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp)).background(P.accent)
-            )
         }
     }
 }

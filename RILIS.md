@@ -1,4 +1,4 @@
-- Error build di Repos.kt dan Welcome.kt diperbaiki
-- Konfeti saat push berhasil
-- Ikon navbar memantul saat dipilih
-- Kartu tips di Beranda (ketuk untuk ganti)
+- Tampilan lebih bersih: warna solid, tanpa aurora dan pendar
+- Logo, welcome, dan animasi loading baru
+- Navbar mengambang tanpa garis
+- Navbar menyatu jadi satu pil saat layar digulir ke bawah

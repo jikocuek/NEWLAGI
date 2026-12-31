@@ -86,22 +86,8 @@ fun DrawScope.drawIsoStack(
 /** Latar aurora emerald-cyan halus selaras palet merek (tanpa ungu bertabrakan). */
 @Composable
 fun Aurora(modifier: Modifier = Modifier) {
-    val t = if (Cfg.anim) {
-        rememberInfiniteTransition(label = "au").animateFloat(
-            0f, (2 * PI).toFloat(), infiniteRepeatable(tween(18000, easing = LinearEasing)), label = "aut"
-        ).value
-    } else 0f
-    val a = P.accent; val b = P.indigo; val dark = P.dark; val bg = P.bg
-    Canvas(modifier) {
-        drawRect(bg)
-        val w = size.width; val h = size.height
-        val c1 = Offset(w * (0.20f + 0.16f * cos(t)), h * (0.10f + 0.04f * sin(t)))
-        val c2 = Offset(w * (0.88f - 0.12f * sin(t)), h * (0.48f + 0.06f * cos(t)))
-        val c3 = Offset(w * (0.25f + 0.14f * sin(t * 0.7f)), h * (0.90f - 0.04f * cos(t)))
-        drawCircle(Brush.radialGradient(listOf(a.copy(if (dark) 0.22f else 0.16f), Color.Transparent), c1, w * 0.92f), w * 0.92f, c1)
-        drawCircle(Brush.radialGradient(listOf(b.copy(if (dark) 0.16f else 0.11f), Color.Transparent), c2, w * 0.78f), w * 0.78f, c2)
-        drawCircle(Brush.radialGradient(listOf(a.copy(if (dark) 0.10f else 0.08f), Color.Transparent), c3, w * 0.72f), w * 0.72f, c3)
-    }
+    val bg = P.bg
+    Canvas(modifier) { drawRect(bg) }
 }
 
 /** Tombol utama bergradasi tajam dengan kontras teks adaptif & sorot spekular lembut. */

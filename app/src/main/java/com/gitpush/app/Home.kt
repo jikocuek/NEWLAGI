@@ -107,7 +107,6 @@ fun HomeTab(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Hero(name, u.s("avatar_url"), rev, repos.size, week, synced, scroll)
-            TipCard()
             if (loading) Loader(Modifier.fillMaxWidth().height(3.dp))
             if (err.isNotEmpty()) {
                 T(err, 13, color = P.danger)
@@ -191,27 +190,6 @@ fun HomeTab(
 @Composable
 private fun Header(text: String) =
     T(text, 13, FontWeight.SemiBold, P.mute, max = 1, modifier = Modifier.padding(start = 4.dp, bottom = 8.dp))
-
-/** Tips bergantian: mulai acak, ketuk untuk tips berikutnya. */
-@Composable
-private fun TipCard() {
-    val tips = listOf(
-        "Bagikan file dari aplikasi lain ke Push, langsung masuk daftar kirim.",
-        "File yang isinya sama dengan di repo otomatis dilewati.",
-        "Semua file dikirim dalam satu commit, jadi Actions hanya jalan sekali.",
-        "Push tetap berjalan walau aplikasi ditutup. Cek notifikasinya.",
-        "Istirahat sebentar juga bagian dari ngoding."
-    )
-    var i by remember { mutableIntStateOf(tips.indices.random()) }
-    Row(
-        Modifier.fillMaxWidth().pressable { i = (i + 1) % tips.size }.glass(RoundedCornerShape(rad(18))).padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconTile(G.Bolt, P.orange, 34.dp)
-        Spacer(Modifier.width(12.dp))
-        Crossfade(i, Modifier.weight(1f), label = "tip") { T(tips[it], 13, color = P.ink, max = 3) }
-    }
-}
 
 /** Kartu utama: gradasi emerald-obsidian lembut, pendar halus, dan parallax saat digulir. */
 @Composable

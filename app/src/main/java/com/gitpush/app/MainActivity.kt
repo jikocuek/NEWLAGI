@@ -2,6 +2,7 @@
 
 package com.gitpush.app
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -1190,7 +1191,7 @@ fun Main(u: JSONObject, logout: () -> Unit) {
             else Box(Modifier.fillMaxSize()) {
                 Box(Modifier.fillMaxSize()) {
                     AnimatedContent(
-                        tab, Modifier.fillMaxSize(),
+                        tab, Modifier.fillMaxSize().nestedScroll(NavScroll),
                         transitionSpec = { tabNav(targetState > initialState) },
                         label = "tab"
                     ) { t ->
@@ -1212,7 +1213,6 @@ fun Main(u: JSONObject, logout: () -> Unit) {
                     }
                 }
                 Box(Modifier.align(Alignment.BottomCenter)) { TabBar(tab) { tab = it } }
-                Confetti()
             }
         }
         BackHandler(enabled = screen == 0 && browse == null && tab != 0) { tab = 0 }
